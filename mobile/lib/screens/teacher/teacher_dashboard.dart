@@ -153,7 +153,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
                 Text('Welcome ${user.fullName}',
                     style: const TextStyle(fontSize: 24)),
                 const SizedBox(height: 8),
-                // only shown when the VP has set a Result Date; green once all marks are submitted
+                // the active exam (+ the Result Date once the VP sets it); green once all marks
+                // are submitted
                 ResultDateBanner(
                   allSubmitted: assignments.isNotEmpty &&
                       assignments.every((a) => a.submittedAt != null),

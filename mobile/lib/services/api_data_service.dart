@@ -88,6 +88,9 @@ class ApiDataService implements DataService {
     if (response.statusCode == 401 && _token != null) {
       message = 'Your session has expired. Please log out and log in again.';
     }
+    // A final marks submission for an exam that was renamed meanwhile (nothing was saved)
+    final examChanged = ExamChangedException.fromResponse(response.statusCode, data, message);
+    if (examChanged != null) throw examChanged;
     throw AppException(response.statusCode, message);
   }
 
@@ -323,11 +326,11 @@ class ApiDataService implements DataService {
 
   @override
   Future<void> saveMarks(int assignmentId, Map<int, int?> marksByStudentId,
-      {required bool submit}) async {
+      {required bool submit, String? examName}) async {
     final marks = marksByStudentId.entries
         .map((e) => {'studentId': e.key, 'obtained': e.value})
         .toList();
     await _request('PUT', '/assignments/$assignmentId/marks',
-        body: {'marks': marks, 'submit': submit});
+        body: {'marks': marks, 'submit': submit, 'examName': ?examName});
   }
 }

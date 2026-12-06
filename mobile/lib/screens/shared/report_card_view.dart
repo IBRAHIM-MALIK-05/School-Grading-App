@@ -1,8 +1,13 @@
 // lib/screens/shared/report_card_view.dart
 // One student's result card, built from the marks that teachers uploaded.
 // Print / Save PDF: ONLY the Class Teacher of this class (the API says so with canPrint).
+// Before printing, the card is loaded again, so the exam name, Result Date and marks on the
+// PDF are the current ones (the VP may have renamed the exam while the card was open). If that
+// fails, nothing is printed; if something changed, the new card is shown and printed only
+// after the Class Teacher confirms.
 // Principal/VP and Admin can view it but not print; subject teachers get 403 from the API.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/app_notification.dart' show formatDay;
@@ -16,12 +21,17 @@ class ReportCardView extends StatefulWidget {
   final int studentId;
   const ReportCardView({super.key, required this.studentId});
 
+  // Opens the print dialog. Tests replace it (there is no printer in a test).
+  @visibleForTesting
+  static Future<void> Function(ReportCard card) printer = printReportCard;
+
   @override
   State<ReportCardView> createState() => _ReportCardViewState();
 }
 
 class _ReportCardViewState extends State<ReportCardView> {
   late Future<ReportCard> _future;
+  ReportCard? _refreshed; // the card loaded again for printing (shown instead of the first one)
 
   @override
   void initState() {
@@ -31,19 +41,87 @@ class _ReportCardViewState extends State<ReportCardView> {
 
   bool _isPrinting = false;
 
-  void _reload() =>
-      setState(() => _future = dataService.getReportCard(widget.studentId));
+  void _reload() => setState(() {
+        _refreshed = null;
+        _future = dataService.getReportCard(widget.studentId);
+      });
 
-  Future<void> _print(ReportCard card) async {
+  // What is different on the fresh card (empty = nothing the PDF shows has changed)
+  static List<String> _changes(ReportCard shown, ReportCard fresh) {
+    String date(DateTime? d) => d == null ? 'not set' : formatDay(d);
+    final marks = [for (final l in shown.lines) '${l.subjectName}:${l.obtained}:${l.isSubmitted}'];
+    final freshMarks = [for (final l in fresh.lines) '${l.subjectName}:${l.obtained}:${l.isSubmitted}'];
+    return [
+      if (shown.examName != fresh.examName)
+        'Exam: "${shown.examName ?? '-'}" is now "${fresh.examName ?? '-'}"',
+      if (shown.resultDate != fresh.resultDate)
+        'Result Date: ${date(shown.resultDate)} is now ${date(fresh.resultDate)}',
+      if (!listEquals(marks, freshMarks) || shown.grade != fresh.grade) 'Marks / grade were updated',
+      if (shown.isPublished != fresh.isPublished)
+        fresh.isPublished ? 'Results are now published' : 'Results are no longer published',
+    ];
+  }
+
+  Future<void> _print(ReportCard shown) async {
     setState(() => _isPrinting = true);
+    // 1) Load the card again: the PDF must show the CURRENT exam name, Result Date and marks
+    ReportCard fresh;
     try {
-      await printReportCard(card); // browser / system print dialog ("Save as PDF" too)
+      fresh = await dataService.getReportCard(widget.studentId);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isPrinting = false);
+      await _infoDialog('Not printed',
+          'The result card could not be refreshed: ${errorText(e)}\n\n'
+          'Nothing was printed, so an out-of-date exam name or Result Date is not printed. '
+          'Please try again.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _refreshed = fresh); // the screen now shows the current card
+
+    // 2) It may not be printable any more (a mark was changed back to a draft, ...)
+    if (!fresh.canPrint || !fresh.isComplete) {
+      setState(() => _isPrinting = false);
+      await _infoDialog('Not printed',
+          'The result card changed and cannot be printed now. ${fresh.waitingMessage}');
+      return;
+    }
+
+    // 3) Something on it changed since it was opened: show it, print only if confirmed
+    final changes = _changes(shown, fresh);
+    if (changes.isNotEmpty) {
+      setState(() => _isPrinting = false);
+      final ok = await confirmDialog(
+        context,
+        title: 'The result card was updated',
+        message: 'Since you opened this card:\n${changes.map((c) => '• $c').join('\n')}\n\n'
+            'The card on screen now shows the current details. Print the updated card?',
+        confirmText: 'Print updated card',
+      );
+      if (!ok || !mounted) return;
+      setState(() => _isPrinting = true);
+    }
+
+    try {
+      await ReportCardView.printer(fresh); // browser / system print dialog ("Save as PDF" too)
     } catch (e) {
       if (mounted) showMessage(context, 'Could not create the PDF. Please try again.', isError: true);
     } finally {
       if (mounted) setState(() => _isPrinting = false);
     }
   }
+
+  Future<void> _infoDialog(String title, String message) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: SingleChildScrollView(child: Text(message)),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+          ],
+        ),
+      );
 
   // Only for the Class Teacher, and only when every subject has a mark AND was submitted
   Widget? _printBar(ReportCard card) {
@@ -84,14 +162,14 @@ class _ReportCardViewState extends State<ReportCardView> {
       future: _future,
       builder: (context, snapshot) {
         final done = snapshot.connectionState == ConnectionState.done;
-        final card = done && !snapshot.hasError ? snapshot.data : null;
+        final card = _refreshed ?? (done && !snapshot.hasError ? snapshot.data : null);
         return Scaffold(
           appBar: AppBar(title: const Text('Result Card')),
-          body: !done
-              ? const LoadingView(message: 'Preparing result card...')
-              : snapshot.hasError
-                  ? ErrorView(error: snapshot.error!, onRetry: _reload)
-                  : _buildCard(card!),
+          body: card != null
+              ? _buildCard(card)
+              : !done
+                  ? const LoadingView(message: 'Preparing result card...')
+                  : ErrorView(error: snapshot.error!, onRetry: _reload),
           bottomNavigationBar: card == null ? null : _printBar(card),
         );
       },

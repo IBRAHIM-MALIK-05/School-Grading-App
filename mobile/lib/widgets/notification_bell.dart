@@ -1,7 +1,8 @@
 // lib/widgets/notification_bell.dart
 //  - NotificationBell : the bell in a Teacher's AppBar with a red unread-count badge
-//  - ResultDateBanner : "Result Date: Sat 28 Nov 2026 - 2 days left" on the Teacher home screen
-//                       (green "all your marks are submitted" once nothing is pending)
+//  - ResultDateBanner : "Pre-Board Exams • Result Date: Sat 28 Nov 2026 - 2 days left" on the
+//                       Teacher home screen (green "all your marks are submitted" once nothing
+//                       is pending). Without a Result Date it still shows the active exam.
 // Both redraw by themselves whenever notificationCenter gets new data (every 30 seconds).
 
 import 'package:flutter/material.dart';
@@ -58,7 +59,23 @@ class ResultDateBanner extends StatelessWidget {
         final inbox = notificationCenter.inbox;
         final date = inbox.resultDate;
         final days = inbox.daysRemaining;
-        if (date == null || days == null || days < 0) return const SizedBox.shrink();
+        final exam = inbox.examName;
+        if (date == null || days == null || days < 0) {
+          // No (upcoming) Result Date: still say which exam the marks are for.
+          // An older API sends no exam name: then nothing is shown, as before.
+          if (exam == null) return const SizedBox.shrink();
+          return Card(
+            key: const Key('activeExamBanner'),
+            child: ListTile(
+              leading: const Icon(Icons.assignment_outlined, color: AppColors.primary),
+              title: Text('Active exam: $exam',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+              subtitle: Text(date == null
+                  ? 'Result Date not set yet.'
+                  : 'Result Date: ${formatDay(date)} (passed)'),
+            ),
+          );
+        }
 
         final urgent = days <= 2 && !allSubmitted;
         final color = allSubmitted

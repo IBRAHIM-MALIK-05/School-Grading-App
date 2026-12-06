@@ -15,3 +15,20 @@ class AppException implements Exception {
   @override
   String toString() => message;
 }
+
+// 409 from a FINAL marks submission: the active exam is no longer the one the teacher reviewed
+// (the Principal / VP renamed it). The API saved nothing. currentExamName = the active exam now.
+class ExamChangedException extends AppException {
+  final String currentExamName;
+
+  ExamChangedException(String message, this.currentExamName) : super(409, message);
+
+  // The API's answer { "message": ..., "code": "examChanged", "examName": "<current>" } with 409;
+  // null for any other answer (e.g. the 409 "Marks are locked" or "saved at the same moment")
+  static ExamChangedException? fromResponse(int statusCode, Object? body, String message) {
+    if (statusCode != 409 || body is! Map) return null;
+    final current = body['examName'];
+    if (body['code'] != 'examChanged' || current is! String || current.trim().isEmpty) return null;
+    return ExamChangedException(message, current.trim());
+  }
+}

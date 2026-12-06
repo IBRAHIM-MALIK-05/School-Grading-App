@@ -49,6 +49,10 @@ namespace SchoolGradingApi.Dtos
     {
         public List<MarkEntryDto> Marks { get; set; } = new List<MarkEntryDto>();
         public bool Submit { get; set; }   // false = save progress, true = final submit to Class Teacher
+        // The exam name the teacher saw on Review & Submit. REQUIRED for a final submit:
+        // it must still be the active exam when the marks are written, otherwise 409 "examChanged"
+        // and nothing is saved. Not needed (and not checked) for Save Progress.
+        public string? ExamName { get; set; }
     }
 
     public class MarkEntryDto

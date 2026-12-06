@@ -69,7 +69,7 @@ class FakeData implements DataService {
 
   @override
   Future<void> saveMarks(int assignmentId, Map<int, int?> marksByStudentId,
-      {required bool submit}) async {
+      {required bool submit, String? examName}) async {
     if (saveError != null) throw saveError!;
     saves.add((Map.of(marksByStudentId), submit));
     marks = AssignmentMarks(

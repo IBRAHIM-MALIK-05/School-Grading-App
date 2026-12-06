@@ -1,7 +1,8 @@
 // lib/widgets/exam_chip.dart
 // A small "Exam: Pre-Board Exams" pill: which exam the marks on this screen are for.
 // The name is the active exam set by the Principal / VP (from the API). An older API
-// sends no name: then nothing is shown.
+// sends no name: then nothing is shown. A long custom name (up to 100 characters) wraps
+// onto more lines instead of being cut off, so it can always be read in full.
 
 import 'package:flutter/material.dart';
 
@@ -26,12 +27,16 @@ class ExamChip extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.assignment_outlined, size: 16, color: AppColors.primary),
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.assignment_outlined, size: 16, color: AppColors.primary),
+          ),
           const SizedBox(width: 6),
           Flexible(
             child: Text('Exam: $name',
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
                 style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
           ),
         ],

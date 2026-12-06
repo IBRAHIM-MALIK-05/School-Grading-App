@@ -60,8 +60,10 @@ abstract class DataService {
   // ---------- Marks ----------
   Future<List<TeacherAssignment>> getMyAssignments(); // GET /api/assignments/mine
   Future<AssignmentMarks> getAssignmentMarks(int assignmentId); // GET /api/assignments/{id}/marks
+  // examName: the exam the teacher reviewed; required by the API for a final submit
+  // (throws ExamChangedException if the VP renamed the exam meanwhile; nothing is saved)
   Future<void> saveMarks(int assignmentId, Map<int, int?> marksByStudentId,
-      {required bool submit}); // PUT /api/assignments/{id}/marks
+      {required bool submit, String? examName}); // PUT /api/assignments/{id}/marks
 
   // ---------- Result Date + Notification Bell (our own backend, no Firebase) ----------
   Future<ResultDateInfo> getResultDate(); // GET /api/settings/result-date (everyone)

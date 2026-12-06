@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SchoolGradingApi.database;
@@ -97,14 +98,23 @@ namespace SchoolGradingApi.Controllers
             if (name.Length > SchoolSettings.ExamNameMaxLength)
                 return Error(400, "Exam name can be at most " + SchoolSettings.ExamNameMaxLength + " characters.");
 
-            var settings = LoadSettings();
-            settings.ExamName = name;
-            settings.UpdatedByUserId = me.Id;
-            settings.UpdatedByUser = me;
-            settings.UpdatedAt = DateTime.UtcNow;
-            _db.SaveChanges();
+            // Rename under the settings-row lock that a final marks submission also takes
+            // (ActiveExam.LockAndRead): if a teacher's submission is being written right now,
+            // the rename waits until it is committed; a submission that comes after the rename
+            // sees the new name and is refused with 409 "examChanged".
+            using (var transaction = _db.Database.BeginTransaction(IsolationLevel.ReadCommitted))
+            {
+                ActiveExam.LockAndRead(_db);
+                var settings = LoadSettings();
+                settings.ExamName = name;
+                settings.UpdatedByUserId = me.Id;
+                settings.UpdatedByUser = me;
+                settings.UpdatedAt = DateTime.UtcNow;
+                _db.SaveChanges();
+                transaction.Commit();
+            }
 
-            return Ok(ToDto(settings));
+            return Ok(ToDto(LoadSettings()));
         }
     }
 }

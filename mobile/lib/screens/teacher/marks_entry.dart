@@ -12,6 +12,12 @@
 //    the save (409). The teacher is first told exactly which typed marks were NOT saved
 //    ("Marks not saved", with a Copy list button); only then does the screen show the
 //    published, locked marks. A banner keeps the list available ("Show").
+//  - The active exam ("Exam: Pre-Board Exams") is checked again before the review opens and
+//    just before the final submit. If the Principal / VP renamed it meanwhile, nothing is
+//    submitted: the teacher is told, sees the current name and submits again (typed marks
+//    stay). After Save Progress a renamed exam is pointed out too. The final submit also
+//    sends the reviewed exam name: if the exam is renamed in the very last moment, the API
+//    refuses it (409 "examChanged", nothing saved) and the same message is shown.
 // Rows contain ONLY the marks box. Students are added / deleted by the Class Teacher;
 // if one was deleted, a notice at the top explains why the name disappeared.
 
@@ -60,6 +66,9 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
   // Typed marks the API refused because the results were published meanwhile
   // ("Roll 01 · Ali: 45 (published: 40)"), shown in the "Marks not saved" message
   List<String> _notSaved = const [];
+  // Set when the Principal / VP renamed the active exam while this screen was open
+  // ("... changed the active exam from "Final Term" to "Pre-Board Exams" ...")
+  String? _examNotice;
   bool get _hasUnsavedChanges => _unsaved;
   // Every change also switches the browser's "Leave site?" question (web only)
   set _hasUnsavedChanges(bool value) {
@@ -133,6 +142,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     }
     if (!mounted || _data == null) return;
 
+    // Save Progress: the drafts are kept under the ONE exam name, so say so if it changed
+    final shownExam = _data!.examName;
+    final examChanged = shownExam != null && fresh.examName != null && fresh.examName != shownExam;
+
     final oldIds = _data!.rows.map((r) => r.studentId).toList();
     final newIds = fresh.rows.map((r) => r.studentId).toList();
     if (!listEquals(oldIds, newIds)) {
@@ -166,6 +179,11 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
       _data = fresh;
       _hasUnsavedChanges = _computeUnsaved();
     });
+    if (examChanged) {
+      _useCurrentExam(shownExam, fresh.examName!);
+      showMessage(context,
+          'Progress saved. Note: the active exam is now "${fresh.examName}" (changed by the Principal / VP).');
+    }
   }
 
   bool _computeUnsaved() {
@@ -206,10 +224,83 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     await _send(_collectMarks(), submit: false);
   }
 
-  // "Review & Submit Marks": show the review list; submit only after "Confirm & Final Submit"
+  // The exam on screen is out of date: show the current name (the typed marks stay as they are)
+  void _useCurrentExam(String shown, String current) {
+    setState(() {
+      _data = AssignmentMarks(
+        assignment: _data!.assignment,
+        rows: _data!.rows,
+        removedStudents: _data!.removedStudents,
+        examName: current,
+      );
+      _examNotice = 'The Principal / VP changed the active exam from "$shown" to "$current" '
+          'while this screen was open. Your marks are for "$current".';
+    });
+  }
+
+  // Before a FINAL submit: is the exam on screen still the active one? If the VP renamed it,
+  // or it cannot be checked, nothing is submitted, the typed marks stay, and the teacher is
+  // told why (they review the current name and press Review & Submit again).
+  Future<bool> _examStillCurrent() async {
+    final shown = _data?.examName;
+    if (shown == null) return true; // an older API: no exam name on screen
+    setState(() => _isSaving = true);
+    String? current;
+    Object? error;
+    try {
+      current = (await dataService.getAssignmentMarks(widget.assignmentId)).examName;
+    } catch (e) {
+      error = e;
+    }
+    if (!mounted) return false;
+    setState(() => _isSaving = false); // no spinner behind the message
+    if (error != null) {
+      await _infoDialog(
+        'Not submitted',
+        'The active exam could not be checked: ${errorText(error)}\n\n'
+            'Nothing was submitted and your marks are still on screen. Please try again.',
+      );
+      return false;
+    }
+    if (current == null || current == shown) return true;
+    await _explainExamChange(shown, current);
+    return false;
+  }
+
+  // The exam on screen was renamed: show the current name and say what happened. Nothing was
+  // submitted, every typed mark stays; the teacher must review and confirm again.
+  Future<void> _explainExamChange(String shown, String current) async {
+    _useCurrentExam(shown, current);
+    await _infoDialog(
+      'The active exam has changed',
+      'While you were entering marks, the Principal / VP changed the active exam '
+          'from "$shown" to "$current".\n\n'
+          'Nothing was submitted and your typed marks are kept. Check the exam name, then '
+          'use Review & Submit again to submit your marks for "$current".',
+    );
+  }
+
+  Future<void> _infoDialog(String title, String message) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: SingleChildScrollView(child: Text(message)),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
+          ],
+        ),
+      );
+
+  // "Review & Submit Marks": show the review list; submit only after "Confirm & Final Submit".
+  // The active exam is checked before the review opens AND again just before submitting
+  // (the VP may rename it while the review is open). The final submit also sends the exam
+  // name the teacher reviewed: the API checks it in the same transaction as the write, so a
+  // rename in the last moment is refused there (409 "examChanged", nothing saved).
   Future<void> _reviewAndSubmit() async {
     if (!_marksAreValid()) return;
+    if (!await _examStillCurrent() || !mounted) return;
     final marks = _collectMarks();
+    final reviewedExam = _data!.examName;
 
     final confirmed = await Navigator.push<bool>(
       context,
@@ -219,18 +310,19 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
           assignment: _data!.assignment,
           rows: _data!.rows,
           marks: marks,
-          examName: _data!.examName,
+          examName: reviewedExam,
         ),
       ),
     );
     if (confirmed != true || !mounted) return; // "Go Back & Edit"
-    await _send(marks, submit: true);
+    if (!await _examStillCurrent() || !mounted) return;
+    await _send(marks, submit: true, reviewedExam: reviewedExam);
   }
 
-  Future<void> _send(Map<int, int?> marks, {required bool submit}) async {
+  Future<void> _send(Map<int, int?> marks, {required bool submit, String? reviewedExam}) async {
     setState(() => _isSaving = true);
     try {
-      await dataService.saveMarks(widget.assignmentId, marks, submit: submit);
+      await dataService.saveMarks(widget.assignmentId, marks, submit: submit, examName: reviewedExam);
       if (!mounted) return;
       // The API confirmed it: these marks are now the saved ones, and the badge follows.
       _savedMarks = Map.of(marks);
@@ -255,6 +347,13 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      // 409 "examChanged": the VP renamed the exam just before the API wrote the marks.
+      // The API saved NOTHING: show the current name, explain, keep every typed mark.
+      if (e is ExamChangedException) {
+        setState(() => _isSaving = false); // no spinner behind the message
+        await _explainExamChange(reviewedExam ?? _data!.examName ?? '', e.currentExamName);
+        return;
+      }
       // 409 = refused because of the class's state: published meanwhile? (handled there)
       if (e is AppException && e.statusCode == 409 && await _showIfPublishedMeanwhile()) return;
       // Nothing was confirmed: every typed mark stays on screen (still "Unsaved changes")
@@ -474,6 +573,8 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
             ],
           ),
         ),
+        if (_examNotice != null)
+          _banner(Icons.info_outline, AppColors.warning, Colors.orange.shade50, _examNotice!),
         if (!locked)
           _banner(Icons.lightbulb_outline, AppColors.primary, Colors.blue.shade50,
               "Save your marks anytime while working. Click 'Review & Submit' when all students are graded."),

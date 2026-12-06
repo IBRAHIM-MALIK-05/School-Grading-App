@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SchoolGradingApi.database;
@@ -113,6 +114,9 @@ namespace SchoolGradingApi.Controllers
         }
 
         // 15) PUT /api/assignments/{id}/marks  -> upload / update marks (save progress or final submit)
+        //     { "marks": [...], "submit": true, "examName": "Final Term" }
+        //     A final submit sends the exam name the teacher reviewed; it is checked against the
+        //     active exam in the same transaction as the write (409 "examChanged" = nothing saved).
         [HttpPut("{id}/marks")]
         public IActionResult SaveMarks(int id, SaveMarksDto dto)
         {
@@ -138,6 +142,43 @@ namespace SchoolGradingApi.Controllers
                     return Error(400, "Student " + entry.StudentId + " is not in " + DtoMapper.ClassName(schoolClass) + ".");
                 if (entry.Obtained != null && (entry.Obtained < 0 || entry.Obtained > subject.MaxMarks))
                     return Error(400, "Marks must be between 0 and " + subject.MaxMarks + ".");
+            }
+
+            // A final submit must say which exam the teacher reviewed. An app that does not send
+            // it is an older version: its final submit is refused (nothing saved), so it can never
+            // skip the exam check below. Its Save Progress still works.
+            string reviewedExam = (dto.ExamName ?? "").Trim();
+            if (dto.Submit && reviewedExam.Length == 0)
+                return Error(400, "Nothing was saved: this version of the app cannot final submit marks. Please update the app and submit again.");
+
+            // ONE database transaction for the exam check AND the marks write (READ COMMITTED:
+            // every read sees the latest committed data). Leaving this method without Commit()
+            // rolls everything back.
+            using var transaction = _db.Database.BeginTransaction(IsolationLevel.ReadCommitted);
+
+            // a) One save of this subject + class at a time (row lock on the teaching assignment)
+            _db.Database
+                .SqlQueryRaw<int>("SELECT Id AS `Value` FROM teaching_assignments WHERE Id = {0} FOR UPDATE", assignment.Id)
+                .AsEnumerable()
+                .ToList();
+
+            // b) Final submit: is the exam the teacher reviewed STILL the active exam?
+            //    LockAndRead locks the settings row until this transaction ends. The VP's rename
+            //    (PUT /api/settings/exam-name) locks the same row, so a rename either finished
+            //    before this check (-> 409 below) or waits until these marks are committed.
+            if (dto.Submit)
+            {
+                string currentExam = ActiveExam.LockAndRead(_db);
+                if (currentExam != reviewedExam)
+                {
+                    return StatusCode(409, new
+                    {
+                        message = "The Principal / VP changed the active exam from \"" + reviewedExam + "\" to \"" + currentExam
+                                  + "\". Nothing was saved or submitted. Please review your marks and submit again.",
+                        code = "examChanged",
+                        examName = currentExam
+                    });
+                }
             }
 
             // 2) Insert / update / remove each mark
@@ -191,6 +232,7 @@ namespace SchoolGradingApi.Controllers
             // one save: the typed marks + the submitted flag together
             // (not saved = the same marks were saved from another screen at this moment)
             if (!TrySaveChanges()) return SavedAtTheSameTime();
+            transaction.Commit();
 
             if (dto.Submit && missing > 0)
                 return Error(400, "Marks saved, but cannot submit: " + missing + " student(s) still have no marks.");

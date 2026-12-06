@@ -2326,7 +2326,8 @@
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "const marksData = pm.response.json();  // (\"data\" is a reserved name in Postman)",
                   "pm.test(\"Max marks is 60\", () => pm.expect(marksData.assignment.maxMarks).to.eql(60));",
-                  "pm.collectionVariables.set(\"chem8bRows\", JSON.stringify(marksData.rows));"
+                  "pm.collectionVariables.set(\"chem8bRows\", JSON.stringify(marksData.rows));",
+                  "pm.collectionVariables.set(\"chem8bExam\", marksData.examName);  // a final submit must send it"
                 ]
               }
             }
@@ -2435,7 +2436,7 @@
                   "// Builds the request body from the students saved by 'Marks of 8-B Chemistry'",
                   "const rows = JSON.parse(pm.collectionVariables.get(\"chem8bRows\"));",
                   "const marks = rows.map((r, i) => ({ studentId: r.studentId, obtained: i === rows.length - 1 ? null : 40 }));",
-                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true }, null, 2));"
+                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true, examName: pm.collectionVariables.get(\"chem8bExam\") }, null, 2));"
                 ]
               }
             },
@@ -2492,6 +2493,190 @@
           }
         },
         {
+          "name": "Submit marks - without the exam name (older app version, 400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds the request body from the students saved by 'Marks of 8-B Chemistry'",
+                  "const rows = JSON.parse(pm.collectionVariables.get(\"chem8bRows\"));",
+                  "const marks = rows.map(r => ({ studentId: r.studentId, obtained: 39 }));",
+                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true }, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Says nothing was saved and to update the app\", () => {",
+                  "    const message = pm.response.json().message;",
+                  "    pm.expect(message).to.include(\"Nothing was saved\");",
+                  "    pm.expect(message).to.include(\"update the app\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/{{chem8bId}}/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "{{chem8bId}}",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{marksBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Submit marks - for an exam that is no longer active (409 examChanged)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Builds the request body from the students saved by 'Marks of 8-B Chemistry'",
+                  "const rows = JSON.parse(pm.collectionVariables.get(\"chem8bRows\"));",
+                  "const marks = rows.map(r => ({ studentId: r.studentId, obtained: 39 }));",
+                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true, examName: \"Old Exam Name\" }, null, 2));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "const answer = pm.response.json();",
+                  "pm.test(\"code is examChanged\", () => pm.expect(answer.code).to.eql(\"examChanged\"));",
+                  "pm.test(\"Sends the current exam name\", () => pm.expect(answer.examName).to.eql(pm.collectionVariables.get(\"chem8bExam\")));",
+                  "pm.test(\"Says nothing was saved\", () => pm.expect(answer.message).to.include(\"Nothing was saved or submitted\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/{{chem8bId}}/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "{{chem8bId}}",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{marksBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Marks of 8-B Chemistry - the refused submits saved nothing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const marksData = pm.response.json();",
+                  "pm.test(\"No mark was set to 39\", () => pm.expect(marksData.rows.some(r => r.obtained === 39)).to.eql(false));",
+                  "pm.test(\"Still not submitted\", () => pm.expect(marksData.assignment.submittedAt).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/{{chem8bId}}/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "{{chem8bId}}",
+                "marks"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
           "name": "Submit marks - every student (success)",
           "event": [
             {
@@ -2502,7 +2687,7 @@
                   "// Builds the request body from the students saved by 'Marks of 8-B Chemistry'",
                   "const rows = JSON.parse(pm.collectionVariables.get(\"chem8bRows\"));",
                   "const marks = rows.map(r => ({ studentId: r.studentId, obtained: 40 }));",
-                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true }, null, 2));"
+                  "pm.collectionVariables.set(\"marksBody\", JSON.stringify({ marks: marks, submit: true, examName: pm.collectionVariables.get(\"chem8bExam\") }, null, 2));"
                 ]
               }
             },
@@ -9376,7 +9561,7 @@
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "const rows = pm.response.json().rows;",
                   "pm.test(\"Class has students\", () => pm.expect(rows.length).to.be.above(0));",
-                  "pm.collectionVariables.set(\"noticeFullBody\", JSON.stringify({ submit: true, marks: rows.map(r => ({ studentId: r.studentId, obtained: 50 })) }));",
+                  "pm.collectionVariables.set(\"noticeFullBody\", JSON.stringify({ submit: true, examName: pm.response.json().examName, marks: rows.map(r => ({ studentId: r.studentId, obtained: 50 })) }));",
                   "pm.collectionVariables.set(\"noticeClearBody\", JSON.stringify({ submit: false, marks: rows.map(r => ({ studentId: r.studentId, obtained: null })) }));",
                   "pm.test(\"Marks are for the active exam: Mock Exams\", () => pm.expect(pm.response.json().examName).to.eql(\"Mock Exams\"));"
                 ]
@@ -9734,7 +9919,7 @@
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "const rows = pm.response.json().rows;",
                   "pm.test(\"Every student has a mark\", () => pm.expect(rows.every(r => r.obtained !== null)).to.eql(true));",
-                  "pm.collectionVariables.set(\"englishBody\", JSON.stringify({ submit: true, marks: rows.map(r => ({ studentId: r.studentId, obtained: r.obtained })) }));"
+                  "pm.collectionVariables.set(\"englishBody\", JSON.stringify({ submit: true, examName: pm.response.json().examName, marks: rows.map(r => ({ studentId: r.studentId, obtained: r.obtained })) }));"
                 ]
               }
             }
