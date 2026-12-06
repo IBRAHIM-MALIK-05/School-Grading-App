@@ -5,6 +5,11 @@
 //  - a notification that was not seen before in this session -> pop-up alert
 //    (local_alerts.dart) + an in-app message on the screen (onNew)
 //  - stop(): on logout / when the teacher home screen is closed -> the timer is cancelled
+//  - markRead / markAllRead: the card and the bell change only after the server confirms
+//    (a failed request leaves them unread and the error goes to the screen)
+//  - Several GETs can be on their way at once (polling, opening Notifications, after a read):
+//    each one gets a number, and an answer older than what is already shown is ignored,
+//    so a slow old answer never brings back an old list or bell count.
 // The bell and the Notifications screen listen to it (ChangeNotifier) and redraw by themselves.
 
 import 'dart:async';
@@ -20,6 +25,8 @@ class NotificationCenter extends ChangeNotifier {
 
   Timer? _timer;
   int _session = 0; // changes on start/stop, so an old answer after logout is ignored
+  int _asked = 0; // number of the latest GET sent
+  int _shown = 0; // the inbox shows the answer to this GET (or something newer: a confirmed read)
   final Set<int> _alerted = {}; // ids already shown as a pop-up in this session
 
   NotificationInbox inbox = NotificationInbox.empty;
@@ -49,9 +56,12 @@ class NotificationCenter extends ChangeNotifier {
   Future<void> refresh() async {
     if (dataService.currentUser == null) return;
     final session = _session;
+    final number = ++_asked;
     try {
       final latest = await dataService.getNotifications();
       if (session != _session) return; // logged out meanwhile
+      if (number <= _shown) return; // a newer answer (or a confirmed read) is already shown
+      _shown = number;
       inbox = latest;
       notifyListeners();
 
@@ -67,23 +77,38 @@ class NotificationCenter extends ChangeNotifier {
     }
   }
 
+  // Throws if the server refuses or cannot be reached: then nothing changes on screen
   Future<void> markRead(AppNotification n) async {
     if (n.isRead) return;
-    // Show it as read at once, then tell the server
-    inbox = NotificationInbox(
-      unreadCount: inbox.unreadCount > 0 ? inbox.unreadCount - 1 : 0,
-      resultDate: inbox.resultDate,
-      daysRemaining: inbox.daysRemaining,
-      items: [for (final x in inbox.items) x.id == n.id ? x.markedRead() : x],
-    );
-    notifyListeners();
+    final session = _session;
     await dataService.markNotificationRead(n.id);
+    if (session != _session) return;
+    _confirmed(id: n.id);
     await refresh();
   }
 
   Future<void> markAllRead() async {
+    final session = _session;
     await dataService.markAllNotificationsRead();
+    if (session != _session) return;
+    _confirmed();
     await refresh();
+  }
+
+  // The server confirmed it: show it, and ignore every GET sent before now
+  // (it may have been answered before the read was saved). id null = all of them.
+  void _confirmed({int? id}) {
+    _shown = _asked;
+    final wasUnread = inbox.items.any((x) => x.id == id && !x.isRead);
+    inbox = NotificationInbox(
+      unreadCount: id == null
+          ? 0
+          : (wasUnread && inbox.unreadCount > 0 ? inbox.unreadCount - 1 : inbox.unreadCount),
+      resultDate: inbox.resultDate,
+      daysRemaining: inbox.daysRemaining,
+      items: [for (final x in inbox.items) id == null || x.id == id ? x.markedRead() : x],
+    );
+    notifyListeners();
   }
 }
 

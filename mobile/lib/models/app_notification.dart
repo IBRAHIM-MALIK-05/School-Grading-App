@@ -40,6 +40,12 @@ String resultDateBannerText(int days, {required bool allSubmitted}) {
   return '${daysLeftText(days)} - set by the Principal / VP.';
 }
 
+// Where the button on a notification card takes the teacher
+enum NotificationTarget {
+  marksEntry, // the marks screen of the subject + class the Class Teacher asked about
+  mySubjects, // the teacher home = the list of all my subjects (Result Date reminders)
+}
+
 class AppNotification {
   static const classTeacherReminder = 'class_teacher_reminder';
 
@@ -79,6 +85,12 @@ class AppNotification {
 
   bool get isClassTeacherReminder => type == classTeacherReminder;
   bool get isDeadline => type.startsWith('deadline_');
+
+  // A Class Teacher reminder opens its marks screen; everything else (Result Date reminders,
+  // or a reminder whose subject + class was removed) opens the list of my subjects.
+  NotificationTarget get target => isClassTeacherReminder && assignmentId != null
+      ? NotificationTarget.marksEntry
+      : NotificationTarget.mySubjects;
 
   AppNotification markedRead() => AppNotification(
         id: id,

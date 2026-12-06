@@ -5,8 +5,12 @@
 // Run:  flutter test test/model_rules_test.dart
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_grading_app/models/app_notification.dart';
+import 'package:school_grading_app/models/assignment.dart';
 import 'package:school_grading_app/models/class_tracker.dart';
+import 'package:school_grading_app/models/marks_draft.dart';
 import 'package:school_grading_app/models/report_card.dart';
+import 'package:school_grading_app/models/submission_state.dart';
 
 Map<String, dynamic> cardJson(List<Map<String, dynamic>> lines, {required bool isComplete}) => {
       'schoolName': 'SLS Montessori School and College',
@@ -101,5 +105,59 @@ void main() {
     final pending = ClassTracker.fromJson(trackerJson(subjects: 2, students: 3, submitted: false));
     expect(pending.canPublish, isFalse);
     expect(pending.publishHint, 'You can publish when every subject is submitted.');
+  });
+
+  // ---------- subject teacher: marks status ----------
+  const physics = TeacherAssignment(
+      id: 8, classId: 2, className: 'Class 8 - B', subjectName: 'Physics', maxMarks: 60,
+      studentCount: 3, enteredCount: 0, isClassPublished: false);
+
+  test('unsaved changes compare the boxes with the last SAVED marks', () {
+    final saved = {1: 45, 2: null, 3: 7};
+    expect(hasUnsavedChanges(saved, {1: '45', 2: '', 3: '07'}), isFalse); // '07' == 7
+    expect(hasUnsavedChanges(saved, {1: '45', 2: '', 3: ' 7 '}), isFalse);
+    expect(hasUnsavedChanges(saved, {1: '46', 2: '', 3: '7'}), isTrue);
+    expect(hasUnsavedChanges(saved, {1: '45', 2: '0', 3: '7'}), isTrue); // empty -> 0
+    expect(hasUnsavedChanges(saved, {1: '', 2: '', 3: '7'}), isTrue); // mark cleared
+  });
+
+  test('badge: published > unsaved > the saved state', () {
+    expect(physics.marksStatus(), MarksStatus.notStarted);
+    expect(physics.marksStatus(unsaved: true), MarksStatus.unsaved);
+    final draft = physics.afterSave({1: 40, 2: null, 3: null}, submit: false);
+    expect(draft.marksStatus(), MarksStatus.savedDraft);
+    final done = physics.afterSave({1: 40, 2: 50, 3: 0}, submit: true);
+    expect(done.marksStatus(), MarksStatus.finalSubmitted);
+    expect(done.marksStatus(unsaved: true), MarksStatus.unsaved);
+    const locked = TeacherAssignment(
+        id: 8, classId: 2, className: 'Class 8 - B', subjectName: 'Physics', maxMarks: 60,
+        studentCount: 3, enteredCount: 3, isClassPublished: true);
+    expect(locked.marksStatus(unsaved: true), MarksStatus.published);
+  });
+
+  test('after a confirmed save: same submitted rule as the API', () {
+    final when = DateTime(2026, 12, 6);
+    final submitted = physics.afterSave({1: 1, 2: 2, 3: 3}, submit: true, now: when);
+    expect(submitted.submittedAt, when);
+    expect(submitted.enteredCount, 3);
+    // a full progress save keeps the final submit
+    expect(submitted.afterSave({1: 5, 2: 2, 3: 3}, submit: false).submittedAt, when);
+    // clearing one box un-submits it
+    final cleared = submitted.afterSave({1: 5, 2: null, 3: 3}, submit: false);
+    expect(cleared.submittedAt, isNull);
+    expect(cleared.marksStatus(), MarksStatus.savedDraft);
+  });
+
+  test('where a notification leads, and only to MY assignment', () {
+    AppNotification n(String type, int? assignmentId) => AppNotification(
+        id: 1, type: type, title: 't', message: 'm', isUrgent: false, isRead: false,
+        createdAt: DateTime(2026, 12, 6), assignmentId: assignmentId);
+    expect(n('class_teacher_reminder', 8).target, NotificationTarget.marksEntry);
+    expect(n('class_teacher_reminder', null).target, NotificationTarget.mySubjects);
+    expect(n('deadline_daily', null).target, NotificationTarget.mySubjects);
+    expect(n('deadline_urgent', null).target, NotificationTarget.mySubjects);
+    expect(assignmentById([physics], 8), same(physics));
+    expect(assignmentById([physics], 9), isNull);
+    expect(assignmentById([physics], null), isNull);
   });
 }

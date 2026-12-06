@@ -1,18 +1,25 @@
 // lib/screens/teacher/notifications_screen.dart
 // The Teacher's Notifications: unread first, then earlier ones.
 //  - URGENT (2 days or less before the Result Date): red card
-//  - Class Teacher reminders: "From Class Teacher" badge
-//  - tap a card = Mark as Read, "Mark all read" in the AppBar
+//  - Class Teacher reminders: "From Class Teacher" badge + "Open marks" (that subject's
+//    marks screen, only if the subject + class is still assigned to this teacher)
+//  - Result Date reminders: "My subjects" (back to the teacher home with all subjects)
+//  - "Mark as read" button (or tap the card), "Mark all read" in the AppBar.
+//    A card turns "Read" only when the server confirms it; if not, a red message says why.
+//    Opening a reminder also marks it as read.
 //  - "Enable Browser Alerts": asks for pop-up permission only after a real click (web safe)
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/app_notification.dart';
+import '../../models/assignment.dart';
+import '../../services/current_service.dart';
 import '../../services/local_alerts.dart';
 import '../../services/notification_center.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
+import 'marks_entry.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -23,6 +30,7 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _enabling = false;
+  int? _opening; // id of the reminder whose marks screen is being opened
 
   @override
   void initState() {
@@ -35,7 +43,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       await notificationCenter.markAllRead();
       if (mounted) showMessage(context, 'All notifications marked as read.');
     } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
+      if (mounted) showMessage(context, 'Not marked as read. ${errorText(e)}', isError: true);
     }
   }
 
@@ -43,7 +51,43 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     try {
       await notificationCenter.markRead(n);
     } catch (e) {
+      if (mounted) showMessage(context, 'Not marked as read. ${errorText(e)}', isError: true);
+    }
+  }
+
+  // "Open marks" / "My subjects"
+  Future<void> _goTo(AppNotification n) async {
+    // Opening a reminder counts as reading it (a failure here must not block the way there;
+    // the card and the bell then simply stay unread)
+    notificationCenter.markRead(n).catchError((_) {});
+
+    if (n.target == NotificationTarget.mySubjects) {
+      // The teacher home (first screen after login) is the list of all my subjects
+      Navigator.popUntil(context, (route) => route.isFirst);
+      return;
+    }
+
+    setState(() => _opening = n.id);
+    try {
+      // Only MY subjects: the Admin may have given this subject + class to another teacher
+      // (the API would refuse it too, with 403)
+      final mine = await dataService.getMyAssignments();
+      if (!mounted) return;
+      final assignment = assignmentById(mine, n.assignmentId);
+      if (assignment == null) {
+        showMessage(context,
+            'This subject and class are no longer assigned to you, so their marks cannot be opened.',
+            isError: true);
+        return;
+      }
+      setState(() => _opening = null);
+      await Navigator.push(context,
+          MaterialPageRoute(builder: (_) => MarksEntryScreen(assignmentId: assignment.id)));
+      notificationCenter.refresh();
+    } catch (e) {
       if (mounted) showMessage(context, errorText(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _opening = null);
     }
   }
 
@@ -191,6 +235,44 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
       );
 
+  // Bottom of a card: "Mark as read" (or "Read") + where the reminder leads.
+  // Wrap = on a narrow phone the second button moves to its own line.
+  Widget _actions(AppNotification n) {
+    const compact = VisualDensity.compact;
+    final opening = _opening == n.id;
+    final toMarks = n.target == NotificationTarget.marksEntry;
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (n.isRead)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.done, size: 16, color: AppColors.muted),
+              SizedBox(width: 4),
+              Text('Read', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            ]),
+          )
+        else
+          TextButton.icon(
+            style: TextButton.styleFrom(visualDensity: compact),
+            onPressed: () => _open(n),
+            icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+            label: const Text('Mark as read'),
+          ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(visualDensity: compact),
+          onPressed: _opening != null ? null : () => _goTo(n),
+          icon: opening
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(toMarks ? Icons.edit_note : Icons.list_alt, size: 18),
+          label: Text(toMarks ? 'Open marks' : 'My subjects'),
+        ),
+      ],
+    );
+  }
+
   Widget _card(AppNotification n) {
     final Color color;
     final IconData icon;
@@ -229,10 +311,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    // Wrap = with a narrow phone or large text the time moves under the badge
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
                         _badge(badge, color),
-                        const Spacer(),
                         Text(formatTimestamp(n.createdAt),
                             style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                       ],
@@ -245,11 +331,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     const SizedBox(height: 2),
                     Text(n.message, style: const TextStyle(fontSize: 13)),
                     const SizedBox(height: 4),
-                    Text(n.isRead ? 'Read' : 'Tap to mark as read',
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: n.isRead ? AppColors.muted : AppColors.primary,
-                            fontStyle: n.isRead ? FontStyle.normal : FontStyle.italic)),
+                    _actions(n),
                   ],
                 ),
               ),

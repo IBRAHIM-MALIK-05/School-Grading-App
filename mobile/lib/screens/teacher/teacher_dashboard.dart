@@ -59,9 +59,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
     await _future;
   }
 
+  // Back from the Notifications screen (e.g. after "My subjects" or a marks screen opened
+  // from a reminder): reload, because statuses may have changed
   Future<void> _openNotifications() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-    notificationCenter.refresh();
+    if (mounted) _reload();
   }
 
   // In-app message for new notifications (works even if pop-up alerts are blocked)
@@ -115,7 +117,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
       appBar: AppBar(
         title: const Text('My teaching subjects'),
         actions: [
-          const NotificationBell(), // red badge = unread notifications
+          NotificationBell(onReturn: _reload), // red badge = unread notifications
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Refresh',
@@ -206,17 +208,29 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
     final subtitle = a.isClassPublished
         ? 'Results published (locked)'
         : '${a.enteredCount}/${a.studentCount} students marked';
+    final chip = StatusChip.marks(a.marksStatus());
 
     return Card(
-      child: ListTile(
-        leading: Icon(a.isClassPublished ? Icons.lock : Icons.edit_note,
-            color: Colors.black87),
-        title: Text(a.className),
-        subtitle: Text(subtitle,
-            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-        trailing: StatusChip.submission(a.state,
-            entered: a.enteredCount, total: a.studentCount),
-        onTap: () => _openMarksEntry(a),
+      child: LayoutBuilder(
+        // Narrow phone (about 320 px): the badge goes under the counts, so the class
+        // name and counts keep their full width instead of breaking letter by letter.
+        builder: (context, box) {
+          final narrow = box.maxWidth < 340;
+          return ListTile(
+            leading: Icon(a.isClassPublished ? Icons.lock : Icons.edit_note,
+                color: Colors.black87),
+            title: Text(a.className),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(subtitle, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                if (narrow) ...[const SizedBox(height: 6), chip],
+              ],
+            ),
+            trailing: narrow ? null : chip,
+            onTap: () => _openMarksEntry(a),
+          );
+        },
       ),
     );
   }

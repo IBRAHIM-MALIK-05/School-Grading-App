@@ -100,6 +100,7 @@ Future<bool> confirmDialog(
   required String title,
   required String message,
   String confirmText = 'Confirm',
+  String cancelText = 'Cancel',
   bool isDanger = false,
 }) async {
   final result = await showDialog<bool>(
@@ -110,7 +111,7 @@ Future<bool> confirmDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(cancelText),
         ),
         FilledButton(
           style: isDanger

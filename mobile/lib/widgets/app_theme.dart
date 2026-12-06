@@ -9,6 +9,7 @@ class AppColors {
   static const success = Color(0xFF2E7D32); // green
   static const warning = Color(0xFFEF6C00); // orange
   static const danger = Color(0xFFC62828); // red
+  static const unsaved = Color(0xFF6A1B9A); // purple: marks typed but not saved yet
   static const muted = Colors.black54;
 }
 

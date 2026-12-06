@@ -1,6 +1,9 @@
 // lib/widgets/status_chip.dart
-// Coloured little labels: Not uploaded / In progress / Submitted,
+// Coloured little labels: the subject teacher's 5 marks states
+// (Not started / Unsaved changes / Saved draft / Final submitted / Published),
 // and Pending / Ready to publish / Published for a whole class.
+// Every label has its own word AND icon, so it does not rely on colour alone,
+// and the words are short (max "Unsaved changes") so they fit on a 320 px wide phone.
 
 import 'package:flutter/material.dart';
 
@@ -14,21 +17,23 @@ class StatusChip extends StatelessWidget {
 
   const StatusChip({super.key, required this.label, required this.color, this.icon});
 
-  // For one subject of one class, as the SUBJECT TEACHER sees it (plain words, no "draft")
-  factory StatusChip.submission(SubmissionState state,
-      {int entered = 0, int total = 0}) {
-    switch (state) {
-      case SubmissionState.submitted:
-        return const StatusChip(
-            label: 'Final Submitted', color: AppColors.success, icon: Icons.lock);
-      case SubmissionState.inProgress:
-        return const StatusChip(
-            label: 'Saved — Not Submitted Yet',
-            color: AppColors.warning,
-            icon: Icons.save_outlined);
-      case SubmissionState.notUploaded:
+  // For one subject of one class, as the SUBJECT TEACHER sees it
+  factory StatusChip.marks(MarksStatus status) {
+    switch (status) {
+      case MarksStatus.notStarted:
         return const StatusChip(
             label: 'Not started', color: AppColors.danger, icon: Icons.radio_button_unchecked);
+      case MarksStatus.unsaved:
+        return const StatusChip(
+            label: 'Unsaved changes', color: AppColors.unsaved, icon: Icons.edit_note);
+      case MarksStatus.savedDraft:
+        return const StatusChip(
+            label: 'Saved draft', color: AppColors.warning, icon: Icons.save_outlined);
+      case MarksStatus.finalSubmitted:
+        return const StatusChip(
+            label: 'Final submitted', color: AppColors.success, icon: Icons.verified_outlined);
+      case MarksStatus.published:
+        return const StatusChip(label: 'Published', color: AppColors.primary, icon: Icons.lock);
     }
   }
 

@@ -44,6 +44,48 @@ class TeacherAssignment {
         studentCount: studentCount,
         submittedAt: submittedAt,
       );
+
+  // The badge word. unsaved = the teacher typed marks on screen that are not saved yet.
+  MarksStatus marksStatus({bool unsaved = false}) {
+    if (isClassPublished) return MarksStatus.published;
+    if (unsaved) return MarksStatus.unsaved;
+    switch (state) {
+      case SubmissionState.submitted:
+        return MarksStatus.finalSubmitted;
+      case SubmissionState.inProgress:
+        return MarksStatus.savedDraft;
+      case SubmissionState.notUploaded:
+        return MarksStatus.notStarted;
+    }
+  }
+
+  // The assignment after the API CONFIRMED a save of `marks` (studentId -> mark, null = empty).
+  // Same rule as SaveMarks in the API: any empty box = not submitted; a final submit with
+  // every mark = submitted now; a progress save with every mark keeps the old submitted time.
+  TeacherAssignment afterSave(Map<int, int?> marks, {required bool submit, DateTime? now}) {
+    final entered = marks.values.where((m) => m != null).length;
+    final missing = marks.length - entered;
+    return TeacherAssignment(
+      id: id,
+      classId: classId,
+      className: className,
+      subjectName: subjectName,
+      maxMarks: maxMarks,
+      studentCount: marks.length,
+      enteredCount: entered,
+      submittedAt: missing > 0 ? null : (submit ? (now ?? DateTime.now()) : submittedAt),
+      isClassPublished: isClassPublished,
+    );
+  }
+}
+
+// Finds one of MY assignments by id (null = it does not exist or is not mine any more,
+// e.g. the Admin gave the subject to another teacher).
+TeacherAssignment? assignmentById(List<TeacherAssignment> mine, int? id) {
+  for (final a in mine) {
+    if (a.id == id) return a;
+  }
+  return null;
 }
 
 // One line on the Marks Entry screen.

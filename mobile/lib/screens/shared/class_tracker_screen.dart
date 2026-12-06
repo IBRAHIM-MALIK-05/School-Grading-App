@@ -6,6 +6,10 @@
 //     which subject + teacher the card is still waiting for. No cross-checking tables.
 // The Class Teacher can also Publish (lock) / Unpublish the results at the bottom,
 // and press "Notify" on a pending subject to remind that subject teacher.
+// Fresh status without polling: the list is loaded again when this screen becomes active
+// again (back to this browser tab / window / app, or back from a result card), and also with
+// Refresh / pull down. "Last updated 14:32:05" shows how old the list is; while it reloads
+// the old list stays on screen, and a failed reload says the list may be out of date.
 
 import 'package:flutter/material.dart';
 
@@ -27,19 +31,60 @@ class ClassTrackerScreen extends StatefulWidget {
   State<ClassTrackerScreen> createState() => _ClassTrackerScreenState();
 }
 
-class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
-  late Future<ClassTracker> _future;
+class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBindingObserver {
+  ClassTracker? _tracker; // the last list the server sent
+  DateTime? _updatedAt; // when it arrived
+  Object? _loadError; // the first load failed (nothing to show yet)
+  bool _refreshFailed = false; // a later load failed: the list on screen may be out of date
+  bool _loading = false; // the latest load has not answered yet
+  int _asked = 0; // number of the latest load: an older answer that arrives late is ignored
   bool _isPublishing = false;
 
   @override
   void initState() {
     super.initState();
-    _future = dataService.getClassTracker(widget.classId);
+    WidgetsBinding.instance.addObserver(this);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Back to this browser tab / window / app: load again, if this screen is the one on top
+  // (one load on each return, no timer)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _loading) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) _reload();
   }
 
   Future<void> _reload() async {
-    setState(() => _future = dataService.getClassTracker(widget.classId));
-    await _future;
+    final number = ++_asked;
+    setState(() => _loading = true);
+    try {
+      final tracker = await dataService.getClassTracker(widget.classId);
+      if (!mounted || number != _asked) return;
+      setState(() {
+        _tracker = tracker;
+        _updatedAt = DateTime.now();
+        _loadError = null;
+        _refreshFailed = false;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || number != _asked) return;
+      setState(() {
+        if (_tracker == null) {
+          _loadError = e;
+        } else {
+          _refreshFailed = true; // keep showing the last list
+        }
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _setPublished(ClassTracker tracker, bool publish) async {
@@ -73,6 +118,7 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
   Future<void> _openCard(int studentId) async {
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => ReportCardView(studentId: studentId)));
+    if (mounted) _reload(); // back on this screen: marks may have changed meanwhile
   }
 
   @override
@@ -85,23 +131,22 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
               icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
         ],
       ),
-      body: FutureBuilder<ClassTracker>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const LoadingView(message: 'Checking submissions...');
+      body: Builder(
+        builder: (context) {
+          final tracker = _tracker;
+          if (tracker == null) {
+            return _loadError != null && !_loading
+                ? ErrorView(error: _loadError!, onRetry: _reload)
+                : const LoadingView(message: 'Checking submissions...');
           }
-          if (snapshot.hasError) {
-            return ErrorView(error: snapshot.error!, onRetry: _reload);
-          }
-          final tracker = snapshot.data!;
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 _headerCard(tracker),
-                const SizedBox(height: 20),
+                _freshness(),
+                const SizedBox(height: 12),
                 _sectionTitle('1. Subjects',
                     '${tracker.submittedCount} of ${tracker.subjects.length} submitted'),
                 if (tracker.subjects.isEmpty)
@@ -131,6 +176,30 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  // "Last updated 14:32:05" (+ "Updating..." / "Could not update...")
+  Widget _freshness() {
+    final t = _updatedAt!;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final time = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+    final failed = _refreshFailed && !_loading;
+    final color = failed ? AppColors.warning : AppColors.muted;
+    final text = _loading
+        ? 'Last updated $time  •  Updating...'
+        : failed
+            ? 'Could not update. Showing the list from $time. Tap Refresh to try again.'
+            : 'Last updated $time';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Row(
+        children: [
+          Icon(failed ? Icons.sync_problem : Icons.update, size: 16, color: color),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: color))),
+        ],
       ),
     );
   }
@@ -235,6 +304,8 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
     }
   }
 
+  static const _muted = TextStyle(fontSize: 13, color: AppColors.muted);
+
   // One compact line per subject
   Widget _subjectRow(ClassTracker tracker, SubjectStatus s) {
     return Padding(
@@ -246,8 +317,15 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('${s.teacherName}  •  ${s.enteredCount}/${s.studentCount} marks entered',
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                // Wrap = on a narrow phone "5/30 marks entered" moves to the next line
+                // as a whole instead of breaking in the middle
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    Text(s.teacherName, style: _muted),
+                    Text('•  ${s.enteredCount}/${s.studentCount} marks entered', style: _muted),
+                  ],
+                ),
               ],
             ),
           ),

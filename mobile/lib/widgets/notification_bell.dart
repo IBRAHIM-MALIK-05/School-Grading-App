@@ -12,7 +12,11 @@ import '../services/notification_center.dart';
 import 'app_theme.dart';
 
 class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key});
+  // Called after the Notifications screen closes (the teacher home reloads its subjects:
+  // a reminder may have opened a marks screen, or the teacher pressed "My subjects")
+  final VoidCallback? onReturn;
+
+  const NotificationBell({super.key, this.onReturn});
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +30,7 @@ class NotificationBell extends StatelessWidget {
             await Navigator.push(
                 context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
             notificationCenter.refresh();
+            onReturn?.call();
           },
           icon: Badge(
             isLabelVisible: count > 0,
