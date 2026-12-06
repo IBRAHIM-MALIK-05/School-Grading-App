@@ -5,10 +5,19 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using SchoolGradingApi.database;
+using SchoolGradingApi.helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+// Performance Review writer (helpers/AiReviewService.cs) with its own HttpClient.
+// 15-second limit for the external AI service; after that the API's own summary is used.
+builder.Services.AddHttpClient<AiReviewService>((services, client) =>
+{
+    int seconds = services.GetRequiredService<IConfiguration>().GetValue("Ai:TimeoutSeconds", 15);
+    client.Timeout = TimeSpan.FromSeconds(seconds);
+});
 
 // Swagger + an "Authorize" button where we paste the JWT token
 builder.Services.AddEndpointsApiExplorer();
@@ -78,3 +87,8 @@ app.UseAuthorization();    // are you allowed?
 app.MapControllers();
 
 app.Run();
+
+// Lets the API tests (api/SchoolGradingApi.Tests) start this API in memory (WebApplicationFactory<Program>)
+public partial class Program
+{
+}

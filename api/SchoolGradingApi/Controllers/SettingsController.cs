@@ -104,7 +104,9 @@ namespace SchoolGradingApi.Controllers
             // sees the new name and is refused with 409 "examChanged".
             using (var transaction = _db.Database.BeginTransaction(IsolationLevel.ReadCommitted))
             {
-                ActiveExam.LockAndRead(_db);
+                string oldName = ActiveExam.LockAndRead(_db);
+                // Every Performance Review names the exam: a new name clears them all (same transaction)
+                if (oldName != name) AiReviewCache.InvalidateAll(_db);
                 var settings = LoadSettings();
                 settings.ExamName = name;
                 settings.UpdatedByUserId = me.Id;

@@ -113,6 +113,25 @@ namespace SchoolGradingApi.Controllers
             });
         }
 
+        // Students whose Performance Review is out of date after this save:
+        // their mark is added, changed or removed, or (everyone) the subject's submitted state changes.
+        private static List<int> ReviewsToClear(List<int> studentIds, List<Mark> existingMarks, SaveMarksDto dto, bool wasSubmitted)
+        {
+            var before = existingMarks.ToDictionary(m => m.StudentId, m => (int?)m.Obtained);
+            var after = new Dictionary<int, int?>(before);
+            foreach (var entry in dto.Marks)
+            {
+                after[entry.StudentId] = entry.Obtained;
+            }
+            var changed = studentIds
+                .Where(id => before.GetValueOrDefault(id) != after.GetValueOrDefault(id))
+                .ToList();
+
+            int missingAfter = studentIds.Count(id => after.GetValueOrDefault(id) == null);
+            bool submittedAfter = missingAfter == 0 && (dto.Submit || wasSubmitted);
+            return submittedAfter != wasSubmitted ? studentIds : changed;
+        }
+
         // 15) PUT /api/assignments/{id}/marks  -> upload / update marks (save progress or final submit)
         //     { "marks": [...], "submit": true, "examName": "Final Term" }
         //     A final submit sends the exam name the teacher reviewed; it is checked against the
@@ -185,6 +204,12 @@ namespace SchoolGradingApi.Controllers
             var existingMarks = _db.Marks
                 .Where(m => m.SubjectId == subject.Id && studentIds.Contains(m.StudentId))
                 .ToList();
+
+            // Performance Reviews written from the old marks are cleared in THIS transaction,
+            // before the marks are written (see helpers/AiReviewCache.cs). Only the students whose
+            // mark really changes, or the whole class when "submitted" switches on or off.
+            _db.Entry(assignment).Reload();   // the submitted state as it is now (under the lock)
+            AiReviewCache.Invalidate(_db, ReviewsToClear(studentIds, existingMarks, dto, assignment.SubmittedAt != null));
 
             foreach (var entry in dto.Marks)
             {

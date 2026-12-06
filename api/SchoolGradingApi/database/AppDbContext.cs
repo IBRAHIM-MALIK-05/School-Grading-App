@@ -149,6 +149,31 @@ namespace SchoolGradingApi.database
                 .HasIndex(e => new { e.ClassId, e.RollNo })
                 .IsUnique();                      // roll numbers unique inside a class
 
+            // Performance Review columns (migration AddAiReview).
+            // is_demo TINYINT(1) NOT NULL DEFAULT 0: existing rows and new students are real (0)
+            modelBuilder.Entity<Student>()
+                .Property(e => e.IsDemo)
+                .HasColumnName("is_demo")
+                .HasDefaultValue(false);
+
+            // ai_review TEXT NULL (the API saves at most Student.AiReviewMaxLength characters)
+            modelBuilder.Entity<Student>()
+                .Property(e => e.AiReview)
+                .HasColumnName("ai_review")
+                .HasColumnType("text");
+
+            // ai_review_source VARCHAR(20) NULL: "ai" or "fallback"
+            modelBuilder.Entity<Student>()
+                .Property(e => e.AiReviewSource)
+                .HasColumnName("ai_review_source")
+                .HasMaxLength(20);
+
+            // ai_review_updated_at DATETIME NULL (UTC)
+            modelBuilder.Entity<Student>()
+                .Property(e => e.AiReviewUpdatedAt)
+                .HasColumnName("ai_review_updated_at")
+                .HasColumnType("datetime");
+
             // ---------------- teaching_assignments ----------------
             modelBuilder.Entity<TeachingAssignment>().ToTable("teaching_assignments");
 

@@ -146,6 +146,8 @@ namespace SchoolGradingApi.Controllers
             {
                 assignment.TeacherId = user.Id;
             }
+            // A subject that is new in a class changes its result cards: clear their Performance Reviews
+            AiReviewCache.LockClassesAndInvalidate(_db, ClassesGettingNewSubjects(pairs));
             GiveSubjectClasses(user.Id, pairs);    // "Mathematics -> Class 8 - A" picks
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // not committed = the new user is rolled back too
             transaction.Commit();                   // both saves succeed together (or neither)

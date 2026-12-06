@@ -56,6 +56,9 @@ abstract class DataService {
   // Returns the server's message, e.g. "Ali was deleted from Class 8 - B by the Class Teacher ..."
   Future<String> deleteStudent(int studentId); // DELETE /api/students/{id}
   Future<ReportCard> getReportCard(int studentId); // GET /api/students/{id}/report-card
+  // POST /api/students/{id}/ai-review: write + save the Performance Review (Class Teacher, VP, Admin).
+  // 409 = the marks / subjects / exam changed while it was being written: nothing was saved.
+  Future<PerformanceReview> writeReview(int studentId);
 
   // ---------- Marks ----------
   Future<List<TeacherAssignment>> getMyAssignments(); // GET /api/assignments/mine

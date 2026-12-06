@@ -213,16 +213,30 @@ namespace SchoolGradingApi.Controllers
             if (_db.Students.Any(s => s.ClassId == id && s.RollNo == rollNo))
                 return Error(409, "Roll number " + rollNo + " already exists in " + DtoMapper.ClassName(schoolClass) + ".");
 
-            var student = new Student { FullName = fullName, RollNo = rollNo, ClassId = id };
-            _db.Students.Add(student);
+            // Students added here are always real records (IsDemo = false): their marks are never
+            // sent to the external AI service.
+            var student = new Student { FullName = fullName, RollNo = rollNo, ClassId = id, IsDemo = false };
+
+            using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+            // Lock this class's subjects first (same order as a marks save), then read them
+            _db.Database
+                .SqlQueryRaw<int>("SELECT Id AS `Value` FROM teaching_assignments WHERE ClassId = {0} ORDER BY Id FOR UPDATE", id)
+                .AsEnumerable()
+                .ToList();
+            var assignments = _db.TeachingAssignments.Where(a => a.ClassId == id).ToList();
 
             // The new student has no marks yet, so no subject of this class can stay
-            // "submitted" -> the Class Teacher's tracker stays accurate.
-            foreach (var assignment in _db.TeachingAssignments.Where(a => a.ClassId == id))
+            // "submitted" -> the Class Teacher's tracker stays accurate. The other students'
+            // Performance Reviews were written for submitted marks, so they are cleared too.
+            if (assignments.Any(a => a.SubmittedAt != null))
+                AiReviewCache.InvalidateClasses(_db, new[] { id });
+            foreach (var assignment in assignments)
             {
                 assignment.SubmittedAt = null;
             }
+            _db.Students.Add(student);
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // same roll number added at this moment
+            transaction.Commit();
 
             return StatusCode(201, DtoMapper.ToStudentDto(student));
         }
@@ -280,9 +294,11 @@ namespace SchoolGradingApi.Controllers
             var schoolClass = ClassesWithDetails().FirstOrDefault(c => c.Id == id);
             if (schoolClass == null) return Error(404, "Class not found.");
 
+            using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
             var problem = ApplyTeachers(schoolClass, dto.ClassTeacherId, dto.SubjectTeachers);
             if (problem != null) return problem;
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // everything in one transaction
+            transaction.Commit();
 
             var updated = ClassesWithDetails().First(c => c.Id == id);
             return Ok(DtoMapper.ToSchoolClassDto(updated));
@@ -306,12 +322,14 @@ namespace SchoolGradingApi.Controllers
             var problem = CheckClassName(gradeName, section, id);
             if (problem != null) return problem;
 
+            using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
             problem = ApplyTeachers(schoolClass, dto.ClassTeacherId, dto.SubjectTeachers);
             if (problem != null) return problem;
 
             schoolClass.GradeName = gradeName;
             schoolClass.Section = section;
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // name + teachers together (or nothing)
+            transaction.Commit();
 
             var updated = ClassesWithDetails().First(c => c.Id == id);
             return Ok(DtoMapper.ToSchoolClassDto(updated));
@@ -321,6 +339,8 @@ namespace SchoolGradingApi.Controllers
 
         // Changes the Class Teacher (null = none) and the listed subjects (TeacherId null = remove).
         // Only marks changes in EF; the caller saves. Returns an error, or null when everything is OK.
+        // Must run inside the caller's transaction: when a subject is added to or removed from the
+        // class, the students' Performance Reviews are cleared at once (they list the class's subjects).
         private IActionResult? ApplyTeachers(SchoolClass schoolClass, int? classTeacherId, List<SubjectTeacherDto>? subjectTeachers)
         {
             string className = DtoMapper.ClassName(schoolClass);
@@ -338,6 +358,7 @@ namespace SchoolGradingApi.Controllers
             }
 
             // ----- Subject teachers -----
+            bool reviewsCleared = false;
             var changes = subjectTeachers ?? new List<SubjectTeacherDto>();
             var subjectProblem = CheckSubjectTeachers(changes);
             if (subjectProblem != null) return subjectProblem;
@@ -354,12 +375,14 @@ namespace SchoolGradingApi.Controllers
                         return Error(409, "Results of " + className + " are published. Unpublish first to remove a subject.");
                     if (CountEnteredMarks(schoolClass.Id, change.SubjectId) > 0)
                         return Error(409, subjectName + " already has marks in " + className + ", so it cannot be removed.");
+                    ClearReviewsOnce(schoolClass.Id, ref reviewsCleared);
                     _db.TeachingAssignments.Remove(existing);
                 }
                 else if (existing == null)
                 {
                     if (isPublished)
                         return Error(409, "Results of " + className + " are published. Unpublish first to add a subject.");
+                    ClearReviewsOnce(schoolClass.Id, ref reviewsCleared);
                     _db.TeachingAssignments.Add(new TeachingAssignment
                     {
                         ClassId = schoolClass.Id, SubjectId = change.SubjectId, TeacherId = change.TeacherId.Value
@@ -371,6 +394,14 @@ namespace SchoolGradingApi.Controllers
                 }
             }
             return null;
+        }
+
+        // Locks the class's subjects and clears its students' Performance Reviews (once per request)
+        private void ClearReviewsOnce(int classId, ref bool done)
+        {
+            if (done) return;
+            AiReviewCache.LockClassesAndInvalidate(_db, new[] { classId });
+            done = true;
         }
 
         // ================= Soft delete / hard delete (names from Assignment 2) =================

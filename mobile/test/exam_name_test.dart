@@ -329,7 +329,10 @@ void main() {
       expect(find.text('Result Date: Tue 15 Dec 2026'), findsOneWidget);
       final school = t.getTopLeft(find.text('SLS Montessori School and College'));
       expect(t.getTopLeft(find.text('PRE-BOARD EXAMS - RESULT CARD')).dy, greaterThan(school.dy));
-      expect(find.textContaining('remarks will be added in a future version'), findsOneWidget);
+      // the old placeholder is gone: the Performance Review box (none saved yet) is shown instead
+      expect(find.textContaining('remarks will be added in a future version'), findsNothing);
+      expect(find.text('Performance Review'), findsOneWidget);
+      expect(find.text('No performance review yet.'), findsOneWidget);   // this card has no canWriteReview
     });
 
     testWidgets('result card from an older API: no exam rows, plain title', (t) async {

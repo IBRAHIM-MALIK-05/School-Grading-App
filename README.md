@@ -84,6 +84,24 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
   marks or published results exist. The name shows on the result card and PDF
   ("PRE-BOARD EXAMS - RESULT CARD"), the teacher's Result Date banner, Marks Entry and
   Review & Submit, and in new automatic reminders.
+- **Performance Review** (migration `AddAiReview`): the result card shows a three-sentence
+  review of the marks (strongest subject, the subject that needs the most attention or a
+  consistent strength, and an encouraging close). The Class Teacher of the class, the VP and
+  the Admin press *Generate Review* / *Regenerate Review*; the review is saved with its source
+  and time, and the PDF prints it under *Performance Remarks*.
+  - **Privacy gate:** only **synthetic demo students** (`students.is_demo = 1`, set only by a
+    fresh seed / the demo export) may ever go to the external AI model (Gemini, free tier), and
+    only when the server setting `Ai:ExternalEnabled` is true (default **false**). Even then the
+    request holds only the exam name and the marks (no name, id, roll number or class).
+    Every student added through the API is a real record and always gets the school's own
+    **Automated Summary** (C#, no external call). The badge says which: *AI Review* or
+    *Automated Summary*.
+  - The key stays on the server (`Ai:ApiKey`, sent in the `x-goog-api-key` header). Any AI
+    problem (off, no key, timeout, error, quota, unusable answer) falls back to the Automated
+    Summary, never a 500. Incomplete or draft marks give a *provisional* review without a
+    percentage or grade.
+  - A saved review is cleared when a mark, the exam name, a subject or a class's subjects
+    change; if that happens while a review is being written, nothing is saved (409, try again).
 
 | Endpoint | Who | What it does |
 |---|---|---|
@@ -94,6 +112,8 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
 | `POST /api/notifications/remind` | Class Teacher of that class | `{ "assignmentId": 8, "message": "optional note" }` → 201 |
 | `PUT /api/notifications/{id}/read` | owner | mark one as read (someone else's = 404) |
 | `PUT /api/notifications/read-all` | owner | mark all as read |
+| `POST /api/students/{id}/ai-review` | Class Teacher of that class, VP, Admin | writes + saves the Performance Review → `{ aiReview, aiReviewSource, aiReviewUpdatedAt, fallbackReason }`; no marks = 400, subject teacher = 403, inputs changed meanwhile = 409 |
+| `GET /api/students/{id}/report-card` | as before | now also `aiReview`, `aiReviewSource` ("ai" / "fallback"), `aiReviewUpdatedAt` (UTC) and `canWriteReview`; never calls the AI service |
 
 Deleting a student removes them and all their marks from every subject of the class; the
 subject teachers then see *"… was removed by the Class Teacher of …"* on their marks screen.
@@ -140,10 +160,14 @@ First time only (creates the tables + demo data): Visual Studio → *Package Man
 ## Test the API (Postman / Newman)
 - Local: with the API running, double-click `postman/run_tests_local.cmd`.
 - Azure: double-click `postman/run_tests_azure.cmd` (wakes the server up first).
-- Both run 226 requests / 482 tests and write an HTML report to `postman/reports/`
+- Both run 257 requests / 561 tests and write an HTML report to `postman/reports/`
   (login tokens are removed from the report by `postman/redact_tokens.js`).
   Or import the JSON files in `postman/` into the Postman app and pick the *Local* or *Azure* environment.
 - Afterwards, reset the cloud data: `python tools/azure/import_to_azure.py --reset`.
+- API tests (xUnit, `api/SchoolGradingApi.Tests`): `dotnet test api/SchoolGradingApi.Tests` with XAMPP
+  MySQL running. They use their own throwaway databases (`zz_api_tests…`, never `school_grading`)
+  and a fake AI service, so they never call Gemini: privacy gate, every fallback case, the saved
+  review, every way a review is cleared, and a change that lands while a review is being written.
 
 ## Run the app
 The app talks to the **live Azure API** by default.

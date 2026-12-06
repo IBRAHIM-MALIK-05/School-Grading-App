@@ -87,6 +87,11 @@ namespace SchoolGradingApi.Controllers
             }
 
             // ----- save everything in ONE transaction -----
+            // A subject that leaves a class, or is new in a class, changes that class's result cards:
+            // their Performance Reviews are cleared in the same transaction.
+            using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+            AiReviewCache.LockClassesAndInvalidate(_db,
+                removed.Select(a => a.ClassId).Concat(ClassesGettingNewSubjects(wanted)));
             user.FullName = fullName;
             user.ContactEmail = email;
             if (dto.ClassTeacherOfClassId == null && currentClass != null)
@@ -99,6 +104,7 @@ namespace SchoolGradingApi.Controllers
             _db.TeachingAssignments.RemoveRange(removed);       // no marks -> the subject leaves that class
             GiveSubjectClasses(user.Id, wanted);
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // e.g. that class got a Class Teacher at this moment
+            transaction.Commit();
 
             return Ok(MakeUserDto(user));
         }

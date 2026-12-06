@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SchoolGradingApi.database;
 using SchoolGradingApi.Dtos;
 using SchoolGradingApi.entities;
+using SchoolGradingApi.helpers;
 
 namespace SchoolGradingApi.Controllers
 {
@@ -76,9 +78,18 @@ namespace SchoolGradingApi.Controllers
                 return Error(409, "A student already has " + highest + " marks in " + subject.Name +
                                   ", so the maximum cannot be lower than " + highest + ".");
 
+            // A new name or maximum changes the Performance Reviews of every class that has this
+            // subject: they are cleared first, in the same transaction as the change.
+            using var transaction = _db.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+            if (subject.Name != name || subject.MaxMarks != dto.MaxMarks)
+            {
+                var classIds = _db.TeachingAssignments.Where(a => a.SubjectId == id).Select(a => a.ClassId).ToList();
+                AiReviewCache.LockClassesAndInvalidate(_db, classIds);
+            }
             subject.Name = name;
             subject.MaxMarks = dto.MaxMarks;
             if (!TrySaveChanges()) return SavedAtTheSameTime();   // same name saved at this moment
+            transaction.Commit();
             return Ok(ToDto(subject));
         }
 

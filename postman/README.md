@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `SchoolGrading.postman_collection.json` | 226 requests in 11 folders, each with test scripts (482 checks in total) |
+| `SchoolGrading.postman_collection.json` | 257 requests in 12 folders, each with test scripts (561 checks in total) |
 | `SchoolGrading_Local.postman_environment.json` | `baseUrl = http://localhost:5080/api` |
 | `SchoolGrading_Azure.postman_environment.json` | `baseUrl = https://school-grading-api-bcgi.azurewebsites.net/api` (live cloud API) |
 | `run_tests_local.cmd` | Runs the whole collection with **Newman** against the local API and writes the HTML report |
@@ -91,6 +91,18 @@ Node.js in `tools/node` and Newman in `tools/postman-runner` – nothing is inst
    else's gives 404. After that a new nudge is allowed (201), then read-all leaves 0 unread.
    *Clean up:* the marks are cleared and Biology 9-C goes back to Sania. The new teacher is
    hard-deleted (their notifications go too: `ON DELETE CASCADE`), and the Result Date is cleared.
+
+12. **Performance Review** (`POST /students/{id}/ai-review`):
+   the result card has `aiReview`, `aiReviewSource`, `aiReviewUpdatedAt` and `canWriteReview`
+   (Class Teacher and VP true). No token (401), a subject teacher who is not the Class Teacher
+   (403) and an unknown student (404) are refused; the Class Teacher, the VP and the Admin get
+   200 with three plain sentences (40–1000 characters, no markdown, UTC time). A GET returns
+   the saved review with the same time (it never writes one). Changing Saad's Physics mark,
+   renaming the exam and changing Biology's maximum each clear all three review fields (and
+   are put back). A student added through the API is a real record: no marks = 400, then with
+   one draft mark the review is always `fallback` with the privacy gate as the reason,
+   provisional, with no grade; the student is removed again. Seeded demo students accept
+   `ai` or `fallback`, so the run never depends on the AI service.
 
 The collection cleans up after itself (deletes the student it adds, unpublishes 9-A),
 so it can be run again and again. Each run adds one new teacher account (`ali@school.com`,

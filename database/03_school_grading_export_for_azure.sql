@@ -139,40 +139,45 @@ CREATE TABLE IF NOT EXISTS `students` (
   `FullName` varchar(100) NOT NULL,
   `RollNo` varchar(10) NOT NULL,
   `ClassId` int(11) NOT NULL,
+  `ai_review` text DEFAULT NULL,
+  `ai_review_source` varchar(20) DEFAULT NULL,
+  `ai_review_updated_at` datetime DEFAULT NULL,
+  `is_demo` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`Id`),
   UNIQUE KEY `IX_students_ClassId_RollNo` (`ClassId`,`RollNo`)
 ) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `students`
+-- (synthetic demo students: is_demo = 1, no Performance Review yet)
 --
 
-INSERT INTO `students` (`Id`, `FullName`, `RollNo`, `ClassId`) VALUES
-(1, 'Ali', '01', 1),
-(2, 'Ayesha', '02', 1),
-(3, 'Hamza', '03', 1),
-(4, 'Hira', '04', 1),
-(5, 'Omar', '05', 1),
-(6, 'Sarah', '01', 2),
-(7, 'Ahmed', '02', 2),
-(8, 'Zain', '03', 2),
-(9, 'Fatima', '04', 2),
-(10, 'Bilal', '05', 2),
-(11, 'Saad', '01', 3),
-(12, 'Zara', '02', 3),
-(13, 'Usama', '03', 3),
-(14, 'Mahnoor', '04', 3),
-(15, 'Fahad', '05', 3),
-(16, 'Danish', '01', 4),
-(17, 'Iqra', '02', 4),
-(18, 'Hassan', '03', 4),
-(19, 'Sana', '04', 4),
-(20, 'Talha', '05', 4),
-(21, 'Areeba', '01', 5),
-(22, 'Junaid', '02', 5),
-(23, 'Kinza', '03', 5),
-(24, 'Rehan', '04', 5),
-(25, 'Noor', '05', 5);
+INSERT INTO `students` (`Id`, `FullName`, `RollNo`, `ClassId`, `ai_review`, `ai_review_source`, `ai_review_updated_at`, `is_demo`) VALUES
+(1, 'Ali', '01', 1, NULL, NULL, NULL, 1),
+(2, 'Ayesha', '02', 1, NULL, NULL, NULL, 1),
+(3, 'Hamza', '03', 1, NULL, NULL, NULL, 1),
+(4, 'Hira', '04', 1, NULL, NULL, NULL, 1),
+(5, 'Omar', '05', 1, NULL, NULL, NULL, 1),
+(6, 'Sarah', '01', 2, NULL, NULL, NULL, 1),
+(7, 'Ahmed', '02', 2, NULL, NULL, NULL, 1),
+(8, 'Zain', '03', 2, NULL, NULL, NULL, 1),
+(9, 'Fatima', '04', 2, NULL, NULL, NULL, 1),
+(10, 'Bilal', '05', 2, NULL, NULL, NULL, 1),
+(11, 'Saad', '01', 3, NULL, NULL, NULL, 1),
+(12, 'Zara', '02', 3, NULL, NULL, NULL, 1),
+(13, 'Usama', '03', 3, NULL, NULL, NULL, 1),
+(14, 'Mahnoor', '04', 3, NULL, NULL, NULL, 1),
+(15, 'Fahad', '05', 3, NULL, NULL, NULL, 1),
+(16, 'Danish', '01', 4, NULL, NULL, NULL, 1),
+(17, 'Iqra', '02', 4, NULL, NULL, NULL, 1),
+(18, 'Hassan', '03', 4, NULL, NULL, NULL, 1),
+(19, 'Sana', '04', 4, NULL, NULL, NULL, 1),
+(20, 'Talha', '05', 4, NULL, NULL, NULL, 1),
+(21, 'Areeba', '01', 5, NULL, NULL, NULL, 1),
+(22, 'Junaid', '02', 5, NULL, NULL, NULL, 1),
+(23, 'Kinza', '03', 5, NULL, NULL, NULL, 1),
+(24, 'Rehan', '04', 5, NULL, NULL, NULL, 1),
+(25, 'Noor', '05', 5, NULL, NULL, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -381,7 +386,8 @@ INSERT INTO `__efmigrationshistory` (`MigrationId`, `ProductVersion`) VALUES
 ('20261125192922_AddStudentRemovals', '10.0.12'),
 ('20261125213126_AddSoftDelete', '10.0.12'),
 ('20261126065741_AddNotifications', '10.0.12'),
-('20261206193132_AddExamName', '10.0.12');
+('20261206193132_AddExamName', '10.0.12'),
+('20261206223410_AddAiReview', '10.0.12');
 
 --
 -- Constraints for dumped tables

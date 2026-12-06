@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="SchoolGradingApi/SchoolGradingApi.csproj" />
+  <Project Path="SchoolGradingApi.Tests/SchoolGradingApi.Tests.csproj" />
 </Solution>

@@ -27,6 +27,37 @@ class ReportLine {
       );
 }
 
+// The saved Performance Review of a result card (POST /api/students/{id}/ai-review writes it,
+// GET /api/students/{id}/report-card returns it). source: "ai" = written by the external AI model
+// (synthetic demo data only), "fallback" = the school's own automated summary.
+class PerformanceReview {
+  final String text;
+  final String source;
+  final DateTime? updatedAt; // local time
+  final String? fallbackReason; // only in the POST answer: why the automated summary was used
+
+  const PerformanceReview({required this.text, required this.source, this.updatedAt, this.fallbackReason});
+
+  bool get isAi => source == 'ai';
+
+  // The badge: only a real AI answer is called "AI Review"
+  String get sourceLabel => isAi ? 'AI Review' : 'Automated Summary';
+
+  factory PerformanceReview.fromJson(Map<String, dynamic> json) => PerformanceReview(
+        text: json['aiReview'],
+        source: json['aiReviewSource'] ?? 'fallback',
+        updatedAt: dateFromJson(json['aiReviewUpdatedAt']),
+        fallbackReason: json['fallbackReason'],
+      );
+
+  // From a result card's JSON; null = no review saved (or an older API without the fields)
+  static PerformanceReview? fromCardJson(Map<String, dynamic> json) {
+    final text = json['aiReview'];
+    if (text is! String || text.trim().isEmpty) return null;
+    return PerformanceReview.fromJson(json);
+  }
+}
+
 class ReportCard {
   final String schoolName;
   final int classId;
@@ -42,8 +73,10 @@ class ReportCard {
   final bool isComplete; // every subject has a mark AND was submitted by its teacher
   final bool isPublished; // class results published by the Class Teacher
   final bool canPrint; // only the Class Teacher of this class may print / save PDF
+  final bool canWriteReview; // Class Teacher of this class, Principal / VP, Admin (false = older API)
   final String? examName; // the active exam set by the VP (null = older API)
   final DateTime? resultDate; // the Result Date set by the VP (null = not set)
+  final PerformanceReview? review; // the saved Performance Review (null = none yet)
 
   const ReportCard({
     required this.schoolName,
@@ -60,8 +93,10 @@ class ReportCard {
     required this.isComplete,
     required this.isPublished,
     this.canPrint = false,
+    this.canWriteReview = false,
     this.examName,
     this.resultDate,
+    this.review,
   });
 
   factory ReportCard.fromJson(Map<String, dynamic> json) => ReportCard(
@@ -80,8 +115,32 @@ class ReportCard {
         isComplete: json['isComplete'],
         isPublished: json['isPublished'],
         canPrint: json['canPrint'] ?? false,
+        canWriteReview: json['canWriteReview'] ?? false,
         examName: examNameFromJson(json['examName']),
         resultDate: dayFromJson(json['resultDate']),
+        review: PerformanceReview.fromCardJson(json),
+      );
+
+  // The same card with a newly written review
+  ReportCard withReview(PerformanceReview newReview) => ReportCard(
+        schoolName: schoolName,
+        classId: classId,
+        studentName: studentName,
+        rollNo: rollNo,
+        className: className,
+        classTeacherName: classTeacherName,
+        lines: lines,
+        totalObtained: totalObtained,
+        totalMax: totalMax,
+        percentage: percentage,
+        grade: grade,
+        isComplete: isComplete,
+        isPublished: isPublished,
+        canPrint: canPrint,
+        canWriteReview: canWriteReview,
+        examName: examName,
+        resultDate: resultDate,
+        review: newReview,
       );
 
   // "PRE-BOARD EXAMS - RESULT CARD"; just "RESULT CARD" if the API sent no exam name

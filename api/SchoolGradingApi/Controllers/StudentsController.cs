@@ -10,8 +10,11 @@ namespace SchoolGradingApi.Controllers
     [Route("api/students")]
     public class StudentsController : AppControllerBase
     {
-        public StudentsController(AppDbContext db) : base(db)
+        private readonly AiReviewService _ai;
+
+        public StudentsController(AppDbContext db, AiReviewService ai) : base(db)
         {
+            _ai = ai;
         }
 
         // 11) DELETE /api/students/{id}  -> delete a student (and ALL their marks)
@@ -124,9 +127,70 @@ namespace SchoolGradingApi.Controllers
                 IsComplete = isComplete,
                 IsPublished = schoolClass.ResultsPublishedAt != null,
                 CanPrint = schoolClass.ClassTeacherId == me.Id,  // Admin / VP: view only
+                CanWriteReview = CanViewResults(me, schoolClass),   // same people as POST .../ai-review
                 ExamName = ActiveExam.Clean(settings?.ExamName),
-                ResultDate = settings?.ResultDate
+                ResultDate = settings?.ResultDate,
+                // The saved Performance Review (no AI call here)
+                AiReview = student.AiReview,
+                AiReviewSource = student.AiReviewSource,
+                AiReviewUpdatedAt = AsUtc(student.AiReviewUpdatedAt)
             });
+        }
+
+        // 12b) POST /api/students/{id}/ai-review  -> write (or rewrite) the student's Performance Review
+        //      Who: the Class Teacher of the student's class, the Principal / VP or the Admin.
+        //      1) read the inputs from the database (active exam, the class's subjects + maximum marks,
+        //         the student's marks, submitted or not) - never marks sent by the app
+        //      2) write the review (external AI only for a synthetic demo student while it is switched
+        //         on, otherwise the school's own C# summary) - no transaction or lock is held here
+        //      3) save it only if the inputs are still the same (AiReviewCache.SaveIfUnchanged), else
+        //         409 and nothing is saved
+        [HttpPost("{id}/ai-review")]
+        public async Task<IActionResult> WriteReview(int id)
+        {
+            var me = GetCurrentUser();
+            if (me == null) return NotLoggedIn();
+            if (me.MustChangePassword) return MustChangePasswordFirst();
+
+            var student = _db.Students.AsNoTracking().Include(s => s.SchoolClass).FirstOrDefault(s => s.Id == id);
+            if (student == null) return Error(404, "Student not found.");
+            var schoolClass = student.SchoolClass!;
+            if (!CanViewResults(me, schoolClass))
+                return Error(403, "Only the Class Teacher of " + DtoMapper.ClassName(schoolClass) +
+                                  ", the Principal / VP or the Admin can write a Performance Review.");
+
+            var inputs = ReviewInputs.Read(_db, id);
+            if (inputs == null) return Error(404, "Student not found.");
+            if (inputs.Entered.Count == 0)
+                return Error(400, "No marks have been entered for " + student.FullName +
+                                  " yet, so there is nothing to review. Try again when marks are entered.");
+
+            var review = await _ai.WriteAsync(inputs);
+
+            var savedAt = AiReviewCache.SaveIfUnchanged(_db, inputs, review.Text, review.Source);
+            if (savedAt == null)
+            {
+                return StatusCode(409, new
+                {
+                    message = "The marks, subjects or exam name changed while the review was being written, " +
+                              "so it was not saved. Please try again.",
+                    code = "reviewInputsChanged"
+                });
+            }
+
+            return Ok(new AiReviewDto
+            {
+                AiReview = review.Text,
+                AiReviewSource = review.Source,
+                AiReviewUpdatedAt = savedAt.Value,
+                FallbackReason = review.FallbackReason
+            });
+        }
+
+        // MySQL gives DATETIME back without a time zone; the review time is saved in UTC
+        private static DateTime? AsUtc(DateTime? value)
+        {
+            return value == null ? null : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
         }
     }
 }

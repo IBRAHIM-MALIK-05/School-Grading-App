@@ -68,7 +68,10 @@ namespace SchoolGradingApi.database
                         Id = studentId++,
                         FullName = names[c][i],
                         RollNo = (i + 1).ToString("00"),   // "01" .. "05"
-                        ClassId = c + 1
+                        ClassId = c + 1,
+                        // Synthetic demo students (made-up names and marks). A fresh database marks
+                        // them is_demo = 1 (see migration AddAiReview); an existing database is not changed.
+                        IsDemo = true
                     });
                 }
             }

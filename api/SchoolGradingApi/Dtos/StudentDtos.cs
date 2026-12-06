@@ -55,8 +55,24 @@ namespace SchoolGradingApi.Dtos
         public bool IsComplete { get; set; }
         public bool IsPublished { get; set; }
         public bool CanPrint { get; set; }   // only the Class Teacher of this class may print / save PDF
+        public bool CanWriteReview { get; set; }   // Class Teacher of this class, Principal / VP, Admin
         // From school_settings (set by the VP): which exam this card is for, and the Result Date
         public string ExamName { get; set; } = "";
         public DateOnly? ResultDate { get; set; }      // null = not set yet
+        // The saved Performance Review (all three null = none yet, or cleared because an input changed).
+        // Reading the card never asks the AI service: it only returns what was saved.
+        public string? AiReview { get; set; }
+        public string? AiReviewSource { get; set; }       // "ai" or "fallback"
+        public DateTime? AiReviewUpdatedAt { get; set; }  // UTC
+    }
+
+    // POST /api/students/{id}/ai-review  -> the review that was written and saved
+    public class AiReviewDto
+    {
+        public string AiReview { get; set; } = "";
+        public string AiReviewSource { get; set; } = "";   // "ai" or "fallback"
+        public DateTime AiReviewUpdatedAt { get; set; }    // UTC
+        // Why the automated summary was used instead of the AI service (null when source = "ai")
+        public string? FallbackReason { get; set; }
     }
 }

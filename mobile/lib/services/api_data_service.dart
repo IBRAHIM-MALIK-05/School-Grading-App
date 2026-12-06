@@ -310,6 +310,12 @@ class ApiDataService implements DataService {
     return ReportCard.fromJson(data);
   }
 
+  @override
+  Future<PerformanceReview> writeReview(int studentId) async {
+    final data = await _request('POST', '/students/$studentId/ai-review');
+    return PerformanceReview.fromJson(data);
+  }
+
   // ======================= Marks =======================
 
   @override

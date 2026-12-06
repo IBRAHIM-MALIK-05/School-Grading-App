@@ -556,6 +556,8 @@ CREATE INDEX `IX_teaching_assignments_TeacherId` ON `teaching_assignments` (`Tea
 
 CREATE UNIQUE INDEX `IX_users_LoginId` ON `users` (`LoginId`);
 
+DO GET_LOCK('school_grading_fresh_seed', 0);
+
 INSERT INTO `__EFMigrationsHistory` (`MigrationId`, `ProductVersion`)
 VALUES ('20261124031825_InitialCreate', '10.0.12');
 

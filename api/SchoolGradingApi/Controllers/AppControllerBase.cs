@@ -137,6 +137,17 @@ namespace SchoolGradingApi.Controllers
             return null;
         }
 
+        // The classes in which these pairs ADD a subject that is not taught there yet
+        // (their students' Performance Reviews must be cleared: the class's subjects change)
+        protected List<int> ClassesGettingNewSubjects(List<SubjectClassDto> pairs)
+        {
+            return pairs
+                .Where(p => !_db.TeachingAssignments.Any(a => a.ClassId == p.ClassId && a.SubjectId == p.SubjectId))
+                .Select(p => p.ClassId)
+                .Distinct()
+                .ToList();
+        }
+
         // Gives every pair to this teacher (call CheckSubjectClassPairs first):
         //  - someone already teaches it there -> it moves to this teacher (marks + submitted status kept)
         //  - nobody teaches it there yet      -> the subject is added to that class

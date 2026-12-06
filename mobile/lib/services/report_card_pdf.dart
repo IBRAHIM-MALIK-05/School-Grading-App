@@ -23,11 +23,12 @@ Future<void> printReportCard(ReportCard card) {
   );
 }
 
-Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) async {
+// printedOn: the "Printed on" date (today when not given; the sample PDF uses a fixed day)
+Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format, {DateTime? printedOn}) async {
   final doc = pw.Document(
       title: 'Result card - ${card.studentName}${card.examName == null ? '' : ' - ${card.examName}'}',
       author: card.schoolName);
-  final now = DateTime.now();
+  final now = printedOn ?? DateTime.now();
   final date =
       '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
 
@@ -122,6 +123,10 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) asyn
                   card.waitingMessage,
                   style: const pw.TextStyle(color: PdfColors.orange800, fontSize: 10)),
             ),
+          pw.SizedBox(height: 14),
+
+          // ---------- Performance Remarks (the saved Performance Review) ----------
+          _remarks(card.review),
 
           pw.Spacer(),
 
@@ -143,6 +148,45 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) asyn
     ),
   );
   return doc.save();
+}
+
+// The saved review, who wrote it, and when; a clean line when there is none yet
+pw.Widget _remarks(PerformanceReview? review) {
+  final source = review == null
+      ? null
+      : review.sourceLabel + (review.updatedAt == null ? '' : ' - ${formatDay(review.updatedAt!)}');
+  return pw.Container(
+    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 0.5)),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('Performance Remarks', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: _navy)),
+            if (source != null) pw.Text(source, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        review == null
+            ? pw.Text('No performance remarks have been written for this result card yet.',
+                style: pw.TextStyle(fontSize: 10, fontStyle: pw.FontStyle.italic, color: PdfColors.grey700))
+            : pw.Text(pdfSafeText(review.text), style: const pw.TextStyle(fontSize: 9, lineSpacing: 1.5)),
+      ],
+    ),
+  );
+}
+
+// The built-in PDF font (Helvetica) has no curly quotes, dashes or other special characters:
+// use plain ones, and "?" for anything else it cannot draw.
+String pdfSafeText(String text) {
+  final plain = text
+      .replaceAll(RegExp('[\u2018\u2019\u201B]'), "'")
+      .replaceAll(RegExp('[\u201C\u201D]'), '"')
+      .replaceAll(RegExp('[\u2013\u2014]'), '-')
+      .replaceAll('\u2026', '...');
+  return String.fromCharCodes(plain.runes.map((c) => c <= 0xFF ? c : 0x3F));
 }
 
 pw.TableRow _infoRow(String label, String value) => pw.TableRow(children: [

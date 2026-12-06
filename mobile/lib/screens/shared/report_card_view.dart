@@ -16,6 +16,7 @@ import '../../services/current_service.dart';
 import '../../services/report_card_pdf.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
+import '../../widgets/performance_review_card.dart';
 
 class ReportCardView extends StatefulWidget {
   final int studentId;
@@ -59,6 +60,8 @@ class _ReportCardViewState extends State<ReportCardView> {
       if (!listEquals(marks, freshMarks) || shown.grade != fresh.grade) 'Marks / grade were updated',
       if (shown.isPublished != fresh.isPublished)
         fresh.isPublished ? 'Results are now published' : 'Results are no longer published',
+      if (shown.review?.text != fresh.review?.text)
+        fresh.review == null ? 'The Performance Review was cleared (an input changed)' : 'The Performance Review was updated',
     ];
   }
 
@@ -332,11 +335,12 @@ class _ReportCardViewState extends State<ReportCardView> {
               ],
 
               const SizedBox(height: 24),
-              const Text('Teacher Remarks:', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              const Text(
-                'AI-generated remarks will be added in a future version.',
-                style: TextStyle(fontStyle: FontStyle.italic),
+              // The saved Performance Review (+ Generate / Regenerate for the people allowed to)
+              PerformanceReviewCard(
+                studentId: widget.studentId,
+                review: card.review,
+                canWrite: card.canWriteReview,
+                onWritten: (review) => setState(() => _refreshed = card.withReview(review)),
               ),
             ],
           ),

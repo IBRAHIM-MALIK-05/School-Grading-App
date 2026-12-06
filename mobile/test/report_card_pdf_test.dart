@@ -3,9 +3,13 @@
 // to docs/samples/result_card_sample.pdf so its layout can be checked.
 // The exam name and Result Date come from the API (set by the Principal / VP); the sample
 // uses the demo exam "Final Term" and a Result Date of Tue 15 Dec 2026.
+// Deterministic synthetic fixture: the demo student Sarah, a saved Performance Review (the
+// API's Automated Summary for exactly these marks) and a fixed "Printed on" date.
 // Run:  flutter test test/report_card_pdf_test.dart
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
@@ -39,10 +43,15 @@ void main() {
     'canPrint': true,
     'examName': 'Final Term',
     'resultDate': '2026-12-15',
+    'aiReview': "In Final Term, Sarah's strongest subject is Mathematics with 92 out of 100 (92.0%). "
+        'Results are consistently strong, with every subject at 80.0% or above. '
+        'Overall, Sarah scored 332 out of 380 (87.4%, grade A+), and steady revision will help build on this result.',
+    'aiReviewSource': 'fallback',
+    'aiReviewUpdatedAt': '2026-12-07T09:00:00Z',
   });
 
   test('result card PDF is a valid one-page PDF', () async {
-    final bytes = await buildReportCardPdf(card, PdfPageFormat.a4);
+    final bytes = await buildReportCardPdf(card, PdfPageFormat.a4, printedOn: DateTime(2026, 12, 7));
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(1000));
 
@@ -53,9 +62,31 @@ void main() {
     expect(text, contains('Exam Final Term'));
     expect(text, contains('Result Date Tue 15 Dec 2026'));
     expect(text, contains('Sarah'));
+    // the saved Performance Review, labelled with who wrote it
+    expect(text, contains('Performance Remarks'));
+    expect(text, contains('Automated Summary - Mon 7 Dec 2026'));
+    expect(text, contains("Sarah's strongest subject is Mathematics with 92 out of 100"));
+    expect(text, contains('grade A+'));
+    expect(text, contains('Printed on 07/12/2026'));
+    expect(RegExp(r'/Type\s*/Page[^s]').allMatches(String.fromCharCodes(bytes)).length, 1);   // one page
 
     final out = File('../docs/samples/result_card_sample.pdf');
     out.parent.createSync(recursive: true);
-    out.writeAsBytesSync(bytes);
+    out.writeAsBytesSync(fixedMetadata(bytes));
   });
+}
+
+// The pdf package always stamps the current time (/CreationDate) and a random file /ID.
+// For the committed sample both are replaced with fixed values OF THE SAME LENGTH (so every
+// byte offset in the file stays valid): the same fixture then gives the same file every time.
+Uint8List fixedMetadata(Uint8List bytes) {
+  var raw = latin1.decode(bytes);
+  raw = raw.replaceAllMapped(RegExp(r'/CreationDate\(D:\d{14}Z\)'), (_) => '/CreationDate(D:20261207090000Z)');
+  raw = raw.replaceAllMapped(RegExp(r'<([0-9a-f]+)>'), (m) {
+    final hex = m[1]!;
+    return hex.length >= 32 && raw.contains('/ID[<$hex>') ? '<${'5a' * (hex.length ~/ 2)}>' : m[0]!;
+  });
+  final fixed = Uint8List.fromList(latin1.encode(raw));
+  expect(fixed.length, bytes.length);
+  return fixed;
 }

@@ -11104,6 +11104,1611 @@
           }
         }
       ]
+    },
+    {
+      "name": "12. Performance Review",
+      "description": "Performance Review (POST /students/{id}/ai-review). Class Teacher, VP and Admin may write it (subject teacher 403, unknown 404, no marks 400). GET report-card returns the SAVED review and never writes one. A changed mark, an exam rename and a subject change clear it. A student created through the API is a real record: always the automated summary (source fallback), never the external AI service. Seeded demo students accept source ai or fallback, so the run never depends on the AI service.",
+      "item": [
+        {
+          "name": "Card - Saad (9-A Class Teacher Maryam): review fields + canWriteReview",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"has aiReview, aiReviewSource, aiReviewUpdatedAt\", () => [\"aiReview\", \"aiReviewSource\", \"aiReviewUpdatedAt\"].forEach(k => pm.expect(r).to.have.property(k)));",
+                  "pm.test(\"Class Teacher may write the review\", () => pm.expect(r.canWriteReview).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Card - Saad (VP): may write the review, cannot print",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"canWriteReview true, canPrint false\", () => { pm.expect(r.canWriteReview).to.eql(true); pm.expect(r.canPrint).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - no token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - subject teacher Usman, not 9-A Class Teacher (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"JSON message names who may\", () => pm.expect(pm.response.json().message).to.include(\"Class Teacher of Class 9 - A\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - unknown student (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"JSON message\", () => pm.expect(pm.response.json().message).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/999999/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "999999",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - Saad by Class Teacher Maryam (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"about Saad, with his real total when it is the automated summary\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Saad\");",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.aiReview).to.include(\"275 out of 380\");",
+                  "});",
+                  "pm.collectionVariables.set(\"reviewText\", r.aiReview);",
+                  "pm.collectionVariables.set(\"reviewSource\", r.aiReviewSource);",
+                  "pm.collectionVariables.set(\"reviewTime\", r.aiReviewUpdatedAt);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Card - Saad: the SAVED review is returned (GET writes nothing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"same text, source and time as saved\", () => {",
+                  "  pm.expect(r.aiReview).to.eql(pm.collectionVariables.get(\"reviewText\"));",
+                  "  pm.expect(r.aiReviewSource).to.eql(pm.collectionVariables.get(\"reviewSource\"));",
+                  "  pm.expect(r.aiReviewUpdatedAt).to.eql(pm.collectionVariables.get(\"reviewTime\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Card - Saad again (VP): still the same saved time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"not regenerated by a GET\", () => pm.expect(pm.response.json().aiReviewUpdatedAt).to.eql(pm.collectionVariables.get(\"reviewTime\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - Saad by the VP (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"about Saad, with his real total when it is the automated summary\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Saad\");",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.aiReview).to.include(\"275 out of 380\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Write review - Saad by the Admin (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"about Saad, with his real total when it is the automated summary\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Saad\");",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.aiReview).to.include(\"275 out of 380\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Usman reads Physics 9-A marks (to change Saad's mark)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const saad = r.rows.find(x => x.studentId === 11);",
+                  "pm.test(\"Saad has a Physics mark\", () => pm.expect(saad.obtained).to.be.a(\"number\"));",
+                  "const body = changed => JSON.stringify({ submit: true, examName: r.examName,",
+                  "  marks: r.rows.map(x => ({ studentId: x.studentId, obtained: x.studentId === 11 ? changed : x.obtained })) });",
+                  "pm.collectionVariables.set(\"reviewMarkChanged\", body(saad.obtained - 1));",
+                  "pm.collectionVariables.set(\"reviewMarkRestore\", body(saad.obtained));",
+                  "pm.collectionVariables.set(\"reviewSaadPhysics\", saad.obtained);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/13/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "13",
+                "marks"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Usman changes Saad's Physics mark (final submit, 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/13/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "13",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reviewMarkChanged}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Card - Saad: the changed mark cleared the review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"The mark change cleared the saved review (all three fields)\", () => {",
+                  "  pm.expect(r.aiReview).to.eql(null); pm.expect(r.aiReviewSource).to.eql(null); pm.expect(r.aiReviewUpdatedAt).to.eql(null);",
+                  "});",
+                  "pm.test(\"the card shows the new mark\", () => pm.expect(r.lines.find(l => l.subjectName === \"Physics\").obtained).to.eql(Number(pm.collectionVariables.get(\"reviewSaadPhysics\")) - 1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Usman puts Saad's Physics mark back (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/13/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "13",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{{reviewMarkRestore}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Write review - Saad again after the mark change (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"about Saad, with his real total when it is the automated summary\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Saad\");",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.aiReview).to.include(\"275 out of 380\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "VP reads the active exam name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"reviewExamBefore\", pm.response.json().examName);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "VP renames the exam (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Review Check Exam\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Card - Saad: the exam rename cleared the review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"The exam rename cleared the saved review (all three fields)\", () => {",
+                  "  pm.expect(r.aiReview).to.eql(null); pm.expect(r.aiReviewSource).to.eql(null); pm.expect(r.aiReviewUpdatedAt).to.eql(null);",
+                  "});",
+                  "pm.test(\"the card shows the new exam\", () => pm.expect(r.examName).to.eql(\"Review Check Exam\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "VP sets the exam name back (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"examName\": \"{{reviewExamBefore}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Write review - Saad before the subject change (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"about Saad, with his real total when it is the automated summary\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Saad\");",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.aiReview).to.include(\"275 out of 380\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Admin raises Biology's maximum to 61 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/subjects/5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subjects",
+                "5"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Biology\",\n  \"maxMarks\": 61\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Card - Saad: the subject change cleared the review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"The subject change cleared the saved review (all three fields)\", () => {",
+                  "  pm.expect(r.aiReview).to.eql(null); pm.expect(r.aiReviewSource).to.eql(null); pm.expect(r.aiReviewUpdatedAt).to.eql(null);",
+                  "});",
+                  "pm.test(\"the card shows the new maximum\", () => pm.expect(r.lines.find(l => l.subjectName === \"Biology\").maxMarks).to.eql(61));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Admin puts Biology's maximum back to 60 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/subjects/5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "subjects",
+                "5"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Biology\",\n  \"maxMarks\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Admin adds a new (real, non-demo) student to 9-C (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201 Created\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"reviewStudentId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/classes/5/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "5",
+                "students"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Review Test Student\",\n  \"rollNo\": \"77\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Write review - new student with no marks (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"clear JSON message\", () => pm.expect(pm.response.json().message).to.include(\"No marks have been entered\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/{{reviewStudentId}}/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "{{reviewStudentId}}",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Usman saves one Physics 9-C draft mark for the new student (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/23/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "23",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"submit\": false, \"marks\": [ { \"studentId\": {{reviewStudentId}}, \"obtained\": 45 } ] }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Write review - new student: always the automated summary, never the AI service (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"source is \\\"ai\\\" or \\\"fallback\\\"\", () => pm.expect([\"ai\", \"fallback\"]).to.include(r.aiReviewSource));",
+                  "pm.test(\"3 plain sentences, 40-1000 characters, no markdown or placeholder\", () => {",
+                  "  pm.expect(r.aiReview.length).to.be.within(40, 1000);",
+                  "  pm.expect(r.aiReview).to.not.match(/[*#`_~|<>{}\\[\\]\\n]/);",
+                  "  pm.expect(r.aiReview.split(/(?<=[.!?])\\s+/).length).to.eql(3);",
+                  "});",
+                  "pm.test(\"saved time is UTC\", () => pm.expect(r.aiReviewUpdatedAt).to.match(/Z$/));",
+                  "pm.test(\"an automated summary says why (fallbackReason)\", () => {",
+                  "  if (r.aiReviewSource === \"fallback\") pm.expect(r.fallbackReason).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.test(\"source is fallback (real student record)\", () => pm.expect(r.aiReviewSource).to.eql(\"fallback\"));",
+                  "pm.test(\"the privacy gate is the reason (no external call was made)\", () => pm.expect(r.fallbackReason).to.include(\"real student record\"));",
+                  "pm.test(\"provisional: draft marks only, no percentage or grade\", () => {",
+                  "  pm.expect(r.aiReview).to.include(\"Provisional\"); pm.expect(r.aiReview).to.include(\"45 out of 60\");",
+                  "  pm.expect(r.aiReview).to.not.match(/grade [A-F]/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/{{reviewStudentId}}/ai-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "{{reviewStudentId}}",
+                "ai-review"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Card - new student: the saved automated summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Automated Summary saved\", () => pm.expect(pm.response.json().aiReviewSource).to.eql(\"fallback\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/{{reviewStudentId}}/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "{{reviewStudentId}}",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Clean up - Usman clears the draft mark (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assignments/23/marks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assignments",
+                "23",
+                "marks"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"submit\": false, \"marks\": [ { \"studentId\": {{reviewStudentId}}, \"obtained\": null } ] }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Clean up - Admin deletes the new student (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/{{reviewStudentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "{{reviewStudentId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Card - deleted student (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/{{reviewStudentId}}/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "{{reviewStudentId}}",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -11269,6 +12874,38 @@
     },
     {
       "key": "urgentReminderId",
+      "value": ""
+    },
+    {
+      "key": "reviewText",
+      "value": ""
+    },
+    {
+      "key": "reviewSource",
+      "value": ""
+    },
+    {
+      "key": "reviewTime",
+      "value": ""
+    },
+    {
+      "key": "reviewMarkChanged",
+      "value": ""
+    },
+    {
+      "key": "reviewMarkRestore",
+      "value": ""
+    },
+    {
+      "key": "reviewSaadPhysics",
+      "value": ""
+    },
+    {
+      "key": "reviewExamBefore",
+      "value": ""
+    },
+    {
+      "key": "reviewStudentId",
       "value": ""
     }
   ]

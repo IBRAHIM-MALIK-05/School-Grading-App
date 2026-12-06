@@ -35,13 +35,15 @@ button and `git push`.
    dotnet ef database update
    ```
    - In Visual Studio, `dotnet ef database update` is **Package Manager Console → `Update-Database`**.
-   - It applies the **5 migrations**: `InitialCreate`, `AddStudentRemovals`, `AddSoftDelete`,
-     `AddNotifications`, `AddExamName`.
+   - It applies the **6 migrations**: `InitialCreate`, `AddStudentRemovals`, `AddSoftDelete`,
+     `AddNotifications`, `AddExamName`, `AddAiReview`.
    - It creates the **9 tables** and the demo data: 6 users, 5 subjects, 5 classes,
      25 students, 25 teaching assignments, 47 marks, and 1 settings row (active exam
      "Final Term", no Result Date yet).
    - An existing local database only needs `dotnet ef database update` again: it adds the
-     `exam_name` column and fills in "Final Term" (marks and other data stay).
+     `exam_name` column and fills in "Final Term", and adds the Performance Review columns on
+     `students` (marks and other data stay; existing students stay `is_demo = 0`, real records).
+     Back it up first: `d:\xampp\mysql\bin\mysqldump.exe -u root --databases school_grading > backup.sql`.
    - Stop the API first if it is running: a running API locks its build files, and the update
      then fails with "Build failed".
 3. **Run the API.** Either:
@@ -71,7 +73,7 @@ button and `git push`.
      normally downloads its font from Google. The app still works.
    - The Notification Bell, Result Date and pop-up alerts also work offline: they come from
      our own API, not from Firebase.
-6. **Test.** Double-click `postman\run_tests_local.cmd`. Newman runs **226 requests and 482
+6. **Test.** Double-click `postman\run_tests_local.cmd`. Newman runs **257 requests and 561
    tests** offline.
    - The Postman desktop app may ask you to sign in; Newman never does.
 7. **Look at the data:**
@@ -116,7 +118,7 @@ button and `git push`.
    - The password is in the git-ignored file `tools\azure\azure_mysql.local.json`.
    - **SSL tab:** tick *Use SSL* and *Require SSL*; untick *Verify server certificate* and
      *Allow public key retrieval*.
-6. **Test.** Double-click `postman\run_tests_azure.cmd` (226 requests, 482 tests).
+6. **Test.** Double-click `postman\run_tests_azure.cmd` (257 requests, 561 tests).
    - The very first request after the API wakes up can fail the "under 3 seconds" check.
      Run it once more when the API is awake.
 7. **Reset the cloud data.** XAMPP MySQL must be running too, because the script compares the
@@ -164,13 +166,13 @@ When the database design changes:
 | Character set / collation | `utf8mb4` / `utf8mb4_general_ci`: full Unicode, case-insensitive, and the same on MariaDB and MySQL 8 |
 | Tables (9) | `users`, `subjects`, `classes`, `students`, `teaching_assignments`, `marks`, `student_removals`, `school_settings`, `notifications`, plus `__EFMigrationsHistory` |
 | Keys and rules | Same 10 primary keys, 14 foreign keys (with CASCADE / RESTRICT / SET NULL) and unique indexes. Soft-delete column `isDeleted` on `users` and `classes`. |
-| Migrations (5) | `InitialCreate`, `AddStudentRemovals`, `AddSoftDelete`, `AddNotifications`, `AddExamName` |
+| Migrations (6) | `InitialCreate`, `AddStudentRemovals`, `AddSoftDelete`, `AddNotifications`, `AddExamName`, `AddAiReview` |
 | Demo data | 6 users, 5 subjects, 5 classes, 25 students, 25 teaching assignments, 47 marks, 1 settings row, 0 notifications. Password `123` for every demo login. |
 | Port / protocol | 3306, the MySQL protocol |
 | API code | ASP.NET Core Web API (.NET 10), EF Core 10 code-first, Oracle's `MySql.EntityFrameworkCore` (`UseMySQL`), one connection string named `DefaultConnection` |
 | Security | BCrypt password hashes; JWT logins (issuer `SchoolGradingApi`, audience `SchoolGradingApp`, valid 8 h) |
 | Notifications | Own backend (no Firebase). Reminders are made on demand when a teacher's app asks, not by a cron job. The school's "today" uses Pakistan time (UTC+5) on both. |
-| Testing | One Postman collection (226 requests, 482 tests). Only the environment's `baseUrl` changes. |
+| Testing | One Postman collection (257 requests, 561 tests). Only the environment's `baseUrl` changes. |
 | Flutter app | The same app; only `apiBaseUrl` in `api_config.dart` changes |
 
 ### What's different
@@ -226,3 +228,10 @@ When the database design changes:
   get 403; a past date, a blank name or a name over 100 characters gets 400). The exam name
   is one label for the whole school: the marks table has no exam column, so renaming the
   exam relabels the marks and result cards that already exist.
+- **Is real student data sent to an AI service?**
+  No. Only rows with `is_demo = 1` (the made-up seed students) can be sent, and only while the
+  server setting `Ai:ExternalEnabled` is true (it is false by default and is switched on only
+  for a demo on clean demo data). Removing names alone would not make real marks safe for a
+  free AI service, so real students always get the school's own Automated Summary, written in
+  C# on our server. Even for demo students the request holds only the exam name and the
+  marks; the key stays on the server.

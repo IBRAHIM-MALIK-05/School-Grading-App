@@ -151,6 +151,7 @@ Business rules (marks between 0 and max, "cannot edit a published class",
 | `05_add_soft_delete_generated_by_ef.sql` | SQL of the 3rd migration `AddSoftDelete` (`isDeleted` on `users` + `classes`) – for reading only |
 | `06_add_notifications_generated_by_ef.sql` | SQL of the 4th migration `AddNotifications` (`school_settings` + `notifications`) – for reading only |
 | `07_add_exam_name_generated_by_ef.sql` | SQL of the 5th migration `AddExamName` (`exam_name` on `school_settings`) – for reading only |
+| `08_add_ai_review_generated_by_ef.sql` | SQL of the 6th migration `AddAiReview` (`is_demo` + the saved Performance Review on `students`) – for reading only |
 
 ## Later change: `student_removals` (migration `AddStudentRemovals`)
 When a Class Teacher (or the Admin) deletes a student, the student row and ALL their marks are
@@ -255,6 +256,42 @@ As before: applied locally with `dotnet ef database update`; the column, the see
 the migration-history row are also in `03_…_export_for_azure.sql`. Checked on test databases:
 a fresh `dotnet ef database update`, an old database upgraded with `AddExamName`, and an import
 of the export have identical columns, defaults, indexes, foreign keys, rows and migration history.
+
+## Later change: Performance Review (migration `AddAiReview`)
+Four new columns on `students`:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `is_demo` | tinyint(1), NOT NULL, DEFAULT 0 | 1 = a made-up demo student from the seed data. Only these may ever be sent to the external AI service |
+| `ai_review` | text, NULL | the saved Performance Review (at most 1000 characters, checked by the API) |
+| `ai_review_source` | varchar(20), NULL | `ai` (the external AI model) or `fallback` (the school's own Automated Summary) |
+| `ai_review_updated_at` | datetime, NULL | when it was saved, in UTC |
+
+- **Who is a demo student?** A *fresh* database marks its 25 seeded students `is_demo = 1`;
+  the demo export (`03_…`) has them as 1 too. Upgrading an **existing** database leaves every
+  row 0: the migration does not pick rows by id, name or roll number. How it tells the two
+  apart: `InitialCreate` ends with `GET_LOCK('school_grading_fresh_seed', 0)`, and `AddAiReview`
+  runs `UPDATE students SET is_demo = 1 WHERE IS_USED_LOCK('school_grading_fresh_seed') =
+  CONNECTION_ID()` and then releases the lock. The lock is only held by the connection that
+  has just created and seeded the tables in the same `dotnet ef database update` run; on an
+  old database `InitialCreate` does not run, so nothing is marked.
+- Every student added through the API is `is_demo = 0` (a real record): their review is
+  always the Automated Summary, whatever the AI settings are.
+- The marks table is not changed (still one set of marks per subject and class).
+- A saved review is cleared (all three review columns NULL) in the same transaction as the
+  change that makes it out of date: a mark added, changed or removed (or a subject's submitted
+  state changing), the exam renamed, a subject's name or maximum changed, or a subject added to
+  / removed from a class. The review writer locks the student row, re-reads the inputs and
+  compares them with what it was written from, all in one transaction, so a late answer
+  cannot save an out-of-date review (the API answers 409 and saves nothing).
+
+Applied locally with `dotnet ef database update` (my own `school_grading` was backed up with
+`mysqldump` first; all its old columns and rows stayed the same, and its 25 students are
+`is_demo = 0`). The columns, the demo rows with `is_demo = 1` and the migration-history row are
+also in `03_…_export_for_azure.sql`. Checked on test databases: a fresh
+`dotnet ef database update` and an import of the export are identical (columns, defaults,
+indexes, foreign keys, rows, migration history); an old database upgraded with `AddAiReview`
+differs only in `is_demo` (0 for every row), as intended.
 
 ## How the tables were created (Milestone 4)
 1. `Add-Migration InitialCreate` (CLI: `dotnet ef migrations add InitialCreate`) – EF Core

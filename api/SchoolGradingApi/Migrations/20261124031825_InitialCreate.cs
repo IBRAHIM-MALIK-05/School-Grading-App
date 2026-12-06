@@ -402,6 +402,12 @@ namespace SchoolGradingApi.Migrations
                 table: "users",
                 column: "LoginId",
                 unique: true);
+
+            // Fresh-database marker (added with migration AddAiReview): the demo rows above were
+            // inserted in THIS run. The session lock lasts until AddAiReview releases it (or the
+            // connection closes), so AddAiReview can mark these synthetic students is_demo = 1.
+            // A database that already exists never runs InitialCreate again, so it is never marked.
+            migrationBuilder.Sql("DO GET_LOCK('school_grading_fresh_seed', 0);");
         }
 
         /// <inheritdoc />

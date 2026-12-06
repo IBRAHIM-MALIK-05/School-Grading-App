@@ -766,6 +766,19 @@ namespace SchoolGradingApi.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("AiReview")
+                        .HasColumnType("text")
+                        .HasColumnName("ai_review");
+
+                    b.Property<string>("AiReviewSource")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("ai_review_source");
+
+                    b.Property<DateTime?>("AiReviewUpdatedAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("ai_review_updated_at");
+
                     b.Property<int>("ClassId")
                         .HasColumnType("int");
 
@@ -773,6 +786,12 @@ namespace SchoolGradingApi.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<bool>("IsDemo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_demo");
 
                     b.Property<string>("RollNo")
                         .IsRequired()
@@ -792,6 +811,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 1,
                             ClassId = 1,
                             FullName = "Ali",
+                            IsDemo = true,
                             RollNo = "01"
                         },
                         new
@@ -799,6 +819,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 2,
                             ClassId = 1,
                             FullName = "Ayesha",
+                            IsDemo = true,
                             RollNo = "02"
                         },
                         new
@@ -806,6 +827,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 3,
                             ClassId = 1,
                             FullName = "Hamza",
+                            IsDemo = true,
                             RollNo = "03"
                         },
                         new
@@ -813,6 +835,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 4,
                             ClassId = 1,
                             FullName = "Hira",
+                            IsDemo = true,
                             RollNo = "04"
                         },
                         new
@@ -820,6 +843,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 5,
                             ClassId = 1,
                             FullName = "Omar",
+                            IsDemo = true,
                             RollNo = "05"
                         },
                         new
@@ -827,6 +851,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 6,
                             ClassId = 2,
                             FullName = "Sarah",
+                            IsDemo = true,
                             RollNo = "01"
                         },
                         new
@@ -834,6 +859,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 7,
                             ClassId = 2,
                             FullName = "Ahmed",
+                            IsDemo = true,
                             RollNo = "02"
                         },
                         new
@@ -841,6 +867,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 8,
                             ClassId = 2,
                             FullName = "Zain",
+                            IsDemo = true,
                             RollNo = "03"
                         },
                         new
@@ -848,6 +875,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 9,
                             ClassId = 2,
                             FullName = "Fatima",
+                            IsDemo = true,
                             RollNo = "04"
                         },
                         new
@@ -855,6 +883,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 10,
                             ClassId = 2,
                             FullName = "Bilal",
+                            IsDemo = true,
                             RollNo = "05"
                         },
                         new
@@ -862,6 +891,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 11,
                             ClassId = 3,
                             FullName = "Saad",
+                            IsDemo = true,
                             RollNo = "01"
                         },
                         new
@@ -869,6 +899,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 12,
                             ClassId = 3,
                             FullName = "Zara",
+                            IsDemo = true,
                             RollNo = "02"
                         },
                         new
@@ -876,6 +907,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 13,
                             ClassId = 3,
                             FullName = "Usama",
+                            IsDemo = true,
                             RollNo = "03"
                         },
                         new
@@ -883,6 +915,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 14,
                             ClassId = 3,
                             FullName = "Mahnoor",
+                            IsDemo = true,
                             RollNo = "04"
                         },
                         new
@@ -890,6 +923,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 15,
                             ClassId = 3,
                             FullName = "Fahad",
+                            IsDemo = true,
                             RollNo = "05"
                         },
                         new
@@ -897,6 +931,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 16,
                             ClassId = 4,
                             FullName = "Danish",
+                            IsDemo = true,
                             RollNo = "01"
                         },
                         new
@@ -904,6 +939,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 17,
                             ClassId = 4,
                             FullName = "Iqra",
+                            IsDemo = true,
                             RollNo = "02"
                         },
                         new
@@ -911,6 +947,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 18,
                             ClassId = 4,
                             FullName = "Hassan",
+                            IsDemo = true,
                             RollNo = "03"
                         },
                         new
@@ -918,6 +955,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 19,
                             ClassId = 4,
                             FullName = "Sana",
+                            IsDemo = true,
                             RollNo = "04"
                         },
                         new
@@ -925,6 +963,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 20,
                             ClassId = 4,
                             FullName = "Talha",
+                            IsDemo = true,
                             RollNo = "05"
                         },
                         new
@@ -932,6 +971,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 21,
                             ClassId = 5,
                             FullName = "Areeba",
+                            IsDemo = true,
                             RollNo = "01"
                         },
                         new
@@ -939,6 +979,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 22,
                             ClassId = 5,
                             FullName = "Junaid",
+                            IsDemo = true,
                             RollNo = "02"
                         },
                         new
@@ -946,6 +987,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 23,
                             ClassId = 5,
                             FullName = "Kinza",
+                            IsDemo = true,
                             RollNo = "03"
                         },
                         new
@@ -953,6 +995,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 24,
                             ClassId = 5,
                             FullName = "Rehan",
+                            IsDemo = true,
                             RollNo = "04"
                         },
                         new
@@ -960,6 +1003,7 @@ namespace SchoolGradingApi.Migrations
                             Id = 25,
                             ClassId = 5,
                             FullName = "Noor",
+                            IsDemo = true,
                             RollNo = "05"
                         });
                 });
