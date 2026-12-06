@@ -14,7 +14,10 @@
   "appSettings": [
     "ConnectionStrings__DefaultConnection",
     "Jwt__Key",
-    "ASPNETCORE_ENVIRONMENT"
+    "ASPNETCORE_ENVIRONMENT",
+    "Ai__ApiKey",
+    "Ai__Model",
+    "Ai__ExternalEnabled"
   ],
   "state": "Running"
 }
