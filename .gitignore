@@ -7,6 +7,9 @@
 Thumbs.db
 *.swp
 .vscode/
+.idea/
+*.iml
+.vs/
 
 # ---- .NET API (api/) ----
 **/bin/
@@ -19,10 +22,13 @@ Thumbs.db
 *.local.json
 *.local.xml
 *.env
+.env
+.env.*
 
 # ---- Flutter (mobile/) ----
 mobile/build/
 mobile/.dart_tool/
+mobile/.flutter-plugins-dependencies
 mobile/android/local.properties
 mobile/android/.gradle/
 
@@ -31,7 +37,8 @@ mobile/android/.gradle/
 
 # ---- Python tools (screenshots / documents) ----
 tools/.venv/
-__pycache__/
+**/__pycache__/
+*.pyc
 
 # ---- local logs ----
 *.log
@@ -39,7 +46,7 @@ __pycache__/
 # ---- portable Node.js + npm packages (Postman/Newman runner) ----
 tools/node/
 tools/node-download/
-node_modules/
+**/node_modules/
 
 # ---- portable Azure CLI + browser profile used for Azure Portal screenshots ----
 tools/azure-cli/
