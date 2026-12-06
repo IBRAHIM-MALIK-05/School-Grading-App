@@ -131,6 +131,12 @@ namespace SchoolGradingApi.Controllers
 
             if (dto.Publish)
             {
+                // Nothing to publish: a result needs at least one subject and one student
+                if (schoolClass.Assignments.Count == 0)
+                    return Error(409, "Cannot publish: " + DtoMapper.ClassName(schoolClass) + " has no subjects yet.");
+                if (schoolClass.Students.Count == 0)
+                    return Error(409, "Cannot publish: " + DtoMapper.ClassName(schoolClass) + " has no students yet.");
+
                 // A subject is ready only if it was submitted AND every student really has a mark
                 int studentCount = schoolClass.Students.Count;
                 var pending = schoolClass.Assignments
@@ -216,7 +222,7 @@ namespace SchoolGradingApi.Controllers
             {
                 assignment.SubmittedAt = null;
             }
-            _db.SaveChanges();
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // same roll number added at this moment
 
             return StatusCode(201, DtoMapper.ToStudentDto(student));
         }
@@ -255,7 +261,8 @@ namespace SchoolGradingApi.Controllers
             }
 
             _db.Classes.Add(schoolClass);
-            _db.SaveChanges();   // class + its subject teachers in one transaction
+            // class + its subject teachers in one transaction (not saved = same class created at this moment)
+            if (!TrySaveChanges()) return SavedAtTheSameTime();
 
             var created = ClassesWithDetails().First(c => c.Id == schoolClass.Id);
             return StatusCode(201, DtoMapper.ToSchoolClassDto(created));
@@ -275,7 +282,7 @@ namespace SchoolGradingApi.Controllers
 
             var problem = ApplyTeachers(schoolClass, dto.ClassTeacherId, dto.SubjectTeachers);
             if (problem != null) return problem;
-            _db.SaveChanges();   // everything in one transaction
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // everything in one transaction
 
             var updated = ClassesWithDetails().First(c => c.Id == id);
             return Ok(DtoMapper.ToSchoolClassDto(updated));
@@ -304,7 +311,7 @@ namespace SchoolGradingApi.Controllers
 
             schoolClass.GradeName = gradeName;
             schoolClass.Section = section;
-            _db.SaveChanges();   // name + teachers together (or nothing)
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // name + teachers together (or nothing)
 
             var updated = ClassesWithDetails().First(c => c.Id == id);
             return Ok(DtoMapper.ToSchoolClassDto(updated));

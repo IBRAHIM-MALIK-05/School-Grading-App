@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `SchoolGrading.postman_collection.json` | 200 requests in 11 folders, each with test scripts (399 checks in total) |
+| `SchoolGrading.postman_collection.json` | 207 requests in 11 folders, each with test scripts (418 checks in total) |
 | `SchoolGrading_Local.postman_environment.json` | `baseUrl = http://localhost:5080/api` |
 | `SchoolGrading_Azure.postman_environment.json` | `baseUrl = https://school-grading-api-bcgi.azurewebsites.net/api` (live cloud API) |
 | `run_tests_local.cmd` | Runs the whole collection with **Newman** against the local API and writes the HTML report |
@@ -39,7 +39,8 @@ Node.js in `tools/node` and Newman in `tools/postman-runner` – nothing is inst
    cannot list or add students of that class (403); adding a student clears the submissions.
 5. **Marks:** a teacher's subjects; marks above the maximum (400); submit with a missing
    mark (400); full submit (200); another teacher's subject (403).
-6. **Result cards & delete student:** complete vs incomplete result card; only the Class Teacher
+6. **Result cards & delete student:** a card is complete only when every subject is submitted
+   (a saved but not submitted mark shows `isSubmitted: false` and gives no grade yet); only the Class Teacher
    gets `canPrint` (VP: view only); a subject teacher cannot delete (403); the Class Teacher's
    delete removes the student from all subjects and the subject teachers see a removal notice.
 7. **Publish & lock:** Class Teacher publishes 9-A; adding students / saving marks in a
@@ -57,6 +58,7 @@ Node.js in `tools/node` and Newman in `tools/postman-runner` – nothing is inst
    teacher 403) and the new teacher is edited (`PUT /users/{id}`: new name, Physics moves to them,
    Biology is added, 200); taking away subjects that have marks (409), a class that already has
    a Class Teacher (409), the Admin account (400) and a teacher editing users (403) are refused.
+   Publishing a class with no students or no subjects is refused (409).
 9. **Admin – subjects:** add a subject (201); the same name in CAPITALS (409); empty name or
    max marks 0 (400); rename + new max marks (200); rename to an existing subject (409); max
    below a mark already given (409); not found (404); teacher (403); delete a subject that is

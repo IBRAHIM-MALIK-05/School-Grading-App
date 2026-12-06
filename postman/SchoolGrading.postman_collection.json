@@ -1300,7 +1300,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"A new temporary password is returned\", () => pm.expect(pm.response.json().temporaryPassword).to.have.lengthOf(10));"
+                  "pm.test(\"A new temporary password is returned\", () => pm.expect(pm.response.json().temporaryPassword).to.have.lengthOf(10));",
+                  "pm.collectionVariables.set(\"newResetPassword\", pm.response.json().temporaryPassword);"
                 ]
               }
             }
@@ -2605,7 +2606,7 @@
       "description": "Report cards (Class Teacher, VP, Admin) and deleting a student.",
       "item": [
         {
-          "name": "Result card - Sarah (complete)",
+          "name": "Result card - Sarah (Physics saved, not submitted yet)",
           "event": [
             {
               "listen": "test",
@@ -2614,9 +2615,11 @@
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "const card = pm.response.json();",
-                  "pm.test(\"Complete card has a percentage and a grade\", () => { pm.expect(card.isComplete).to.be.true; pm.expect(card.grade).to.be.a(\"string\"); });",
+                  "pm.test(\"Not complete: Physics is only saved, not submitted\", () => { pm.expect(card.isComplete).to.be.false; pm.expect(card.grade).to.be.null; pm.expect(card.percentage).to.be.null; });",
+                  "pm.test(\"Physics line shows the draft mark, marked as not submitted\", () => { const p = card.lines.find(l => l.subjectName === \"Physics\"); pm.expect(p.obtained).to.eql(55); pm.expect(p.isSubmitted).to.be.false; });",
+                  "pm.test(\"Chemistry (just submitted) is marked as submitted\", () => pm.expect(card.lines.find(l => l.subjectName === \"Chemistry\").isSubmitted).to.be.true);",
                   "pm.test(\"Total is out of 380\", () => pm.expect(card.totalMax).to.eql(380));",
-                  "pm.test(\"Class Teacher of 8-B may print / save PDF\", () => pm.expect(card.canPrint).to.be.true);"
+                  "pm.test(\"Class Teacher of 8-B may print / save PDF (once complete)\", () => pm.expect(card.canPrint).to.be.true);"
                 ]
               }
             }
@@ -2642,6 +2645,51 @@
               "path": [
                 "students",
                 "6",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Result card - 9-A Saad (every subject submitted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const card = pm.response.json();",
+                  "pm.test(\"Complete card has a percentage and a grade\", () => { pm.expect(card.isComplete).to.be.true; pm.expect(card.percentage).to.be.a(\"number\"); pm.expect(card.grade).to.be.a(\"string\"); });",
+                  "pm.test(\"Every subject is submitted\", () => card.lines.forEach(l => pm.expect(l.isSubmitted).to.be.true));",
+                  "pm.test(\"Grade matches the percentage\", () => { const p = card.percentage; pm.expect(card.grade).to.eql(p >= 80 ? \"A+\" : p >= 70 ? \"A\" : p >= 60 ? \"B\" : p >= 50 ? \"C\" : p >= 40 ? \"D\" : \"F\"); });",
+                  "pm.test(\"Class Teacher of 9-A may print / save PDF\", () => pm.expect(card.canPrint).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
                 "report-card"
               ]
             },
@@ -3595,6 +3643,332 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"classTeacherId\": {{newUserId}},\n  \"subjectTeachers\": [\n    { \"subjectId\": 2, \"teacherId\": 5 },\n    { \"subjectId\": 4, \"teacherId\": null }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login - new Teacher with the password from the reset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Must change password is true again\", () => pm.expect(pm.response.json().user.mustChangePassword).to.be.true);",
+                  "pm.collectionVariables.set(\"newToken\", pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loginId\": \"{{newLoginId}}\",\n  \"password\": \"{{newResetPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change password - new Teacher after the reset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Must change password is now false\", () => pm.expect(pm.response.json().mustChangePassword).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{newResetPassword}}\",\n  \"newPassword\": \"AliRaza2026x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Publish new class - no students yet (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message: no students yet\", () => pm.expect(pm.response.json().message).to.include(\"no students\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{newClassId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "{{newClassId}}",
+                "publish"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publish\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign teachers - remove both subjects of the new class (no marks yet)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"The class has no subjects now\", () => pm.expect(pm.response.json().subjects).to.have.lengthOf(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{newClassId}}/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "{{newClassId}}",
+                "assignments"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classTeacherId\": {{newUserId}},\n  \"subjectTeachers\": [\n    { \"subjectId\": 1, \"teacherId\": null },\n    { \"subjectId\": 2, \"teacherId\": null }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Publish new class - no subjects (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message: no subjects yet\", () => pm.expect(pm.response.json().message).to.include(\"no subjects\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{newToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{newClassId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "{{newClassId}}",
+                "publish"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"publish\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Assign teachers - put English (Ahsan) + Maths (Maryam) back",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const k = pm.response.json();",
+                  "pm.test(\"English + Maths are back with their teachers\", () => {",
+                  "  pm.expect(k.subjects.map(s => s.subjectName)).to.have.members([\"English\", \"Mathematics\"]);",
+                  "  pm.expect(k.subjects.find(s => s.subjectId === 2).teacherName).to.eql(\"Teacher Maryam\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{newClassId}}/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "classes",
+                "{{newClassId}}",
+                "assignments"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classTeacherId\": {{newUserId}},\n  \"subjectTeachers\": [\n    { \"subjectId\": 1, \"teacherId\": 4 },\n    { \"subjectId\": 2, \"teacherId\": 5 }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9878,6 +10252,10 @@
     },
     {
       "key": "englishBody",
+      "value": ""
+    },
+    {
+      "key": "newResetPassword",
       "value": ""
     }
   ]

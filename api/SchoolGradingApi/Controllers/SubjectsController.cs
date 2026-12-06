@@ -50,7 +50,7 @@ namespace SchoolGradingApi.Controllers
 
             var subject = new Subject { Name = name, MaxMarks = dto.MaxMarks };
             _db.Subjects.Add(subject);
-            _db.SaveChanges();
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // same name added at this moment
             return StatusCode(201, ToDto(subject));
         }
 
@@ -78,7 +78,7 @@ namespace SchoolGradingApi.Controllers
 
             subject.Name = name;
             subject.MaxMarks = dto.MaxMarks;
-            _db.SaveChanges();
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // same name saved at this moment
             return Ok(ToDto(subject));
         }
 
@@ -133,7 +133,8 @@ namespace SchoolGradingApi.Controllers
                 Id = s.Id,
                 Name = s.Name,
                 MaxMarks = s.MaxMarks,
-                ClassCount = _db.TeachingAssignments.Count(a => a.SubjectId == s.Id)
+                // Same count as GET /api/subjects: deleted classes are not counted
+                ClassCount = _db.Classes.Count(c => c.Assignments.Any(a => a.SubjectId == s.Id))
             };
         }
     }

@@ -366,12 +366,12 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> {
           label: const Text('Publish results'),
         ),
         if (!tracker.canPublish)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'You can publish when every subject is submitted.',
+              tracker.publishHint,
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted),
+              style: const TextStyle(color: AppColors.muted),
             ),
           ),
       ],

@@ -133,7 +133,9 @@ namespace SchoolGradingApi.Controllers
                 CreatedAt = DateTime.UtcNow
             };
             _db.Users.Add(user);
-            _db.SaveChanges();                      // now user.Id exists
+            // now user.Id exists. (Not saved = the same Login ID was created at this moment:
+            // returning here rolls the transaction back, so nothing is half-created.)
+            if (!TrySaveChanges()) return SavedAtTheSameTime();
 
             // Make them class teacher + give them their subjects (replaces the old teacher)
             if (classToLead != null)
@@ -145,7 +147,7 @@ namespace SchoolGradingApi.Controllers
                 assignment.TeacherId = user.Id;
             }
             GiveSubjectClasses(user.Id, pairs);    // "Mathematics -> Class 8 - A" picks
-            _db.SaveChanges();
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // not committed = the new user is rolled back too
             transaction.Commit();                   // both saves succeed together (or neither)
 
             // 201 Created + the details the Admin will share (shown only once)

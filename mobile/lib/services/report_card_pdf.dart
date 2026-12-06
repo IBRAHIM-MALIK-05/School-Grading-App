@@ -111,7 +111,7 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) asyn
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 8),
               child: pw.Text(
-                  'Incomplete: ${card.pendingSubjects} subject(s) still waiting for marks.',
+                  card.waitingMessage,
                   style: const pw.TextStyle(color: PdfColors.orange800, fontSize: 10)),
             ),
 

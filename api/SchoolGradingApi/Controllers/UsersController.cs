@@ -98,7 +98,7 @@ namespace SchoolGradingApi.Controllers
             }
             _db.TeachingAssignments.RemoveRange(removed);       // no marks -> the subject leaves that class
             GiveSubjectClasses(user.Id, wanted);
-            _db.SaveChanges();
+            if (!TrySaveChanges()) return SavedAtTheSameTime();   // e.g. that class got a Class Teacher at this moment
 
             return Ok(MakeUserDto(user));
         }

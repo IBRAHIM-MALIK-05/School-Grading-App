@@ -34,6 +34,7 @@ namespace SchoolGradingApi.Dtos
         public string SubjectName { get; set; } = "";
         public int MaxMarks { get; set; }
         public int? Obtained { get; set; }   // null = not entered yet
+        public bool IsSubmitted { get; set; }   // false = the subject teacher has not made the final submit yet
     }
 
     // GET /api/students/{id}/report-card
@@ -50,6 +51,7 @@ namespace SchoolGradingApi.Dtos
         public int TotalMax { get; set; }
         public double? Percentage { get; set; }   // null while incomplete
         public string? Grade { get; set; }        // null while incomplete
+        // Every subject has a mark AND was submitted (same rule as "Ready" in the Class Teacher's tracker)
         public bool IsComplete { get; set; }
         public bool IsPublished { get; set; }
         public bool CanPrint { get; set; }   // only the Class Teacher of this class may print / save PDF

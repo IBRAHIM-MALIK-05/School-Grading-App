@@ -187,7 +187,9 @@ namespace SchoolGradingApi.Controllers
             {
                 assignment.SubmittedAt = DateTime.UtcNow;
             }
-            _db.SaveChanges();   // one save: the typed marks + the submitted flag together
+            // one save: the typed marks + the submitted flag together
+            // (not saved = the same marks were saved from another screen at this moment)
+            if (!TrySaveChanges()) return SavedAtTheSameTime();
 
             if (dto.Submit && missing > 0)
                 return Error(400, "Marks saved, but cannot submit: " + missing + " student(s) still have no marks.");

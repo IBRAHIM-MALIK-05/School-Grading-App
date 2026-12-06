@@ -85,13 +85,17 @@ namespace SchoolGradingApi.Controllers
                 {
                     SubjectName = a.Subject!.Name,
                     MaxMarks = a.Subject.MaxMarks,
-                    Obtained = student.Marks.FirstOrDefault(m => m.SubjectId == a.SubjectId)?.Obtained
+                    Obtained = student.Marks.FirstOrDefault(m => m.SubjectId == a.SubjectId)?.Obtained,
+                    IsSubmitted = a.SubmittedAt != null
                 })
                 .ToList();
 
             int totalMax = lines.Sum(l => l.MaxMarks);
             int totalObtained = lines.Sum(l => l.Obtained ?? 0);
-            bool isComplete = lines.All(l => l.Obtained != null);
+            // Complete = every subject has a mark AND its teacher made the final submit.
+            // A saved-but-not-submitted mark is still a draft (the teacher can change it),
+            // so no percentage, grade or printing yet. Same rule as the tracker's "Ready".
+            bool isComplete = lines.Count > 0 && lines.All(l => l.Obtained != null && l.IsSubmitted);
 
             double? percentage = null;
             string? grade = null;

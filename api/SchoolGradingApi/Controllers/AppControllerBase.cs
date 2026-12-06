@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
 using SchoolGradingApi.database;
 using SchoolGradingApi.Dtos;
 using SchoolGradingApi.entities;
@@ -45,6 +47,30 @@ namespace SchoolGradingApi.Controllers
         protected IActionResult MustChangePasswordFirst()
         {
             return Error(403, "Please change your temporary password first.");
+        }
+
+        // Saves to MySQL. Returns false when MySQL refuses the save because of a UNIQUE rule.
+        // Why: our "does it already exist?" checks run BEFORE saving. If two people save the same
+        // Login ID / subject name / roll number at the same moment, both checks pass, but MySQL
+        // lets only the first one in. The second one gets a clean 409 instead of a crash (500).
+        // Any OTHER database error is not hidden: it still shows as a 500, so real bugs are noticed.
+        protected bool TrySaveChanges()
+        {
+            try
+            {
+                _db.SaveChanges();
+                return true;
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is MySqlException mysql && mysql.Number == 1062)
+            {
+                return false;   // 1062 = MySQL error "Duplicate entry"
+            }
+        }
+
+        // The 409 answer for TrySaveChanges() == false
+        protected IActionResult SavedAtTheSameTime()
+        {
+            return Error(409, "Someone else saved the same data at the same moment. Please refresh and try again.");
         }
 
         // A user + the class they are class teacher of (if any)

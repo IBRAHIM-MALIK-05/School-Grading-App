@@ -115,8 +115,18 @@ class ClassTracker {
   int get submittedCount =>
       subjects.where((s) => s.state == SubmissionState.submitted).length;
 
+  // Same rules as the API (PUT /classes/{id}/publish): at least one subject and one student,
+  // and every subject submitted
   bool get canPublish =>
       !schoolClass.isPublished &&
       subjects.isNotEmpty &&
+      students.isNotEmpty &&
       submittedCount == subjects.length;
+
+  // Why "Publish results" is disabled (shown under the button)
+  String get publishHint {
+    if (subjects.isEmpty) return 'You can publish after the Admin adds subjects to this class.';
+    if (students.isEmpty) return 'You can publish after students are added to this class.';
+    return 'You can publish when every subject is submitted.';
+  }
 }

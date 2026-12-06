@@ -44,7 +44,7 @@ class _ReportCardViewState extends State<ReportCardView> {
     }
   }
 
-  // Only for the Class Teacher, and only when every subject has a mark
+  // Only for the Class Teacher, and only when every subject has a mark AND was submitted
   Widget? _printBar(ReportCard card) {
     if (!card.canPrint) return null;
     return SafeArea(
@@ -68,7 +68,7 @@ class _ReportCardViewState extends State<ReportCardView> {
             if (!card.isComplete)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
-                child: Text('Printing is available when every subject has marks.',
+                child: Text('Printing is available when every subject is submitted.',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
               ),
           ],
@@ -165,12 +165,21 @@ class _ReportCardViewState extends State<ReportCardView> {
                       Expanded(flex: 2, child: Text(line.subjectName)),
                       Expanded(child: Text(line.maxMarks.toString())),
                       Expanded(
-                        child: Text(
-                          line.obtained?.toString() ?? 'Pending',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: line.obtained == null ? AppColors.warning : null,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              line.obtained?.toString() ?? 'Pending',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: line.obtained == null ? AppColors.warning : null,
+                              ),
+                            ),
+                            // A saved mark the teacher has not submitted yet (can still change)
+                            if (line.isDraft)
+                              const Text('Not submitted',
+                                  style: TextStyle(fontSize: 11, color: AppColors.warning)),
+                          ],
                         ),
                       ),
                     ],
@@ -185,8 +194,8 @@ class _ReportCardViewState extends State<ReportCardView> {
                   padding: const EdgeInsets.all(12),
                   color: Colors.orange.shade50,
                   child: Text(
-                    'Incomplete: ${card.pendingSubjects} subject(s) still waiting for marks. '
-                    'Percentage and grade will appear when all marks are uploaded.',
+                    '${card.waitingMessage} '
+                    'Percentage and grade will appear when every subject is submitted.',
                   ),
                 )
               else ...[

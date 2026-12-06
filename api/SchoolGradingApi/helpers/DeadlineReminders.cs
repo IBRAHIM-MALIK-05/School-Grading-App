@@ -22,6 +22,12 @@ namespace SchoolGradingApi.helpers
         public const string Urgent = "deadline_urgent";
         public const string ClassTeacherReminder = "class_teacher_reminder";
 
+        // Two requests of the same teacher at the same moment (e.g. two open tabs) could both see
+        // "not sent yet" and both add today's reminder. This lock lets only ONE request at a time
+        // do "check + add", so the second one sees the first one's row and adds nothing.
+        // A lock is enough here because the API runs as ONE program (the laptop, or one Azure F1 instance).
+        private static readonly object CreateLock = new object();
+
         // The teacher's subjects that are not submitted yet. Deleted classes are left out
         // (the soft-delete query filter does it; the isDeleted check makes it easy to see).
         public static List<TeachingAssignment> PendingAssignments(AppDbContext db, int teacherId)
@@ -95,24 +101,27 @@ namespace SchoolGradingApi.helpers
             // Deduplication: one reminder per (teacher, day, type). Refreshing never adds another.
             // A different type on the same day IS allowed (the VP moved the date to another range).
             var today = SchoolClock.Today;
-            bool alreadySent = db.Notifications.Any(n =>
-                n.RecipientUserId == teacher.Id && n.NotificationDate == today && n.Type == type);
-            if (alreadySent) return;
-
-            db.Notifications.Add(new Notification
+            lock (CreateLock)   // "check + add" by one request at a time (see CreateLock above)
             {
-                RecipientUserId = teacher.Id,
-                SenderUserId = null,                  // automatic = sent by the system
-                Type = type,
-                Title = title,
-                Message = message,
-                IsUrgent = isUrgent,
-                IsRead = false,
-                CreatedAt = DateTime.UtcNow,
-                NotificationDate = today,
-                AssignmentId = null
-            });
-            db.SaveChanges();
+                bool alreadySent = db.Notifications.Any(n =>
+                    n.RecipientUserId == teacher.Id && n.NotificationDate == today && n.Type == type);
+                if (alreadySent) return;
+
+                db.Notifications.Add(new Notification
+                {
+                    RecipientUserId = teacher.Id,
+                    SenderUserId = null,                  // automatic = sent by the system
+                    Type = type,
+                    Title = title,
+                    Message = message,
+                    IsUrgent = isUrgent,
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow,
+                    NotificationDate = today,
+                    AssignmentId = null
+                });
+                db.SaveChanges();
+            }
         }
 
         // Called after a teacher's FINAL submit: if nothing is pending any more, their unread

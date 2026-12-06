@@ -6,17 +6,23 @@ class ReportLine {
   final String subjectName;
   final int maxMarks;
   final int? obtained; // null = teacher has not entered it yet
+  final bool isSubmitted; // false = mark saved as a draft, teacher has not made the final submit
 
   const ReportLine({
     required this.subjectName,
     required this.maxMarks,
     this.obtained,
+    this.isSubmitted = true,
   });
+
+  // A mark that is saved but not submitted yet (the teacher can still change it)
+  bool get isDraft => obtained != null && !isSubmitted;
 
   factory ReportLine.fromJson(Map<String, dynamic> json) => ReportLine(
         subjectName: json['subjectName'],
         maxMarks: json['maxMarks'],
         obtained: json['obtained'],
+        isSubmitted: json['isSubmitted'] ?? true,
       );
 }
 
@@ -32,7 +38,7 @@ class ReportCard {
   final int totalMax;
   final double? percentage; // null while incomplete
   final String? grade; // null while incomplete
-  final bool isComplete; // every subject has a mark
+  final bool isComplete; // every subject has a mark AND was submitted by its teacher
   final bool isPublished; // class results published by the Class Teacher
   final bool canPrint; // only the Class Teacher of this class may print / save PDF
 
@@ -71,5 +77,20 @@ class ReportCard {
         canPrint: json['canPrint'] ?? false,
       );
 
+  // Subjects with no mark yet
   int get pendingSubjects => lines.where((l) => l.obtained == null).length;
+
+  // Subjects with a mark that is not submitted yet
+  int get draftSubjects => lines.where((l) => l.isDraft).length;
+
+  // Why the card is not complete yet (shown on screen and on the PDF)
+  String get waitingMessage {
+    if (lines.isEmpty) return 'Incomplete: no subjects are assigned to this class yet.';
+    final parts = <String>[
+      if (pendingSubjects > 0) '$pendingSubjects subject(s) still waiting for marks',
+      if (draftSubjects > 0) '$draftSubjects subject(s) not submitted yet by the teacher',
+    ];
+    if (parts.isEmpty) return 'Incomplete.';
+    return 'Incomplete: ${parts.join(', ')}.';
+  }
 }
