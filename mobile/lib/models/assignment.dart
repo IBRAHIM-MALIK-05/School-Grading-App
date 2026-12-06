@@ -1,6 +1,7 @@
 // lib/models/assignment.dart
 // A "teaching assignment" = one teacher teaches one subject in one class.
 
+import 'app_notification.dart' show examNameFromJson;
 import 'json_helpers.dart';
 import 'submission_state.dart';
 
@@ -137,13 +138,15 @@ class AssignmentMarks {
   final TeacherAssignment assignment;
   final List<MarkRow> rows;
   final List<RemovalNotice> removedStudents; // deleted by the Class Teacher (last 30 days)
+  final String? examName; // the active exam these marks are for (null = older API)
 
   const AssignmentMarks(
-      {required this.assignment, required this.rows, this.removedStudents = const []});
+      {required this.assignment, required this.rows, this.removedStudents = const [], this.examName});
 
   factory AssignmentMarks.fromJson(Map<String, dynamic> json) => AssignmentMarks(
         assignment: TeacherAssignment.fromJson(json['assignment']),
         rows: listFromJson(json['rows'], MarkRow.fromJson),
         removedStudents: listFromJson(json['removedStudents'] ?? [], RemovalNotice.fromJson),
+        examName: examNameFromJson(json['examName']),
       );
 }

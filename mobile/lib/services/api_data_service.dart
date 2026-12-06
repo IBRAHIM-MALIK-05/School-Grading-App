@@ -228,6 +228,12 @@ class ApiDataService implements DataService {
   }
 
   @override
+  Future<ResultDateInfo> setExamName(String examName) async {
+    final data = await _request('PUT', '/settings/exam-name', body: {'examName': examName});
+    return ResultDateInfo.fromJson(data);
+  }
+
+  @override
   Future<NotificationInbox> getNotifications() async {
     final data = await _request('GET', '/notifications');
     return NotificationInbox.fromJson(data);

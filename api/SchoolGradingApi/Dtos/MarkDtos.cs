@@ -40,6 +40,8 @@ namespace SchoolGradingApi.Dtos
         public List<MarkRowDto> Rows { get; set; } = new List<MarkRowDto>();
         // Students recently deleted from this class (last 30 days, newest first)
         public List<RemovalNoticeDto> RemovedStudents { get; set; } = new List<RemovalNoticeDto>();
+        // The active exam these marks are entered for, e.g. "Final Term"
+        public string ExamName { get; set; } = "";
     }
 
     // PUT /api/assignments/{id}/marks  (upload + update in one call)

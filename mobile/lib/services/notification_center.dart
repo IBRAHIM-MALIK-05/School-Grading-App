@@ -106,6 +106,7 @@ class NotificationCenter extends ChangeNotifier {
           : (wasUnread && inbox.unreadCount > 0 ? inbox.unreadCount - 1 : inbox.unreadCount),
       resultDate: inbox.resultDate,
       daysRemaining: inbox.daysRemaining,
+      examName: inbox.examName,
       items: [for (final x in inbox.items) id == null || x.id == id ? x.markedRead() : x],
     );
     notifyListeners();

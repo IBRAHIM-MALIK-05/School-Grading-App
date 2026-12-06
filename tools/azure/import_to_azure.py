@@ -7,12 +7,16 @@ MySQL Flexible Server and verify it against the local XAMPP database.
      tools\\.venv\\Scripts\\python -I tools\\azure\\import_to_azure.py
    Only reset the cloud data back to the demo data (no screenshots):
      tools\\.venv\\Scripts\\python -I tools\\azure\\import_to_azure.py --reset
+   The cloud is compared with the local XAMPP database school_grading (port 3306). To compare
+   with another local database instead (e.g. a fresh copy of the same export), set
+   LOCAL_DB_NAME and / or LOCAL_DB_PORT first.
 
 The connection is encrypted (TLS) and the server certificate is checked.
 Every step is printed and also saved as a screenshot (docs/screenshots/m3_*.png).
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -54,8 +58,9 @@ def connect_azure(config, database=None, multi=False):
 
 
 def connect_local():
-    return pymysql.connect(host="127.0.0.1", port=3306, user="root", password="",
-                           database="school_grading", charset="utf8mb4")
+    return pymysql.connect(host="127.0.0.1", port=int(os.environ.get("LOCAL_DB_PORT", "3306")), user="root",
+                           password="", database=os.environ.get("LOCAL_DB_NAME", "school_grading"),
+                           charset="utf8mb4")
 
 
 def rows(cursor, sql):

@@ -77,7 +77,8 @@ class ResultDateBanner extends StatelessWidget {
           ),
           child: ListTile(
             leading: Icon(icon, color: color),
-            title: Text('Result Date: ${formatDay(date)}',
+            // "Pre-Board Exams • Result Date: Sat 28 Nov 2026" (an older API: just the date)
+            title: Text(examAndResultDateText(inbox.examName, date),
                 style: TextStyle(fontWeight: FontWeight.bold, color: color)),
             subtitle: Text(resultDateBannerText(days, allSubmitted: allSubmitted)),
           ),

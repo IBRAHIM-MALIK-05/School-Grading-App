@@ -27,6 +27,7 @@ import '../../services/current_service.dart';
 import '../../services/leave_page_warning.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
+import '../../widgets/exam_chip.dart';
 import '../../widgets/status_chip.dart';
 import 'review_marks_screen.dart';
 
@@ -218,6 +219,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
           assignment: _data!.assignment,
           rows: _data!.rows,
           marks: marks,
+          examName: _data!.examName,
         ),
       ),
     );
@@ -237,6 +239,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
           assignment: _data!.assignment.afterSave(marks, submit: submit),
           rows: _data!.rows,
           removedStudents: _data!.removedStudents,
+          examName: _data!.examName,
         );
         _hasUnsavedChanges = _computeUnsaved(); // true if a box was changed while saving
       });
@@ -355,7 +358,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     _data = sameRows
         ? fresh
         : AssignmentMarks(
-            assignment: fresh.assignment, rows: _data!.rows, removedStudents: fresh.removedStudents);
+            assignment: fresh.assignment,
+            rows: _data!.rows,
+            removedStudents: fresh.removedStudents,
+            examName: fresh.examName);
     for (var i = 0; i < _data!.rows.length; i++) {
       _controllers[i].text = _savedMarks[_data!.rows[i].studentId]?.toString() ?? '';
     }
@@ -461,6 +467,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              if (_data!.examName != null) ExamChip(_data!.examName),
               Text('Students: ${rows.length}', style: bold),
               Text('Max marks: ${a.maxMarks}', style: bold),
               StatusChip.marks(a.marksStatus(unsaved: _hasUnsavedChanges)),

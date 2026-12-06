@@ -4,7 +4,7 @@ School Grading API
 
 □ 1. Auth - Login
 └ Login - Admin
-  POST http://localhost:5080/api/auth/login [200 OK, 903B, 175ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 903B, 1605ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -12,7 +12,7 @@ School Grading API
   √  Role is admin
 
 └ Login - Principal / VP
-  POST http://localhost:5080/api/auth/login [200 OK, 879B, 135ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 879B, 362ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -20,7 +20,7 @@ School Grading API
   √  Role is vp
 
 └ Login - Teacher Sania (Class Teacher of 8-B)
-  POST http://localhost:5080/api/auth/login [200 OK, 916B, 146ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 916B, 338ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -28,113 +28,113 @@ School Grading API
   √  Sania is Class Teacher of Class 8 - B
 
 └ Login - Teacher Maryam (Class Teacher of 9-A)
-  POST http://localhost:5080/api/auth/login [200 OK, 920B, 133ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 920B, 295ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
   √  Password hash is never returned
 
 └ Login - wrong password
-  POST http://localhost:5080/api/auth/login [401 Unauthorized, 201B, 132ms]
+  POST http://localhost:5099/api/auth/login [401 Unauthorized, 201B, 315ms]
   √  Status is 401 Unauthorized
   √  Error message mentions "Invalid Login ID or password"
 
 └ Login - Admin on Admin Login (portal admin)
-  POST http://localhost:5080/api/auth/login [200 OK, 903B, 132ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 903B, 275ms]
   √  Status is 200 OK
   √  Gets a token as Admin
 
 └ Login - Teacher / VP on Staff Login (portal staff)
-  POST http://localhost:5080/api/auth/login [200 OK, 878B, 133ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 879B, 133ms]
   √  Status is 200 OK
   √  Gets a token as VP
 
 └ Login - Admin on Staff Login (refused)
-  POST http://localhost:5080/api/auth/login [403 Forbidden, 225B, 132ms]
+  POST http://localhost:5099/api/auth/login [403 Forbidden, 225B, 143ms]
   √  Status is 403 Forbidden
   √  Message: Login as Admin
   √  No token is given out
 
 └ Login - Teacher on Admin Login (refused)
-  POST http://localhost:5080/api/auth/login [403 Forbidden, 224B, 131ms]
+  POST http://localhost:5099/api/auth/login [403 Forbidden, 224B, 131ms]
   √  Status is 403 Forbidden
   √  Message: Admins only, use Staff Login
   √  No token is given out
 
 └ Login - wrong password on Admin Login (no role revealed)
-  POST http://localhost:5080/api/auth/login [401 Unauthorized, 201B, 131ms]
+  POST http://localhost:5099/api/auth/login [401 Unauthorized, 201B, 184ms]
   √  Status is 401 Unauthorized
   √  Message: Invalid Login ID or password
 
 □ 2. Auth - Create account & first login
 └ Register - new Teacher (Admin)
-  POST http://localhost:5080/api/auth/register [201 Created, 280B, 138ms]
+  POST http://localhost:5099/api/auth/register [201 Created, 280B, 368ms]
   √  Status is 201 Created
   √  Login ID is generated (…@school.com)
   √  Temporary password has 10 characters
 
 └ Register - class already has a Class Teacher
-  POST http://localhost:5080/api/auth/register [409 Conflict, 208B, 5ms]
+  POST http://localhost:5099/api/auth/register [409 Conflict, 208B, 9ms]
   √  Status is 409 Conflict
   √  Error message mentions "already has a Class Teacher"
 
 └ Register - invalid email
-  POST http://localhost:5080/api/auth/register [400 Bad Request, 206B, 3ms]
+  POST http://localhost:5099/api/auth/register [400 Bad Request, 206B, 3ms]
   √  Status is 400 Bad Request
   √  Error message mentions "valid email"
 
 └ Register - Principal/VP cannot teach subjects
-  POST http://localhost:5080/api/auth/register [400 Bad Request, 227B, 2ms]
+  POST http://localhost:5099/api/auth/register [400 Bad Request, 227B, 4ms]
   √  Status is 400 Bad Request
   √  Message: Only a Teacher
 
 └ Register - same subject + class picked twice
-  POST http://localhost:5080/api/auth/register [400 Bad Request, 213B, 2ms]
+  POST http://localhost:5099/api/auth/register [400 Bad Request, 213B, 4ms]
   √  Status is 400 Bad Request
   √  Message: picked twice
 
 └ Register - by a Teacher (not allowed)
-  POST http://localhost:5080/api/auth/register [403 Forbidden, 204B, 3ms]
+  POST http://localhost:5099/api/auth/register [403 Forbidden, 204B, 3ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only the Admin"
 
 └ Register - without a token
-  POST http://localhost:5080/api/auth/register [401 Unauthorized, 128B, 1ms]
+  POST http://localhost:5099/api/auth/register [401 Unauthorized, 128B, 1ms]
   √  Status is 401 Unauthorized
 
 └ Login - new Teacher with temporary password
-  POST http://localhost:5080/api/auth/login [200 OK, 927B, 138ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 927B, 131ms]
   √  Status is 200 OK
   √  Must change password is true
 
 └ New Teacher - blocked until password is changed
-  GET http://localhost:5080/api/assignments/mine [403 Forbidden, 213B, 3ms]
+  GET http://localhost:5099/api/assignments/mine [403 Forbidden, 213B, 5ms]
   √  Status is 403 Forbidden
   √  Error message mentions "change your temporary password"
 
 └ Change password - too weak
-  POST http://localhost:5080/api/auth/change-password [400 Bad Request, 228B, 131ms]
+  POST http://localhost:5099/api/auth/change-password [400 Bad Request, 228B, 140ms]
   √  Status is 400 Bad Request
   √  Error message mentions "one letter and one number"
 
 └ Change password - wrong current password
-  POST http://localhost:5080/api/auth/change-password [400 Bad Request, 201B, 129ms]
+  POST http://localhost:5099/api/auth/change-password [400 Bad Request, 201B, 176ms]
   √  Status is 400 Bad Request
   √  Error message mentions "Current password is incorrect"
 
 └ Change password - success
-  POST http://localhost:5080/api/auth/change-password [200 OK, 353B, 273ms]
+  POST http://localhost:5099/api/auth/change-password [200 OK, 353B, 268ms]
   √  Status is 200 OK
   √  Must change password is now false
 
 └ New Teacher - now allowed in
-  GET http://localhost:5080/api/assignments/mine [200 OK, 150B, 3ms]
+  GET http://localhost:5099/api/assignments/mine [200 OK, 150B, 53ms]
   √  Status is 200 OK
   √  Returns a list
 
 □ 3. Users & password reset (Admin)
 └ Users - list (Admin)
-  GET http://localhost:5080/api/users [200 OK, 1.5kB, 3ms]
+  GET http://localhost:5099/api/users [200 OK, 1.5kB, 15ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  At least the 6 demo users
@@ -142,624 +142,1035 @@ School Grading API
   √  New Teacher is in the list
 
 └ Users - list as Principal/VP (not allowed)
-  GET http://localhost:5080/api/users [403 Forbidden, 202B, 2ms]
+  GET http://localhost:5099/api/users [403 Forbidden, 202B, 3ms]
   √  Status is 403 Forbidden
 
 └ Users - list without a token
-  GET http://localhost:5080/api/users [401 Unauthorized, 128B, 1ms]
+  GET http://localhost:5099/api/users [401 Unauthorized, 128B, 1ms]
   √  Status is 401 Unauthorized
 
 └ Reset password - Admin resets the new Teacher
-  POST http://localhost:5080/api/auth/reset-password/7 [200 OK, 275B, 147ms]
+  POST http://localhost:5099/api/auth/reset-password/7 [200 OK, 275B, 149ms]
   √  Status is 200 OK
   √  A new temporary password is returned
 
 └ Login - old password stops working after reset
-  POST http://localhost:5080/api/auth/login [401 Unauthorized, 201B, 130ms]
+  POST http://localhost:5099/api/auth/login [401 Unauthorized, 201B, 130ms]
   √  Status is 401 Unauthorized
 
 └ Reset password - own account (not allowed)
-  POST http://localhost:5080/api/auth/reset-password/1 [400 Bad Request, 212B, 3ms]
+  POST http://localhost:5099/api/auth/reset-password/1 [400 Bad Request, 212B, 4ms]
   √  Status is 400 Bad Request
   √  Error message mentions "Change Password"
 
 └ Reset password - user not found
-  POST http://localhost:5080/api/auth/reset-password/99999 [404 Not Found, 184B, 3ms]
+  POST http://localhost:5099/api/auth/reset-password/99999 [404 Not Found, 184B, 3ms]
   √  Status is 404 Not Found
 
 □ 4. Classes, tracker & students
 └ Overview - Admin
-  GET http://localhost:5080/api/classes [200 OK, 4.4kB, 8ms]
+  GET http://localhost:5099/api/classes [200 OK, 4.4kB, 116ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  5 sections
   √  Each class has 5 subjects
 
 └ Overview - Teacher (not allowed)
-  GET http://localhost:5080/api/classes [403 Forbidden, 221B, 3ms]
+  GET http://localhost:5099/api/classes [403 Forbidden, 221B, 3ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - Class Teacher Sania
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 3.25kB, 8ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 3.41kB, 53ms]
   √  Status is 200 OK
   √  Tracker lists the 5 subjects
   √  Each subject shows its teacher and progress
 
 └ Tracker 8-B - result card readiness per student
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 3.25kB, 6ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 3.41kB, 8ms]
   √  Status is 200 OK
   √  One readiness line per student
   √  A waiting card names the subject AND the teacher
   √  A ready card waits for nothing
 
 └ Tracker 9-A - not her class
-  GET http://localhost:5080/api/classes/3/tracker [403 Forbidden, 221B, 4ms]
+  GET http://localhost:5099/api/classes/3/tracker [403 Forbidden, 221B, 5ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only the Class Teacher"
 
 └ Tracker - class not found
-  GET http://localhost:5080/api/classes/999/tracker [404 Not Found, 185B, 3ms]
+  GET http://localhost:5099/api/classes/999/tracker [404 Not Found, 185B, 5ms]
   √  Status is 404 Not Found
 
 └ Publish 8-B - subjects still pending
-  PUT http://localhost:5080/api/classes/2/publish [409 Conflict, 226B, 21ms]
+  PUT http://localhost:5099/api/classes/2/publish [409 Conflict, 226B, 13ms]
   √  Status is 409 Conflict
   √  Error message mentions "Still waiting for"
 
 └ Students of 8-B
-  GET http://localhost:5080/api/classes/2/students [200 OK, 491B, 3ms]
+  GET http://localhost:5099/api/classes/2/students [200 OK, 491B, 16ms]
   √  Status is 200 OK
   √  At least 5 students
 
 └ Add student to 8-B
-  POST http://localhost:5080/api/classes/2/students [201 Created, 211B, 8ms]
+  POST http://localhost:5099/api/classes/2/students [201 Created, 211B, 57ms]
   √  Status is 201 Created
   √  Roll number is padded to 06
 
 └ Add student - duplicate roll number
-  POST http://localhost:5080/api/classes/2/students [409 Conflict, 213B, 3ms]
+  POST http://localhost:5099/api/classes/2/students [409 Conflict, 213B, 4ms]
   √  Status is 409 Conflict
   √  Error message mentions "already exists"
 
 └ Add student - empty name
-  POST http://localhost:5080/api/classes/2/students [400 Bad Request, 205B, 3ms]
+  POST http://localhost:5099/api/classes/2/students [400 Bad Request, 205B, 4ms]
   √  Status is 400 Bad Request
   √  Error message mentions "required"
 
 └ Add student - 11-character numeric roll (00000000089)
-  POST http://localhost:5080/api/classes/2/students [400 Bad Request, 212B, 3ms]
+  POST http://localhost:5099/api/classes/2/students [400 Bad Request, 212B, 3ms]
   √  Status is 400 Bad Request
   √  Message says roll number is too long
 
 └ Add student - negative roll number
-  POST http://localhost:5080/api/classes/2/students [400 Bad Request, 202B, 3ms]
+  POST http://localhost:5099/api/classes/2/students [400 Bad Request, 202B, 5ms]
   √  Status is 400 Bad Request
   √  Message says roll number cannot be negative
 
 └ Students of 8-A - Subject Teacher (not allowed)
-  GET http://localhost:5080/api/classes/1/students [403 Forbidden, 251B, 3ms]
+  GET http://localhost:5099/api/classes/1/students [403 Forbidden, 251B, 5ms]
   √  Status is 403 Forbidden
   √  Only the Class Teacher or Admin
 
 └ Add student to 8-A - Subject Teacher (not allowed)
-  POST http://localhost:5080/api/classes/1/students [403 Forbidden, 251B, 2ms]
+  POST http://localhost:5099/api/classes/1/students [403 Forbidden, 251B, 3ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - submissions cleared after adding a student
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 5.09kB, 6ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 5.25kB, 7ms]
   √  Status is 200 OK
   √  No subject is "submitted" any more
 
 □ 5. Marks upload & update
 └ My subjects - Teacher Sania
-  GET http://localhost:5080/api/assignments/mine [200 OK, 1.99kB, 15ms]
+  GET http://localhost:5099/api/assignments/mine [200 OK, 1.99kB, 21ms]
   √  Status is 200 OK
   √  Sania teaches 10 class-subjects
 
 └ My subjects - Admin (not a teacher)
-  GET http://localhost:5080/api/assignments/mine [403 Forbidden, 197B, 2ms]
+  GET http://localhost:5099/api/assignments/mine [403 Forbidden, 197B, 2ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only teachers"
 
 └ Marks of 8-B Chemistry
-  GET http://localhost:5080/api/assignments/9/marks [200 OK, 783B, 20ms]
+  GET http://localhost:5099/api/assignments/9/marks [200 OK, 807B, 65ms]
   √  Status is 200 OK
   √  Max marks is 60
 
 └ Save marks - above the maximum (61/60)
-  PUT http://localhost:5080/api/assignments/9/marks [400 Bad Request, 202B, 4ms]
+  PUT http://localhost:5099/api/assignments/9/marks [400 Bad Request, 202B, 11ms]
   √  Status is 400 Bad Request
   √  Error message mentions "between 0 and 60"
 
 └ Submit marks - one student still empty
-  PUT http://localhost:5080/api/assignments/9/marks [400 Bad Request, 236B, 14ms]
+  PUT http://localhost:5099/api/assignments/9/marks [400 Bad Request, 236B, 27ms]
   √  Status is 400 Bad Request
   √  Error message mentions "cannot submit"
 
 └ Submit marks - every student (success)
-  PUT http://localhost:5080/api/assignments/9/marks [200 OK, 178B, 8ms]
+  PUT http://localhost:5099/api/assignments/9/marks [200 OK, 178B, 26ms]
   √  Status is 200 OK
   √  Says submitted
 
 └ Marks of another teacher's subject
-  GET http://localhost:5080/api/assignments/1/marks [403 Forbidden, 211B, 3ms]
+  GET http://localhost:5099/api/assignments/1/marks [403 Forbidden, 211B, 4ms]
   √  Status is 403 Forbidden
   √  Error message mentions "not assigned to you"
 
 □ 6. Result cards & delete student
-└ Result card - Sarah (complete)
-  GET http://localhost:5080/api/students/6/report-card [200 OK, 715B, 4ms]
+└ Result card - Sarah (Physics saved, not submitted yet)
+  GET http://localhost:5099/api/students/6/report-card [200 OK, 857B, 56ms]
+  √  Status is 200 OK
+  √  Not complete: Physics is only saved, not submitted
+  √  Physics line shows the draft mark, marked as not submitted
+  √  Chemistry (just submitted) is marked as submitted
+  √  Total is out of 380
+  √  Class Teacher of 8-B may print / save PDF (once complete)
+  √  Has the active exam (demo data: Final Term)
+  √  Has resultDate (null until the VP sets it)
+
+└ Result card - 9-A Saad (every subject submitted)
+  GET http://localhost:5099/api/students/11/report-card [200 OK, 851B, 19ms]
   √  Status is 200 OK
   √  Complete card has a percentage and a grade
-  √  Total is out of 380
-  √  Class Teacher of 8-B may print / save PDF
+  √  Every subject is submitted
+  √  Grade matches the percentage
+  √  Class Teacher of 9-A may print / save PDF
 
 └ Result card - Ahmed (Physics still pending)
-  GET http://localhost:5080/api/students/7/report-card [200 OK, 719B, 5ms]
+  GET http://localhost:5099/api/students/7/report-card [200 OK, 860B, 6ms]
   √  Status is 200 OK
   √  Incomplete card has no grade yet
   √  Principal/VP can view but not print
 
 └ Result card - teacher of another class (not allowed)
-  GET http://localhost:5080/api/students/6/report-card [403 Forbidden, 221B, 4ms]
+  GET http://localhost:5099/api/students/6/report-card [403 Forbidden, 221B, 5ms]
   √  Status is 403 Forbidden
 
 └ Delete student in 8-A - Subject Teacher (not allowed)
-  DELETE http://localhost:5080/api/students/1 [403 Forbidden, 251B, 3ms]
+  DELETE http://localhost:5099/api/students/1 [403 Forbidden, 251B, 11ms]
   √  Status is 403 Forbidden
 
 └ Delete student - the one added earlier
-  DELETE http://localhost:5080/api/students/26 [200 OK, 267B, 19ms]
+  DELETE http://localhost:5099/api/students/26 [200 OK, 267B, 43ms]
   √  Status is 200 OK
   √  Message names the class and the Class Teacher
   √  Says the student is removed from all subjects
 
 └ Marks of 8-B Chemistry - removal notice for subject teachers
-  GET http://localhost:5080/api/assignments/9/marks [200 OK, 935B, 7ms]
+  GET http://localhost:5099/api/assignments/9/marks [200 OK, 959B, 11ms]
   √  Status is 200 OK
   √  Deleted student is gone from the marks list
   √  Notice says the Class Teacher removed the student
 
 └ Delete student - not found
-  DELETE http://localhost:5080/api/students/99999 [404 Not Found, 187B, 3ms]
+  DELETE http://localhost:5099/api/students/99999 [404 Not Found, 187B, 3ms]
   √  Status is 404 Not Found
 
 □ 7. Publish & lock results
 └ Publish 9-A - Class Teacher Maryam
-  PUT http://localhost:5080/api/classes/3/publish [200 OK, 180B, 8ms]
+  PUT http://localhost:5099/api/classes/3/publish [200 OK, 180B, 11ms]
   √  Status is 200 OK
   √  Error message mentions "published"
 
 └ Overview - Cards Ready now counts 9-A
-  GET http://localhost:5080/api/classes [200 OK, 4.4kB, 8ms]
+  GET http://localhost:5099/api/classes [200 OK, 4.4kB, 9ms]
   √  Status is 200 OK
   √  Cards Ready is at least 5
 
 └ Add student to locked 9-A
-  POST http://localhost:5080/api/classes/3/students [409 Conflict, 222B, 3ms]
+  POST http://localhost:5099/api/classes/3/students [409 Conflict, 222B, 4ms]
   √  Status is 409 Conflict
   √  Error message mentions "published"
 
 └ Save marks in locked 9-A
-  PUT http://localhost:5080/api/assignments/12/marks [409 Conflict, 223B, 3ms]
+  PUT http://localhost:5099/api/assignments/12/marks [409 Conflict, 223B, 5ms]
   √  Status is 409 Conflict
   √  Error message mentions "locked"
 
 └ Publish 9-A - not the Class Teacher
-  PUT http://localhost:5080/api/classes/3/publish [403 Forbidden, 212B, 4ms]
+  PUT http://localhost:5099/api/classes/3/publish [403 Forbidden, 212B, 6ms]
   √  Status is 403 Forbidden
 
 └ Unpublish 9-A - Maryam (unlock again)
-  PUT http://localhost:5080/api/classes/3/publish [200 OK, 182B, 6ms]
+  PUT http://localhost:5099/api/classes/3/publish [200 OK, 182B, 29ms]
   √  Status is 200 OK
   √  Error message mentions "unpublished"
 
 □ 8. Admin - classes & teachers
 └ Subjects - list (Admin)
-  GET http://localhost:5080/api/subjects [200 OK, 432B, 3ms]
+  GET http://localhost:5099/api/subjects [200 OK, 432B, 15ms]
   √  Status is 200 OK
   √  5 subjects
 
 └ Create class - by a Teacher (not allowed)
-  POST http://localhost:5080/api/classes [403 Forbidden, 203B, 3ms]
+  POST http://localhost:5099/api/classes [403 Forbidden, 203B, 10ms]
   √  Status is 403 Forbidden
 
 └ Create class - Admin (Class 10 + subject teachers)
-  POST http://localhost:5080/api/classes [201 Created, 573B, 25ms]
+  POST http://localhost:5099/api/classes [201 Created, 573B, 56ms]
   √  Status is 201 Created
   √  Class name and section saved
   √  English -> Ahsan, Chemistry -> Sania
   √  No Class Teacher yet
 
 └ Create class - duplicate name (409)
-  POST http://localhost:5080/api/classes [409 Conflict, 200B, 3ms]
+  POST http://localhost:5099/api/classes [409 Conflict, 200B, 4ms]
   √  Status is 409 Conflict
   √  Message says it already exists
 
 └ Create class - section missing (400)
-  POST http://localhost:5080/api/classes [400 Bad Request, 237B, 2ms]
+  POST http://localhost:5099/api/classes [400 Bad Request, 237B, 3ms]
   √  Status is 400 Bad Request
 
 └ Create class - teacher already leads another class (409)
-  POST http://localhost:5080/api/classes [409 Conflict, 226B, 5ms]
+  POST http://localhost:5099/api/classes [409 Conflict, 226B, 11ms]
   √  Status is 409 Conflict
   √  Says Sania already leads 8-B
 
 └ Assign teachers - Admin (Class Teacher + change subjects)
-  PUT http://localhost:5080/api/classes/6/assignments [200 OK, 583B, 42ms]
+  PUT http://localhost:5099/api/classes/6/assignments [200 OK, 583B, 64ms]
   √  Status is 200 OK
   √  New teacher is now the Class Teacher
   √  Maths added (Maryam), Chemistry removed
 
+└ Login - new Teacher with the password from the reset
+  POST http://localhost:5099/api/auth/login [200 OK, 938B, 150ms]
+  √  Status is 200 OK
+  √  Must change password is true again
+
+└ Change password - new Teacher after the reset
+  POST http://localhost:5099/api/auth/change-password [200 OK, 364B, 276ms]
+  √  Status is 200 OK
+  √  Must change password is now false
+
+└ Publish new class - no students yet (409)
+  PUT http://localhost:5099/api/classes/6/publish [409 Conflict, 221B, 4ms]
+  √  Status is 409 Conflict
+  √  Message: no students yet
+
+└ Assign teachers - remove both subjects of the new class (no marks yet)
+  PUT http://localhost:5099/api/classes/6/assignments [200 OK, 305B, 15ms]
+  √  Status is 200 OK
+  √  The class has no subjects now
+
+└ Publish new class - no subjects (409)
+  PUT http://localhost:5099/api/classes/6/publish [409 Conflict, 221B, 4ms]
+  √  Status is 409 Conflict
+  √  Message: no subjects yet
+
+└ Assign teachers - put English (Ahsan) + Maths (Maryam) back
+  PUT http://localhost:5099/api/classes/6/assignments [200 OK, 583B, 12ms]
+  √  Status is 200 OK
+  √  English + Maths are back with their teachers
+
 └ Assign teachers - by a Teacher (not allowed)
-  PUT http://localhost:5080/api/classes/6/assignments [403 Forbidden, 215B, 3ms]
+  PUT http://localhost:5099/api/classes/6/assignments [403 Forbidden, 215B, 3ms]
   √  Status is 403 Forbidden
 
 └ Assign teachers - class not found (404)
-  PUT http://localhost:5080/api/classes/99999/assignments [404 Not Found, 185B, 3ms]
+  PUT http://localhost:5099/api/classes/99999/assignments [404 Not Found, 185B, 4ms]
   √  Status is 404 Not Found
 
 └ Assign teachers - remove a subject that has marks (409)
-  PUT http://localhost:5080/api/classes/2/assignments [409 Conflict, 234B, 6ms]
+  PUT http://localhost:5099/api/classes/2/assignments [409 Conflict, 234B, 7ms]
   √  Status is 409 Conflict
   √  Says the subject already has marks
 
 └ Tracker 8-B - unchanged after the refused change
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 4.08kB, 6ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 4.24kB, 6ms]
   √  Status is 200 OK
   √  Sania is still Class Teacher and English is still taught
 
 └ Edit class - Admin renames it and adds Physics (PUT /classes/{id})
-  PUT http://localhost:5080/api/classes/6 [200 OK, 719B, 18ms]
+  PUT http://localhost:5099/api/classes/6 [200 OK, 719B, 16ms]
   √  Status is 200 OK
   √  Renamed to Class 11
   √  Physics added with Teacher Usman
   √  Other subjects kept
 
 └ Edit class - name already used by another class (409)
-  PUT http://localhost:5080/api/classes/6 [409 Conflict, 195B, 5ms]
+  PUT http://localhost:5099/api/classes/6 [409 Conflict, 195B, 5ms]
   √  Status is 409 Conflict
   √  Message: already exists
 
 └ Edit class - by a Teacher (not allowed)
-  PUT http://localhost:5080/api/classes/6 [403 Forbidden, 201B, 2ms]
+  PUT http://localhost:5099/api/classes/6 [403 Forbidden, 201B, 3ms]
   √  Status is 403 Forbidden
 
 └ Edit user - Admin edits the new Teacher (PUT /users/{id})
-  PUT http://localhost:5080/api/users/7 [200 OK, 373B, 15ms]
+  PUT http://localhost:5099/api/users/7 [200 OK, 374B, 28ms]
   √  Status is 200 OK
   √  Name changed, Login ID unchanged
   √  Still Class Teacher of the new class
 
 └ Overview - the new class shows Ali's subjects
-  GET http://localhost:5080/api/classes [200 OK, 5.13kB, 7ms]
+  GET http://localhost:5099/api/classes [200 OK, 5.13kB, 7ms]
   √  Status is 200 OK
   √  Physics and Biology are taught by Ali
 
 └ Edit user - take away subjects that have marks (409)
-  PUT http://localhost:5080/api/users/3 [409 Conflict, 312B, 6ms]
+  PUT http://localhost:5099/api/users/3 [409 Conflict, 312B, 8ms]
   √  Status is 409 Conflict
   √  Message: already has marks
 
 └ Edit user - class already has a Class Teacher (409)
-  PUT http://localhost:5080/api/users/7 [409 Conflict, 208B, 6ms]
+  PUT http://localhost:5099/api/users/7 [409 Conflict, 208B, 6ms]
   √  Status is 409 Conflict
   √  Message: already has a Class Teacher
 
 └ Edit user - the Admin account (400)
-  PUT http://localhost:5080/api/users/1 [400 Bad Request, 211B, 3ms]
+  PUT http://localhost:5099/api/users/1 [400 Bad Request, 211B, 3ms]
   √  Status is 400 Bad Request
 
 └ Edit user - by a Teacher (not allowed)
-  PUT http://localhost:5080/api/users/7 [403 Forbidden, 202B, 3ms]
+  PUT http://localhost:5099/api/users/7 [403 Forbidden, 202B, 3ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - Sania still teaches her subjects
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 4.08kB, 5ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 4.24kB, 5ms]
   √  Status is 200 OK
   √  Chemistry and Biology still Teacher Sania
 
 □ 9. Admin - subjects
 └ Create subject - Admin
-  POST http://localhost:5080/api/subjects [201 Created, 222B, 6ms]
+  POST http://localhost:5099/api/subjects [201 Created, 222B, 29ms]
   √  Status is 201 Created
   √  Saved with its maximum marks
 
 └ Create subject - same name in CAPITALS (409)
-  POST http://localhost:5080/api/subjects [409 Conflict, 222B, 3ms]
+  POST http://localhost:5099/api/subjects [409 Conflict, 222B, 3ms]
   √  Status is 409 Conflict
   √  Message: already exists
 
 └ Create subject - empty name (400)
-  POST http://localhost:5080/api/subjects [400 Bad Request, 196B, 2ms]
+  POST http://localhost:5099/api/subjects [400 Bad Request, 196B, 3ms]
   √  Status is 400 Bad Request
   √  Message: required
 
 └ Create subject - maximum marks 0 (400)
-  POST http://localhost:5080/api/subjects [400 Bad Request, 212B, 2ms]
+  POST http://localhost:5099/api/subjects [400 Bad Request, 212B, 3ms]
   √  Status is 400 Bad Request
   √  Message: between 1 and 1000
 
 └ Create subject - by a Teacher (not allowed)
-  POST http://localhost:5080/api/subjects [403 Forbidden, 201B, 2ms]
+  POST http://localhost:5099/api/subjects [403 Forbidden, 201B, 3ms]
   √  Status is 403 Forbidden
 
 └ Edit subject - rename and change max marks (PUT)
-  PUT http://localhost:5080/api/subjects/6 [200 OK, 225B, 20ms]
+  PUT http://localhost:5099/api/subjects/6 [200 OK, 225B, 22ms]
   √  Status is 200 OK
   √  Renamed, out of 75
 
 └ Edit subject - rename to an existing subject (409)
-  PUT http://localhost:5080/api/subjects/6 [409 Conflict, 208B, 4ms]
+  PUT http://localhost:5099/api/subjects/6 [409 Conflict, 208B, 3ms]
   √  Status is 409 Conflict
   √  Message: A subject called English already exists
 
 └ Edit subject - max below a mark already given (409)
-  PUT http://localhost:5080/api/subjects/1 [409 Conflict, 250B, 5ms]
+  PUT http://localhost:5099/api/subjects/1 [409 Conflict, 250B, 4ms]
   √  Status is 409 Conflict
   √  Message: cannot be lower than
 
 └ Edit subject - not found (404)
-  PUT http://localhost:5080/api/subjects/99999 [404 Not Found, 187B, 3ms]
+  PUT http://localhost:5099/api/subjects/99999 [404 Not Found, 187B, 4ms]
   √  Status is 404 Not Found
 
 └ Edit subject - by a Teacher (not allowed)
-  PUT http://localhost:5080/api/subjects/6 [403 Forbidden, 202B, 2ms]
+  PUT http://localhost:5099/api/subjects/6 [403 Forbidden, 202B, 3ms]
   √  Status is 403 Forbidden
 
 └ Delete subject - taught in classes (409)
-  DELETE http://localhost:5080/api/subjects/1 [409 Conflict, 237B, 3ms]
+  DELETE http://localhost:5099/api/subjects/1 [409 Conflict, 237B, 9ms]
   √  Status is 409 Conflict
   √  Message: is taught in
 
 └ Delete subject - by a Teacher (not allowed)
-  DELETE http://localhost:5080/api/subjects/6 [403 Forbidden, 204B, 2ms]
+  DELETE http://localhost:5099/api/subjects/6 [403 Forbidden, 204B, 2ms]
   √  Status is 403 Forbidden
 
 └ Delete subject - unused subject (200)
-  DELETE http://localhost:5080/api/subjects/6 [200 OK, 205B, 19ms]
+  DELETE http://localhost:5099/api/subjects/6 [200 OK, 205B, 23ms]
   √  Status is 200 OK
   √  Message: was deleted
 
 └ Subjects - back to the 5 school subjects
-  GET http://localhost:5080/api/subjects [200 OK, 432B, 4ms]
+  GET http://localhost:5099/api/subjects [200 OK, 432B, 5ms]
   √  Status is 200 OK
   √  5 subjects
 
 □ 10. Admin - soft & hard delete
 └ Register - a Teacher to delete (Admin)
-  POST http://localhost:5080/api/auth/register [201 Created, 281B, 136ms]
+  POST http://localhost:5099/api/auth/register [201 Created, 281B, 142ms]
   √  Status is 201 Created
 
 └ Login - the Teacher to delete
-  POST http://localhost:5080/api/auth/login [200 OK, 924B, 133ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 924B, 186ms]
   √  Status is 200 OK
 
 └ SoftDeleteById user - by a Teacher (not allowed)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=8 [403 Forbidden, 204B, 2ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=8 [403 Forbidden, 204B, 7ms]
   √  Status is 403 Forbidden
 
 └ SoftDeleteById user - own Admin account (400)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=1 [400 Bad Request, 206B, 2ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=1 [400 Bad Request, 206B, 4ms]
   √  Status is 400 Bad Request
   √  Message mentions "your own account"
 
 └ SoftDeleteById user - Teacher who still has a class + subjects (409)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=3 [409 Conflict, 273B, 4ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=3 [409 Conflict, 273B, 9ms]
   √  Status is 409 Conflict
   √  Message mentions "Class Teacher of Class 8 - B"
 
 └ SoftDeleteById user - not found (404)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=99999 [404 Not Found, 184B, 3ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=99999 [404 Not Found, 184B, 3ms]
   √  Status is 404 Not Found
 
 └ SoftDeleteById user - Admin deletes the Teacher (200)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=8 [200 OK, 187B, 6ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=8 [200 OK, 187B, 27ms]
   √  Status is 200 OK
   √  Message mentions "was deleted"
 
 └ Users - list no longer shows the deleted Teacher
-  GET http://localhost:5080/api/users [200 OK, 1.52kB, 4ms]
+  GET http://localhost:5099/api/users [200 OK, 1.52kB, 3ms]
   √  Status is 200 OK
   √  Deleted Teacher is hidden
   √  Sania is still listed
 
 └ Login - deleted Teacher cannot log in (401)
-  POST http://localhost:5080/api/auth/login [401 Unauthorized, 201B, 2ms]
+  POST http://localhost:5099/api/auth/login [401 Unauthorized, 201B, 2ms]
   √  Status is 401 Unauthorized
   √  No token is given
 
 └ Old token of the deleted Teacher stops working (401)
-  GET http://localhost:5080/api/assignments/mine [401 Unauthorized, 192B, 2ms]
+  GET http://localhost:5099/api/assignments/mine [401 Unauthorized, 192B, 2ms]
   √  Status is 401 Unauthorized
 
 └ SoftDeleteById user - already deleted (404)
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=8 [404 Not Found, 184B, 2ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=8 [404 Not Found, 184B, 3ms]
   √  Status is 404 Not Found
 
 └ GetDeleted users - Admin sees the deleted Teacher
-  GET http://localhost:5080/api/users/GetDeleted [200 OK, 355B, 3ms]
+  GET http://localhost:5099/api/users/GetDeleted [200 OK, 355B, 8ms]
   √  Status is 200 OK
   √  Still stored in the database
 
 └ GetDeleted users - by a Teacher (not allowed)
-  GET http://localhost:5080/api/users/GetDeleted [403 Forbidden, 209B, 3ms]
+  GET http://localhost:5099/api/users/GetDeleted [403 Forbidden, 209B, 2ms]
   √  Status is 403 Forbidden
 
 └ RestoreById user - Admin restores the Teacher (200)
-  PUT http://localhost:5080/api/users/RestoreById?id=8 [200 OK, 209B, 5ms]
+  PUT http://localhost:5099/api/users/RestoreById?id=8 [200 OK, 209B, 8ms]
   √  Status is 200 OK
   √  Message mentions "was restored"
 
 └ Users - restored Teacher is listed again
-  GET http://localhost:5080/api/users [200 OK, 1.73kB, 3ms]
+  GET http://localhost:5099/api/users [200 OK, 1.73kB, 4ms]
   √  Status is 200 OK
   √  Restored Teacher is back
 
 └ Login - restored Teacher can log in again
-  POST http://localhost:5080/api/auth/login [200 OK, 924B, 132ms]
+  POST http://localhost:5099/api/auth/login [200 OK, 924B, 133ms]
   √  Status is 200 OK
 
 └ RestoreById user - not deleted (400)
-  PUT http://localhost:5080/api/users/RestoreById?id=8 [400 Bad Request, 199B, 3ms]
+  PUT http://localhost:5099/api/users/RestoreById?id=8 [400 Bad Request, 199B, 3ms]
   √  Status is 400 Bad Request
   √  Message mentions "is not deleted"
 
 └ RestoreById user - by a Teacher (not allowed)
-  PUT http://localhost:5080/api/users/RestoreById?id=8 [403 Forbidden, 205B, 2ms]
+  PUT http://localhost:5099/api/users/RestoreById?id=8 [403 Forbidden, 205B, 3ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById user - by a Teacher (not allowed)
-  DELETE http://localhost:5080/api/users/HardDeleteById?id=8 [403 Forbidden, 216B, 2ms]
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=8 [403 Forbidden, 216B, 4ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById user - Teacher with marks and subjects (409)
-  DELETE http://localhost:5080/api/users/HardDeleteById?id=3 [409 Conflict, 337B, 4ms]
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=3 [409 Conflict, 337B, 10ms]
   √  Status is 409 Conflict
   √  Message mentions "Keep the account soft-deleted"
 
 └ HardDeleteById user - own Admin account (400)
-  DELETE http://localhost:5080/api/users/HardDeleteById?id=1 [400 Bad Request, 206B, 2ms]
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=1 [400 Bad Request, 206B, 2ms]
   √  Status is 400 Bad Request
   √  Message mentions "your own account"
 
 └ SoftDeleteById user - delete the Teacher again
-  DELETE http://localhost:5080/api/users/SoftDeleteById?id=8 [200 OK, 187B, 19ms]
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=8 [200 OK, 187B, 6ms]
   √  Status is 200 OK
 
 └ HardDeleteById user - Admin removes the Teacher for ever (200)
-  DELETE http://localhost:5080/api/users/HardDeleteById?id=8 [200 OK, 199B, 6ms]
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=8 [200 OK, 199B, 7ms]
   √  Status is 200 OK
   √  Message mentions "permanently deleted"
 
 └ GetDeleted users - gone for ever after the hard delete
-  GET http://localhost:5080/api/users/GetDeleted [200 OK, 150B, 3ms]
+  GET http://localhost:5099/api/users/GetDeleted [200 OK, 150B, 4ms]
   √  Status is 200 OK
   √  Not in the database any more
 
 └ HardDeleteById user - already gone (404)
-  DELETE http://localhost:5080/api/users/HardDeleteById?id=8 [404 Not Found, 184B, 3ms]
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=8 [404 Not Found, 184B, 3ms]
   √  Status is 404 Not Found
 
 └ Create class - a class to delete (Chemistry -> Sania)
-  POST http://localhost:5080/api/classes [201 Created, 435B, 8ms]
+  POST http://localhost:5099/api/classes [201 Created, 435B, 22ms]
   √  Status is 201 Created
 
 └ Add student to the class to delete
-  POST http://localhost:5080/api/classes/7/students [201 Created, 214B, 7ms]
+  POST http://localhost:5099/api/classes/7/students [201 Created, 214B, 8ms]
   √  Status is 201 Created
 
 └ My subjects - Sania sees the new class
-  GET http://localhost:5080/api/assignments/mine [200 OK, 2.19kB, 15ms]
+  GET http://localhost:5099/api/assignments/mine [200 OK, 2.19kB, 15ms]
   √  Status is 200 OK
   √  New class is in her list
 
 └ SoftDeleteById class - by a Teacher (not allowed)
-  DELETE http://localhost:5080/api/classes/SoftDeleteById?id=7 [403 Forbidden, 203B, 2ms]
+  DELETE http://localhost:5099/api/classes/SoftDeleteById?id=7 [403 Forbidden, 203B, 5ms]
   √  Status is 403 Forbidden
 
 └ SoftDeleteById class - not found (404)
-  DELETE http://localhost:5080/api/classes/SoftDeleteById?id=99999 [404 Not Found, 185B, 3ms]
+  DELETE http://localhost:5099/api/classes/SoftDeleteById?id=99999 [404 Not Found, 185B, 6ms]
   √  Status is 404 Not Found
 
 └ SoftDeleteById class - Admin deletes the class (200)
-  DELETE http://localhost:5080/api/classes/SoftDeleteById?id=7 [200 OK, 239B, 17ms]
+  DELETE http://localhost:5099/api/classes/SoftDeleteById?id=7 [200 OK, 239B, 18ms]
   √  Status is 200 OK
   √  Message mentions "students and marks are kept"
 
 └ Overview - deleted class is hidden
-  GET http://localhost:5080/api/classes [200 OK, 5.13kB, 7ms]
+  GET http://localhost:5099/api/classes [200 OK, 5.13kB, 6ms]
   √  Status is 200 OK
   √  Deleted class is not listed
 
 └ My subjects - Sania no longer sees the deleted class
-  GET http://localhost:5080/api/assignments/mine [200 OK, 2.01kB, 14ms]
+  GET http://localhost:5099/api/assignments/mine [200 OK, 2.01kB, 15ms]
   √  Status is 200 OK
   √  Deleted class left her list
 
 └ Tracker - deleted class (404)
-  GET http://localhost:5080/api/classes/7/tracker [404 Not Found, 185B, 4ms]
+  GET http://localhost:5099/api/classes/7/tracker [404 Not Found, 185B, 4ms]
   √  Status is 404 Not Found
 
 └ Result card - student of the deleted class (404)
-  GET http://localhost:5080/api/students/27/report-card [404 Not Found, 187B, 3ms]
+  GET http://localhost:5099/api/students/27/report-card [404 Not Found, 187B, 3ms]
   √  Status is 404 Not Found
 
 └ Create class - same name as the deleted class (409)
-  POST http://localhost:5080/api/classes [409 Conflict, 305B, 3ms]
+  POST http://localhost:5099/api/classes [409 Conflict, 305B, 3ms]
   √  Status is 409 Conflict
   √  Message mentions "was deleted earlier"
 
 └ GetDeleted classes - Admin sees the deleted class
-  GET http://localhost:5080/api/classes/GetDeleted [200 OK, 432B, 3ms]
+  GET http://localhost:5099/api/classes/GetDeleted [200 OK, 432B, 30ms]
   √  Status is 200 OK
   √  Still stored with its student and subject
 
 └ GetDeleted classes - by a Teacher (not allowed)
-  GET http://localhost:5080/api/classes/GetDeleted [403 Forbidden, 208B, 2ms]
+  GET http://localhost:5099/api/classes/GetDeleted [403 Forbidden, 208B, 2ms]
   √  Status is 403 Forbidden
 
 └ RestoreById class - Admin restores the class (200)
-  PUT http://localhost:5080/api/classes/RestoreById?id=7 [200 OK, 240B, 19ms]
+  PUT http://localhost:5099/api/classes/RestoreById?id=7 [200 OK, 240B, 30ms]
   √  Status is 200 OK
   √  Message mentions "was restored"
 
 └ Overview - restored class is listed again
-  GET http://localhost:5080/api/classes [200 OK, 5.42kB, 7ms]
+  GET http://localhost:5099/api/classes [200 OK, 5.42kB, 31ms]
   √  Status is 200 OK
   √  Restored class is back
 
 └ RestoreById class - not deleted (400)
-  PUT http://localhost:5080/api/classes/RestoreById?id=7 [400 Bad Request, 202B, 3ms]
+  PUT http://localhost:5099/api/classes/RestoreById?id=7 [400 Bad Request, 202B, 4ms]
   √  Status is 400 Bad Request
   √  Message mentions "is not deleted"
 
 └ HardDeleteById class - by a Teacher (not allowed)
-  DELETE http://localhost:5080/api/classes/HardDeleteById?id=7 [403 Forbidden, 215B, 2ms]
+  DELETE http://localhost:5099/api/classes/HardDeleteById?id=7 [403 Forbidden, 215B, 4ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById class - 8-B has marks (409)
-  DELETE http://localhost:5080/api/classes/HardDeleteById?id=2 [409 Conflict, 270B, 3ms]
+  DELETE http://localhost:5099/api/classes/HardDeleteById?id=2 [409 Conflict, 270B, 6ms]
   √  Status is 409 Conflict
   √  Message mentions "keep it soft-deleted"
 
 └ Tracker 8-B - still there after the refused hard delete
-  GET http://localhost:5080/api/classes/2/tracker [200 OK, 4.08kB, 4ms]
+  GET http://localhost:5099/api/classes/2/tracker [200 OK, 4.24kB, 5ms]
   √  Status is 200 OK
 
 └ HardDeleteById class - Admin removes the class for ever (200)
-  DELETE http://localhost:5080/api/classes/HardDeleteById?id=7 [200 OK, 202B, 25ms]
+  DELETE http://localhost:5099/api/classes/HardDeleteById?id=7 [200 OK, 202B, 28ms]
   √  Status is 200 OK
   √  Message mentions "permanently deleted"
 
 └ GetDeleted classes - gone for ever after the hard delete
-  GET http://localhost:5080/api/classes/GetDeleted [200 OK, 150B, 4ms]
+  GET http://localhost:5099/api/classes/GetDeleted [200 OK, 150B, 3ms]
   √  Status is 200 OK
   √  Not in the database any more
 
 └ HardDeleteById class - already gone (404)
-  DELETE http://localhost:5080/api/classes/HardDeleteById?id=7 [404 Not Found, 185B, 2ms]
+  DELETE http://localhost:5099/api/classes/HardDeleteById?id=7 [404 Not Found, 185B, 3ms]
   √  Status is 404 Not Found
 
-┌─────────────────────────┬───────────────────┬──────────────────┐
-│                         │          executed │           failed │
-├─────────────────────────┼───────────────────┼──────────────────┤
-│              iterations │                 1 │                0 │
-├─────────────────────────┼───────────────────┼──────────────────┤
-│                requests │               148 │                0 │
-├─────────────────────────┼───────────────────┼──────────────────┤
-│            test-scripts │               148 │                0 │
-├─────────────────────────┼───────────────────┼──────────────────┤
-│      prerequest-scripts │                 7 │                0 │
-├─────────────────────────┼───────────────────┼──────────────────┤
-│              assertions │               285 │                0 │
-├─────────────────────────┴───────────────────┴──────────────────┤
-│ total run duration: 16.6s                                      │
-├────────────────────────────────────────────────────────────────┤
-│ total data received: 75.94kB (approx)                          │
-├────────────────────────────────────────────────────────────────┤
-│ average response time: 24ms [min: 1ms, max: 273ms, s.d.: 48ms] │
-└────────────────────────────────────────────────────────────────┘
-D:\Desktop\school_grading_app\postman\..\postman\reports\local_test_report.html: 9 token(s) redacted, 0 left
+□ 11. Result Date & notifications
+└ Login - Teacher Usman (Physics, Class Teacher of 9-B)
+  POST http://localhost:5099/api/auth/login [200 OK, 916B, 132ms]
+  √  Status is 200 OK
 
-Report: D:\Desktop\school_grading_app\postman\..\postman\reports\local_test_report.html
+└ Login - Teacher Ahsan (teaches English in 8-B)
+  POST http://localhost:5099/api/auth/login [200 OK, 916B, 143ms]
+  √  Status is 200 OK
+
+└ Result Date - Teacher can view it
+  GET http://localhost:5099/api/settings/result-date [200 OK, 311B, 32ms]
+  √  Status is 200 OK
+  √  Has the school's today
+  √  Has resultDate + daysRemaining
+  √  Has examName: Final Term (default)
+
+└ Result Date - without a token (401)
+  GET http://localhost:5099/api/settings/result-date [401 Unauthorized, 128B, 1ms]
+  √  Status is 401 Unauthorized
+
+└ Set Result Date - by a Teacher (not allowed)
+  PUT http://localhost:5099/api/settings/result-date [403 Forbidden, 217B, 6ms]
+  √  Status is 403 Forbidden
+  √  Message mentions "Only the Principal / VP"
+
+└ Set Result Date - by the Admin (not allowed)
+  PUT http://localhost:5099/api/settings/result-date [403 Forbidden, 217B, 2ms]
+  √  Status is 403 Forbidden
+  √  Message mentions "Only the Principal / VP"
+
+└ Set Result Date - date in the past (400)
+  PUT http://localhost:5099/api/settings/result-date [400 Bad Request, 209B, 2ms]
+  √  Status is 400 Bad Request
+  √  Message mentions "cannot be in the past"
+
+└ Set Result Date - VP sets it 7 days ahead (200)
+  PUT http://localhost:5099/api/settings/result-date [200 OK, 348B, 28ms]
+  √  Status is 200 OK
+  √  7 days remaining
+  √  Saved by VP Sarah
+
+└ Result Date - Teacher sees the new date
+  GET http://localhost:5099/api/settings/result-date [200 OK, 346B, 5ms]
+  √  Status is 200 OK
+  √  7 days remaining
+  √  Exam name unchanged by setting the date (Final Term)
+
+└ Exam name - VP sees it with the counts for the rename warning
+  GET http://localhost:5099/api/settings/result-date [200 OK, 346B, 4ms]
+  √  Status is 200 OK
+  √  examName is Final Term
+  √  marksCount + publishedClassCount are numbers
+  √  Marks exist, so a rename relabels them
+
+└ Exam name - by a Teacher (403)
+  PUT http://localhost:5099/api/settings/exam-name [403 Forbidden, 215B, 4ms]
+  √  Status is 403 Forbidden
+  √  Message: only the Principal / VP can set the exam name
+
+└ Exam name - by the Admin (403)
+  PUT http://localhost:5099/api/settings/exam-name [403 Forbidden, 215B, 2ms]
+  √  Status is 403 Forbidden
+  √  Message: only the Principal / VP can set the exam name
+
+└ Exam name - without a token (401)
+  PUT http://localhost:5099/api/settings/exam-name [401 Unauthorized, 128B, 1ms]
+  √  Status is 401 Unauthorized
+
+└ Exam name - blank (400)
+  PUT http://localhost:5099/api/settings/exam-name [400 Bad Request, 197B, 2ms]
+  √  Status is 400 Bad Request
+  √  JSON message: Exam name cannot be empty.
+
+└ Exam name - missing (400)
+  PUT http://localhost:5099/api/settings/exam-name [400 Bad Request, 197B, 2ms]
+  √  Status is 400 Bad Request
+  √  JSON message: Exam name cannot be empty.
+
+└ Exam name - 101 characters (400)
+  PUT http://localhost:5099/api/settings/exam-name [400 Bad Request, 211B, 2ms]
+  √  Status is 400 Bad Request
+  √  JSON message: Exam name can be at most 100 characters.
+
+└ Exam name - still Final Term after the refused changes
+  GET http://localhost:5099/api/settings/result-date [200 OK, 346B, 5ms]
+  √  Status is 200 OK
+  √  examName is still Final Term
+
+└ Exam name - VP sets a custom name of exactly 100 characters (200)
+  PUT http://localhost:5099/api/settings/exam-name [200 OK, 438B, 8ms]
+  √  Status is 200 OK
+  √  Saved with all 100 characters
+
+└ Exam name - VP sets a custom name, spaces trimmed (200)
+  PUT http://localhost:5099/api/settings/exam-name [200 OK, 360B, 5ms]
+  √  Status is 200 OK
+  √  Trimmed: Winter Assessment 2026
+
+└ Exam name - VP sets the preset Pre-Board Exams (200)
+  PUT http://localhost:5099/api/settings/exam-name [200 OK, 353B, 6ms]
+  √  Status is 200 OK
+  √  examName is Pre-Board Exams
+  √  Result Date did not change
+  √  Still 7 days remaining
+  √  Saved by VP Sarah
+
+└ Exam name - Teacher sees Pre-Board Exams and the same Result Date
+  GET http://localhost:5099/api/settings/result-date [200 OK, 351B, 5ms]
+  √  Status is 200 OK
+  √  examName is Pre-Board Exams
+  √  Result Date unchanged
+
+└ Result card - shows the active exam and the Result Date
+  GET http://localhost:5099/api/students/11/report-card [200 OK, 864B, 5ms]
+  √  Status is 200 OK
+  √  examName is Pre-Board Exams
+  √  resultDate is the date the VP set
+
+└ Notifications - 7 days left: deadline_one_week for Usman
+  GET http://localhost:5099/api/notifications [200 OK, 655B, 66ms]
+  √  Status is 200 OK
+  √  daysRemaining is 7
+  √  Exactly one deadline_one_week for today
+  √  IsUrgent = false
+  √  Text: Result is in 1 week
+  √  Automatic = no sender
+  √  Inbox has examName: Pre-Board Exams
+  √  Title names the exam
+  √  Text: marks for Pre-Board Exams
+
+└ Notifications - again: no duplicate one-week reminder
+  GET http://localhost:5099/api/notifications [200 OK, 653B, 8ms]
+  √  Status is 200 OK
+  √  Still exactly one deadline_one_week today (no duplicate)
+
+└ Set Result Date - VP moves it to 4 days ahead
+  PUT http://localhost:5099/api/settings/result-date [200 OK, 353B, 6ms]
+  √  Status is 200 OK
+  √  4 days remaining
+  √  Exam name unchanged by the new date
+
+└ Notifications - 4 days left: deadline_daily for Usman
+  GET http://localhost:5099/api/notifications [200 OK, 1.06kB, 12ms]
+  √  Status is 200 OK
+  √  daysRemaining is 4
+  √  Exactly one deadline_daily for today
+  √  IsUrgent = false
+  √  Text: Daily Reminder: 4 days left
+  √  Automatic = no sender
+  √  Text: 4 days left to submit marks for Pre-Board Exams
+
+└ Set Result Date - VP moves it to 2 days ahead
+  PUT http://localhost:5099/api/settings/result-date [200 OK, 353B, 6ms]
+  √  Status is 200 OK
+  √  2 days remaining
+
+└ Notifications - 2 days left: URGENT deadline_urgent for Usman
+  GET http://localhost:5099/api/notifications [200 OK, 1.49kB, 10ms]
+  √  Status is 200 OK
+  √  daysRemaining is 2
+  √  Exactly one deadline_urgent for today
+  √  IsUrgent = true
+  √  Text: URGENT: Only 2 days remaining
+  √  Automatic = no sender
+  √  Mentions Physics
+  √  Text: 2 days remaining to submit marks for Pre-Board Exams
+
+└ Notifications - again: no duplicate urgent reminder
+  GET http://localhost:5099/api/notifications [200 OK, 1.49kB, 7ms]
+  √  Status is 200 OK
+  √  Still exactly one deadline_urgent today (no duplicate)
+
+└ Exam name - VP renames it to Mock Exams while reminders exist (200)
+  PUT http://localhost:5099/api/settings/exam-name [200 OK, 348B, 7ms]
+  √  Status is 200 OK
+  √  examName is Mock Exams
+  √  Still 2 days remaining
+
+└ Notifications - a reminder already sent keeps its text
+  GET http://localhost:5099/api/notifications [200 OK, 1.49kB, 8ms]
+  √  Status is 200 OK
+  √  Inbox has the new examName: Mock Exams
+  √  Old reminder still says Pre-Board Exams
+  √  Old reminder was not rewritten to Mock Exams
+  √  Still one urgent reminder today
+
+└ Notifications - VP gets no deadline reminders
+  GET http://localhost:5099/api/notifications [200 OK, 244B, 6ms]
+  √  Status is 200 OK
+  √  No deadline_* items
+
+└ Register - Notice Teacher with ONE subject (Biology 9-C)
+  POST http://localhost:5099/api/auth/register [201 Created, 287B, 151ms]
+  √  Status is 201 Created
+
+└ Login - Notice Teacher (temporary password)
+  POST http://localhost:5099/api/auth/login [200 OK, 935B, 131ms]
+  √  Status is 200 OK
+
+└ Change password - Notice Teacher
+  POST http://localhost:5099/api/auth/change-password [200 OK, 360B, 271ms]
+  √  Status is 200 OK
+
+└ Notifications - Notice Teacher has a pending subject: urgent reminder
+  GET http://localhost:5099/api/notifications [200 OK, 630B, 10ms]
+  √  Status is 200 OK
+  √  daysRemaining is 2
+  √  Exactly one deadline_urgent for today
+  √  IsUrgent = true
+  √  Text: Biology (Class 9 - C)
+  √  Automatic = no sender
+  √  New reminder names the current exam: Mock Exams
+
+└ Marks of Biology 9-C (Notice Teacher)
+  GET http://localhost:5099/api/assignments/25/marks [200 OK, 740B, 7ms]
+  √  Status is 200 OK
+  √  Class has students
+  √  Marks are for the active exam: Mock Exams
+
+└ Submit marks - Notice Teacher submits ALL marks
+  PUT http://localhost:5099/api/assignments/25/marks [200 OK, 178B, 20ms]
+  √  Status is 200 OK
+  √  Message mentions "Marks submitted"
+
+└ Notifications - after the final submit: no unread deadline reminders
+  GET http://localhost:5099/api/notifications [200 OK, 627B, 6ms]
+  √  Status is 200 OK
+  √  All deadline_* reminders are read
+  √  Unread count is 0
+
+└ Set Result Date - VP moves it to 5 days ahead
+  PUT http://localhost:5099/api/settings/result-date [200 OK, 348B, 6ms]
+  √  Status is 200 OK
+  √  5 days remaining
+
+└ Notifications - everything submitted: 0 new deadline reminders
+  GET http://localhost:5099/api/notifications [200 OK, 627B, 8ms]
+  √  Status is 200 OK
+  √  No deadline_daily created (strict suppression)
+  √  No unread deadline reminders
+
+└ Remind - Class Teacher Sania nudges Usman for Physics 8-B (201)
+  POST http://localhost:5099/api/notifications/remind [201 Created, 217B, 24ms]
+  √  Status is 201 Created
+  √  Message mentions "Reminder sent to Teacher Usman for Physics"
+
+└ Remind - same subject again while unread (429)
+  POST http://localhost:5099/api/notifications/remind [429 Too Many Requests, 272B, 5ms]
+  √  Status is 429 Too Many Requests
+  √  Message mentions "has not read it yet"
+
+└ Marks of English 8-B (Ahsan)
+  GET http://localhost:5099/api/assignments/6/marks [200 OK, 934B, 7ms]
+  √  Status is 200 OK
+  √  Every student has a mark
+
+└ Submit marks - Ahsan submits English 8-B
+  PUT http://localhost:5099/api/assignments/6/marks [200 OK, 178B, 23ms]
+  √  Status is 200 OK
+  √  Message mentions "Marks submitted"
+
+└ Remind - subject already submitted (409)
+  POST http://localhost:5099/api/notifications/remind [409 Conflict, 214B, 3ms]
+  √  Status is 409 Conflict
+  √  Message mentions "Marks for English have already been submitted"
+
+└ Remind - own subject (400)
+  POST http://localhost:5099/api/notifications/remind [400 Bad Request, 216B, 3ms]
+  √  Status is 400 Bad Request
+  √  Message mentions "your own subject"
+
+└ Remind - Class Teacher of ANOTHER class (403)
+  POST http://localhost:5099/api/notifications/remind [403 Forbidden, 243B, 3ms]
+  √  Status is 403 Forbidden
+  √  Message mentions "Only the Class Teacher of Class 8 - B"
+
+└ Remind - subject teacher of that class (403)
+  POST http://localhost:5099/api/notifications/remind [403 Forbidden, 243B, 3ms]
+  √  Status is 403 Forbidden
+
+└ Remind - by the VP (403)
+  POST http://localhost:5099/api/notifications/remind [403 Forbidden, 243B, 3ms]
+  √  Status is 403 Forbidden
+
+└ Remind - by the Admin (403)
+  POST http://localhost:5099/api/notifications/remind [403 Forbidden, 243B, 4ms]
+  √  Status is 403 Forbidden
+
+└ Remind - assignment not found (404)
+  POST http://localhost:5099/api/notifications/remind [404 Not Found, 190B, 3ms]
+  √  Status is 404 Not Found
+
+└ Notifications - Usman receives the Class Teacher reminder
+  GET http://localhost:5099/api/notifications [200 OK, 1.87kB, 9ms]
+  √  Status is 200 OK
+  √  Reminder is in Usman's list
+  √  Type class_teacher_reminder
+  √  Title names class + subject
+  √  From Teacher Sania
+  √  Has the note
+  √  Unread
+  √  Newest first
+
+└ Mark as read - someone else's notification (404)
+  PUT http://localhost:5099/api/notifications/5/read [404 Not Found, 192B, 7ms]
+  √  Status is 404 Not Found
+
+└ Mark as read - Usman reads the reminder
+  PUT http://localhost:5099/api/notifications/5/read [200 OK, 193B, 7ms]
+  √  Status is 200 OK
+  √  Returns the new unread count
+
+└ Notifications - the reminder is now read
+  GET http://localhost:5099/api/notifications [200 OK, 1.87kB, 8ms]
+  √  Status is 200 OK
+  √  isRead = true
+
+└ Remind - allowed again once the last one was read (201)
+  POST http://localhost:5099/api/notifications/remind [201 Created, 217B, 6ms]
+  √  Status is 201 Created
+
+└ Mark all read - Usman
+  PUT http://localhost:5099/api/notifications/read-all [200 OK, 211B, 10ms]
+  √  Status is 200 OK
+  √  Unread count 0
+
+└ Notifications - Usman has 0 unread
+  GET http://localhost:5099/api/notifications [200 OK, 2.22kB, 8ms]
+  √  Status is 200 OK
+  √  Unread count 0
+
+└ Mark as read - not found (404)
+  PUT http://localhost:5099/api/notifications/99999/read [404 Not Found, 192B, 2ms]
+  √  Status is 404 Not Found
+
+└ Notifications - without a token (401)
+  GET http://localhost:5099/api/notifications [401 Unauthorized, 128B, 1ms]
+  √  Status is 401 Unauthorized
+
+└ Clean up - Notice Teacher clears the Biology 9-C marks
+  PUT http://localhost:5099/api/assignments/25/marks [200 OK, 197B, 22ms]
+  √  Status is 200 OK
+
+└ Clean up - remember the Class Teacher of 9-C
+  GET http://localhost:5099/api/classes [200 OK, 5.13kB, 7ms]
+  √  Status is 200 OK
+  √  Class 9 - C found
+
+└ Clean up - Biology 9-C goes back to Sania
+  PUT http://localhost:5099/api/classes/5/assignments [200 OK, 977B, 11ms]
+  √  Status is 200 OK
+
+└ Clean up - soft-delete the Notice Teacher
+  DELETE http://localhost:5099/api/users/SoftDeleteById?id=9 [200 OK, 189B, 7ms]
+  √  Status is 200 OK
+
+└ Clean up - hard-delete the Notice Teacher (their notifications go too)
+  DELETE http://localhost:5099/api/users/HardDeleteById?id=9 [200 OK, 201B, 6ms]
+  √  Status is 200 OK
+  √  Message mentions "permanently deleted"
+
+└ Clean up - VP clears the Result Date
+  PUT http://localhost:5099/api/settings/result-date [200 OK, 343B, 6ms]
+  √  Status is 200 OK
+  √  Result Date is empty again
+
+└ Clean up - VP sets the exam back to Final Term
+  PUT http://localhost:5099/api/settings/exam-name [200 OK, 343B, 5ms]
+  √  Status is 200 OK
+  √  examName is Final Term again
+  √  Result Date stays cleared
+
+┌─────────────────────────┬────────────────────┬───────────────────┐
+│                         │           executed │            failed │
+├─────────────────────────┼────────────────────┼───────────────────┤
+│              iterations │                  1 │                 0 │
+├─────────────────────────┼────────────────────┼───────────────────┤
+│                requests │                223 │                 0 │
+├─────────────────────────┼────────────────────┼───────────────────┤
+│            test-scripts │                223 │                 0 │
+├─────────────────────────┼────────────────────┼───────────────────┤
+│      prerequest-scripts │                 14 │                 0 │
+├─────────────────────────┼────────────────────┼───────────────────┤
+│              assertions │                473 │                 0 │
+├─────────────────────────┴────────────────────┴───────────────────┤
+│ total run duration: 28s                                          │
+├──────────────────────────────────────────────────────────────────┤
+│ total data received: 107.87kB (approx)                           │
+├──────────────────────────────────────────────────────────────────┤
+│ average response time: 40ms [min: 1ms, max: 1605ms, s.d.: 125ms] │
+└──────────────────────────────────────────────────────────────────┘

@@ -135,8 +135,16 @@ namespace SchoolGradingApi.database
 
             // ---------------- school_settings ----------------
             // The one settings row. No Result Date yet: the Principal / VP sets it in the app.
+            // The active exam is "Final Term", so the demo result cards have an exam title at once.
             modelBuilder.Entity<SchoolSettings>().HasData(
-                new SchoolSettings { Id = 1, ResultDate = null, UpdatedByUserId = null, UpdatedAt = null }
+                new SchoolSettings
+                {
+                    Id = 1,
+                    ExamName = SchoolSettings.DefaultExamName,
+                    ResultDate = null,
+                    UpdatedByUserId = null,
+                    UpdatedAt = null
+                }
             );
         }
     }

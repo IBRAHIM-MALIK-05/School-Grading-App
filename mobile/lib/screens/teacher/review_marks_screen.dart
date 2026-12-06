@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/assignment.dart';
 import '../../widgets/app_theme.dart';
+import '../../widgets/exam_chip.dart';
 
 // Same grade scale as the API (helpers/GradeHelper.cs)
 String gradeFor(double percentage) {
@@ -23,12 +24,14 @@ class ReviewMarksScreen extends StatelessWidget {
   final TeacherAssignment assignment;
   final List<MarkRow> rows;
   final Map<int, int?> marks; // studentId -> marks typed (null = empty)
+  final String? examName; // the active exam these marks are for (null = older API)
 
   const ReviewMarksScreen({
     super.key,
     required this.assignment,
     required this.rows,
     required this.marks,
+    this.examName,
   });
 
   @override
@@ -53,6 +56,10 @@ class ReviewMarksScreen extends StatelessWidget {
               children: [
                 Text('${assignment.className} • ${assignment.subjectName}',
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                if (examName != null) ...[
+                  const SizedBox(height: 6),
+                  ExamChip(examName),
+                ],
                 const SizedBox(height: 4),
                 Text('$graded of ${rows.length} students graded   •   out of $max',
                     style: TextStyle(

@@ -66,6 +66,7 @@ abstract class DataService {
   // ---------- Result Date + Notification Bell (our own backend, no Firebase) ----------
   Future<ResultDateInfo> getResultDate(); // GET /api/settings/result-date (everyone)
   Future<ResultDateInfo> setResultDate(DateTime? day); // PUT /api/settings/result-date (VP only; null = clear)
+  Future<ResultDateInfo> setExamName(String examName); // PUT /api/settings/exam-name (VP only; date unchanged)
   Future<NotificationInbox> getNotifications(); // GET /api/notifications (+ automatic deadline check)
   // Returns the server's message, e.g. "Reminder sent to Teacher Usman for Physics."
   Future<String> sendReminder(int assignmentId, String? note); // POST /api/notifications/remind (Class Teacher)

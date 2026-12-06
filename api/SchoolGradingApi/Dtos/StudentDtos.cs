@@ -55,5 +55,8 @@ namespace SchoolGradingApi.Dtos
         public bool IsComplete { get; set; }
         public bool IsPublished { get; set; }
         public bool CanPrint { get; set; }   // only the Class Teacher of this class may print / save PDF
+        // From school_settings (set by the VP): which exam this card is for, and the Result Date
+        public string ExamName { get; set; } = "";
+        public DateOnly? ResultDate { get; set; }      // null = not set yet
     }
 }

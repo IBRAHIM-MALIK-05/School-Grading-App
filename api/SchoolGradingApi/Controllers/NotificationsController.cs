@@ -51,13 +51,15 @@ namespace SchoolGradingApi.Controllers
                 .Take(50)
                 .ToList();
 
-            var resultDate = _db.SchoolSettings.Where(s => s.Id == 1).Select(s => s.ResultDate).FirstOrDefault();
+            var settings = _db.SchoolSettings.AsNoTracking().FirstOrDefault(s => s.Id == 1);
+            var resultDate = settings?.ResultDate;
 
             return Ok(new NotificationListDto
             {
                 UnreadCount = VisibleNotifications(me.Id).Count(n => !n.IsRead),
                 ResultDate = resultDate,
                 DaysRemaining = resultDate == null ? null : SchoolClock.DaysUntil(resultDate.Value),
+                ExamName = ActiveExam.Clean(settings?.ExamName),
                 Items = items.Select(n => new NotificationDto
                 {
                     Id = n.Id,

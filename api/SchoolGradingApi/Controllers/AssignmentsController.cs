@@ -107,7 +107,8 @@ namespace SchoolGradingApi.Controllers
                     Message = r.StudentName + " (roll " + r.RollNo + ") was removed by the " +
                               (r.RemovedByRole == "Admin" ? "Admin" : "Class Teacher of " + className) +
                               " - their marks were deleted from every subject."
-                }).ToList()
+                }).ToList(),
+                ExamName = ActiveExam.Name(_db)
             });
         }
 

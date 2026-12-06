@@ -2619,7 +2619,9 @@
                   "pm.test(\"Physics line shows the draft mark, marked as not submitted\", () => { const p = card.lines.find(l => l.subjectName === \"Physics\"); pm.expect(p.obtained).to.eql(55); pm.expect(p.isSubmitted).to.be.false; });",
                   "pm.test(\"Chemistry (just submitted) is marked as submitted\", () => pm.expect(card.lines.find(l => l.subjectName === \"Chemistry\").isSubmitted).to.be.true);",
                   "pm.test(\"Total is out of 380\", () => pm.expect(card.totalMax).to.eql(380));",
-                  "pm.test(\"Class Teacher of 8-B may print / save PDF (once complete)\", () => pm.expect(card.canPrint).to.be.true);"
+                  "pm.test(\"Class Teacher of 8-B may print / save PDF (once complete)\", () => pm.expect(card.canPrint).to.be.true);",
+                  "pm.test(\"Has the active exam (demo data: Final Term)\", () => pm.expect(card.examName).to.eql(\"Final Term\"));",
+                  "pm.test(\"Has resultDate (null until the VP sets it)\", () => pm.expect(card).to.have.property(\"resultDate\"));"
                 ]
               }
             }
@@ -7641,7 +7643,8 @@
                   "const json = pm.response.json();",
                   "pm.test(\"Has the school's today\", () => pm.expect(json.today).to.match(/^\\d{4}-\\d{2}-\\d{2}$/));",
                   "pm.test(\"Has resultDate + daysRemaining\", () => { pm.expect(json).to.have.property(\"resultDate\"); pm.expect(json).to.have.property(\"daysRemaining\"); });",
-                  "pm.collectionVariables.set(\"serverToday\", json.today);"
+                  "pm.collectionVariables.set(\"serverToday\", json.today);",
+                  "pm.test(\"Has examName: Final Term (default)\", () => pm.expect(json.examName).to.eql(\"Final Term\"));"
                 ]
               }
             }
@@ -7975,7 +7978,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"7 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(7));"
+                  "pm.test(\"7 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(7));",
+                  "pm.test(\"Exam name unchanged by setting the date (Final Term)\", () => pm.expect(pm.response.json().examName).to.eql(\"Final Term\"));"
                 ]
               }
             }
@@ -8007,6 +8011,657 @@
           }
         },
         {
+          "name": "Exam name - VP sees it with the counts for the rename warning",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"examName is Final Term\", () => pm.expect(json.examName).to.eql(\"Final Term\"));",
+                  "pm.test(\"marksCount + publishedClassCount are numbers\", () => { pm.expect(json.marksCount).to.be.a(\"number\"); pm.expect(json.publishedClassCount).to.be.a(\"number\"); });",
+                  "pm.test(\"Marks exist, so a rename relabels them\", () => pm.expect(json.marksCount).to.be.above(0));",
+                  "pm.collectionVariables.set(\"resultDateBeforeExam\", json.resultDate);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Exam name - by a Teacher (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: only the Principal / VP can set the exam name\", () => pm.expect(pm.response.json().message).to.eql(\"Only the Principal / VP can set the exam name.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Pre-Board Exams\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - by the Admin (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: only the Principal / VP can set the exam name\", () => pm.expect(pm.response.json().message).to.eql(\"Only the Principal / VP can set the exam name.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Pre-Board Exams\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - without a token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Pre-Board Exams\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - blank (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON message: Exam name cannot be empty.\", () => pm.expect(pm.response.json().message).to.eql(\"Exam name cannot be empty.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - missing (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON message: Exam name cannot be empty.\", () => pm.expect(pm.response.json().message).to.eql(\"Exam name cannot be empty.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - 101 characters (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON message: Exam name can be at most 100 characters.\", () => pm.expect(pm.response.json().message).to.eql(\"Exam name can be at most 100 characters.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - still Final Term after the refused changes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"examName is still Final Term\", () => pm.expect(pm.response.json().examName).to.eql(\"Final Term\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Exam name - VP sets a custom name of exactly 100 characters (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Saved with all 100 characters\", () => pm.expect(pm.response.json().examName.length).to.eql(100));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - VP sets a custom name, spaces trimmed (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Trimmed: Winter Assessment 2026\", () => pm.expect(pm.response.json().examName).to.eql(\"Winter Assessment 2026\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"   Winter Assessment 2026   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - VP sets the preset Pre-Board Exams (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"examName is Pre-Board Exams\", () => pm.expect(json.examName).to.eql(\"Pre-Board Exams\"));",
+                  "pm.test(\"Result Date did not change\", () => pm.expect(json.resultDate).to.eql(pm.collectionVariables.get(\"resultDateBeforeExam\")));",
+                  "pm.test(\"Still 7 days remaining\", () => pm.expect(json.daysRemaining).to.eql(7));",
+                  "pm.test(\"Saved by VP Sarah\", () => pm.expect(json.updatedByName).to.eql(\"VP Sarah\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Pre-Board Exams\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - Teacher sees Pre-Board Exams and the same Result Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"examName is Pre-Board Exams\", () => pm.expect(json.examName).to.eql(\"Pre-Board Exams\"));",
+                  "pm.test(\"Result Date unchanged\", () => pm.expect(json.resultDate).to.eql(pm.collectionVariables.get(\"resultDateBeforeExam\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{saniaToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Result card - shows the active exam and the Result Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const card = pm.response.json();",
+                  "pm.test(\"examName is Pre-Board Exams\", () => pm.expect(card.examName).to.eql(\"Pre-Board Exams\"));",
+                  "pm.test(\"resultDate is the date the VP set\", () => pm.expect(card.resultDate).to.eql(pm.collectionVariables.get(\"resultDateBeforeExam\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{maryamToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/students/11/report-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students",
+                "11",
+                "report-card"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
           "name": "Notifications - 7 days left: deadline_one_week for Usman",
           "event": [
             {
@@ -8022,7 +8677,10 @@
                   "pm.test(\"Exactly one deadline_one_week for today\", () => pm.expect(ofType(\"deadline_one_week\").length).to.eql(1));",
                   "pm.test(\"IsUrgent = false\", () => pm.expect(ofType(\"deadline_one_week\")[0].isUrgent).to.eql(false));",
                   "pm.test(\"Text: Result is in 1 week\", () => pm.expect(ofType(\"deadline_one_week\")[0].message).to.include(\"Result is in 1 week\"));",
-                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_one_week\")[0].senderName).to.eql(null));"
+                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_one_week\")[0].senderName).to.eql(null));",
+                  "pm.test(\"Inbox has examName: Pre-Board Exams\", () => pm.expect(json.examName).to.eql(\"Pre-Board Exams\"));",
+                  "pm.test(\"Title names the exam\", () => pm.expect(ofType(\"deadline_one_week\")[0].title).to.eql(\"Result Date in 1 week - Pre-Board Exams\"));",
+                  "pm.test(\"Text: marks for Pre-Board Exams\", () => pm.expect(ofType(\"deadline_one_week\")[0].message).to.include(\"submit your pending marks for Pre-Board Exams\"));"
                 ]
               }
             }
@@ -8114,7 +8772,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"4 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(4));"
+                  "pm.test(\"4 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(4));",
+                  "pm.test(\"Exam name unchanged by the new date\", () => pm.expect(pm.response.json().examName).to.eql(\"Pre-Board Exams\"));"
                 ]
               }
             }
@@ -8175,7 +8834,8 @@
                   "pm.test(\"Exactly one deadline_daily for today\", () => pm.expect(ofType(\"deadline_daily\").length).to.eql(1));",
                   "pm.test(\"IsUrgent = false\", () => pm.expect(ofType(\"deadline_daily\")[0].isUrgent).to.eql(false));",
                   "pm.test(\"Text: Daily Reminder: 4 days left\", () => pm.expect(ofType(\"deadline_daily\")[0].message).to.include(\"Daily Reminder: 4 days left\"));",
-                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_daily\")[0].senderName).to.eql(null));"
+                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_daily\")[0].senderName).to.eql(null));",
+                  "pm.test(\"Text: 4 days left to submit marks for Pre-Board Exams\", () => pm.expect(ofType(\"deadline_daily\")[0].message).to.include(\"Daily Reminder: 4 days left to submit marks for Pre-Board Exams\"));"
                 ]
               }
             }
@@ -8287,7 +8947,9 @@
                   "pm.test(\"IsUrgent = true\", () => pm.expect(ofType(\"deadline_urgent\")[0].isUrgent).to.eql(true));",
                   "pm.test(\"Text: URGENT: Only 2 days remaining\", () => pm.expect(ofType(\"deadline_urgent\")[0].message).to.include(\"URGENT: Only 2 days remaining\"));",
                   "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_urgent\")[0].senderName).to.eql(null));",
-                  "pm.test(\"Mentions Physics\", () => pm.expect(ofType(\"deadline_urgent\")[0].message).to.include(\"Physics\"));"
+                  "pm.test(\"Mentions Physics\", () => pm.expect(ofType(\"deadline_urgent\")[0].message).to.include(\"Physics\"));",
+                  "pm.test(\"Text: 2 days remaining to submit marks for Pre-Board Exams\", () => pm.expect(ofType(\"deadline_urgent\")[0].message).to.include(\"remaining to submit marks for Pre-Board Exams\"));",
+                  "pm.collectionVariables.set(\"urgentReminderId\", ofType(\"deadline_urgent\")[0].id);"
                 ]
               }
             }
@@ -8330,6 +8992,105 @@
                   "const today = pm.collectionVariables.get(\"serverToday\");",
                   "const ofType = (type) => json.items.filter(n => n.type === type && n.notificationDate === today);",
                   "pm.test(\"Still exactly one deadline_urgent today (no duplicate)\", () => pm.expect(ofType(\"deadline_urgent\").length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{usmanToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Exam name - VP renames it to Mock Exams while reminders exist (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"examName is Mock Exams\", () => pm.expect(pm.response.json().examName).to.eql(\"Mock Exams\"));",
+                  "pm.test(\"Still 2 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Mock Exams\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Notifications - a reminder already sent keeps its text",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const sent = json.items.find(n => n.id === Number(pm.collectionVariables.get(\"urgentReminderId\")));",
+                  "pm.test(\"Inbox has the new examName: Mock Exams\", () => pm.expect(json.examName).to.eql(\"Mock Exams\"));",
+                  "pm.test(\"Old reminder still says Pre-Board Exams\", () => pm.expect(sent.message).to.include(\"Pre-Board Exams\"));",
+                  "pm.test(\"Old reminder was not rewritten to Mock Exams\", () => pm.expect(sent.message).to.not.include(\"Mock Exams\"));",
+                  "pm.test(\"Still one urgent reminder today\", () => pm.expect(json.items.filter(n => n.type === \"deadline_urgent\" && n.notificationDate === pm.collectionVariables.get(\"serverToday\")).length).to.eql(1));"
                 ]
               }
             }
@@ -8572,7 +9333,9 @@
                   "pm.test(\"Exactly one deadline_urgent for today\", () => pm.expect(ofType(\"deadline_urgent\").length).to.eql(1));",
                   "pm.test(\"IsUrgent = true\", () => pm.expect(ofType(\"deadline_urgent\")[0].isUrgent).to.eql(true));",
                   "pm.test(\"Text: Biology (Class 9 - C)\", () => pm.expect(ofType(\"deadline_urgent\")[0].message).to.include(\"Biology (Class 9 - C)\"));",
-                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_urgent\")[0].senderName).to.eql(null));"
+                  "pm.test(\"Automatic = no sender\", () => pm.expect(ofType(\"deadline_urgent\")[0].senderName).to.eql(null));",
+                  "const urgentNow = json.items.find(n => n.type === \"deadline_urgent\" && n.notificationDate === pm.collectionVariables.get(\"serverToday\"));",
+                  "pm.test(\"New reminder names the current exam: Mock Exams\", () => pm.expect(urgentNow.message).to.include(\"Mock Exams\"));"
                 ]
               }
             }
@@ -8614,7 +9377,8 @@
                   "const rows = pm.response.json().rows;",
                   "pm.test(\"Class has students\", () => pm.expect(rows.length).to.be.above(0));",
                   "pm.collectionVariables.set(\"noticeFullBody\", JSON.stringify({ submit: true, marks: rows.map(r => ({ studentId: r.studentId, obtained: 50 })) }));",
-                  "pm.collectionVariables.set(\"noticeClearBody\", JSON.stringify({ submit: false, marks: rows.map(r => ({ studentId: r.studentId, obtained: null })) }));"
+                  "pm.collectionVariables.set(\"noticeClearBody\", JSON.stringify({ submit: false, marks: rows.map(r => ({ studentId: r.studentId, obtained: null })) }));",
+                  "pm.test(\"Marks are for the active exam: Mock Exams\", () => pm.expect(pm.response.json().examName).to.eql(\"Mock Exams\"));"
                 ]
               }
             }
@@ -10097,6 +10861,62 @@
               }
             }
           }
+        },
+        {
+          "name": "Clean up - VP sets the exam back to Final Term",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"examName is Final Term again\", () => pm.expect(json.examName).to.eql(\"Final Term\"));",
+                  "pm.test(\"Result Date stays cleared\", () => pm.expect(json.resultDate).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Final Term\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     }
@@ -10256,6 +11076,14 @@
     },
     {
       "key": "newResetPassword",
+      "value": ""
+    },
+    {
+      "key": "resultDateBeforeExam",
+      "value": ""
+    },
+    {
+      "key": "urgentReminderId",
       "value": ""
     }
   ]

@@ -729,6 +729,14 @@ namespace SchoolGradingApi.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("int");
 
+                    b.Property<string>("ExamName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasDefaultValue("Final Term")
+                        .HasColumnName("exam_name");
+
                     b.Property<DateTime?>("ResultDate")
                         .HasColumnType("date");
 
@@ -747,7 +755,8 @@ namespace SchoolGradingApi.Migrations
                     b.HasData(
                         new
                         {
-                            Id = 1
+                            Id = 1,
+                            ExamName = "Final Term"
                         });
                 });
 

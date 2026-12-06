@@ -230,12 +230,21 @@ namespace SchoolGradingApi.database
                 .HasForeignKey(e => e.RemovedById)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            // ---------------- school_settings (one row: the Result Date) ----------------
+            // ---------------- school_settings (one row: Result Date + active exam name) ----------------
             modelBuilder.Entity<SchoolSettings>().ToTable("school_settings");
 
             modelBuilder.Entity<SchoolSettings>()
                 .Property(e => e.Id)
                 .ValueGeneratedNever();           // always Id = 1, never AUTO_INCREMENT
+
+            // exam_name VARCHAR(100) NOT NULL DEFAULT 'Final Term'
+            // (the default also fills in the row that already exists when the migration runs)
+            modelBuilder.Entity<SchoolSettings>()
+                .Property(e => e.ExamName)
+                .HasColumnName("exam_name")
+                .HasMaxLength(entities.SchoolSettings.ExamNameMaxLength)
+                .IsRequired()
+                .HasDefaultValue(entities.SchoolSettings.DefaultExamName);
 
             // school_settings.UpdatedByUserId -> users.Id (deleting that user keeps the date)
             modelBuilder.Entity<SchoolSettings>()

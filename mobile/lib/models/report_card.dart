@@ -1,5 +1,6 @@
 // lib/models/report_card.dart
 
+import 'app_notification.dart' show dayFromJson, examNameFromJson;
 import 'json_helpers.dart';
 
 class ReportLine {
@@ -41,6 +42,8 @@ class ReportCard {
   final bool isComplete; // every subject has a mark AND was submitted by its teacher
   final bool isPublished; // class results published by the Class Teacher
   final bool canPrint; // only the Class Teacher of this class may print / save PDF
+  final String? examName; // the active exam set by the VP (null = older API)
+  final DateTime? resultDate; // the Result Date set by the VP (null = not set)
 
   const ReportCard({
     required this.schoolName,
@@ -57,6 +60,8 @@ class ReportCard {
     required this.isComplete,
     required this.isPublished,
     this.canPrint = false,
+    this.examName,
+    this.resultDate,
   });
 
   factory ReportCard.fromJson(Map<String, dynamic> json) => ReportCard(
@@ -75,7 +80,12 @@ class ReportCard {
         isComplete: json['isComplete'],
         isPublished: json['isPublished'],
         canPrint: json['canPrint'] ?? false,
+        examName: examNameFromJson(json['examName']),
+        resultDate: dayFromJson(json['resultDate']),
       );
+
+  // "PRE-BOARD EXAMS - RESULT CARD"; just "RESULT CARD" if the API sent no exam name
+  String get examTitle => examName == null ? 'RESULT CARD' : '${examName!.toUpperCase()} - RESULT CARD';
 
   // Subjects with no mark yet
   int get pendingSubjects => lines.where((l) => l.obtained == null).length;

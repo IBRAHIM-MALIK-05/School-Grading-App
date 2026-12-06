@@ -9,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../models/app_notification.dart' show formatDay;
 import '../models/report_card.dart';
 
 const _navy = PdfColor.fromInt(0xFF142D4E);
@@ -23,7 +24,9 @@ Future<void> printReportCard(ReportCard card) {
 }
 
 Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) async {
-  final doc = pw.Document(title: 'Result card - ${card.studentName}', author: card.schoolName);
+  final doc = pw.Document(
+      title: 'Result card - ${card.studentName}${card.examName == null ? '' : ' - ${card.examName}'}',
+      author: card.schoolName);
   final now = DateTime.now();
   final date =
       '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
@@ -44,8 +47,11 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) asyn
                   style: pw.TextStyle(
                       color: PdfColors.white, fontSize: 20, fontWeight: pw.FontWeight.bold)),
               pw.SizedBox(height: 4),
-              pw.Text('STUDENT RESULT CARD',
-                  style: const pw.TextStyle(color: PdfColors.white, fontSize: 12, letterSpacing: 2)),
+              // The active exam set by the Principal / VP, e.g. "PRE-BOARD EXAMS - RESULT CARD"
+              pw.Text(card.examTitle,
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(
+                      color: PdfColors.white, fontSize: 13, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
             ]),
           ),
           pw.SizedBox(height: 6),
@@ -65,6 +71,8 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format) asyn
               _infoRow('Roll No.', card.rollNo),
               _infoRow('Class', card.className),
               _infoRow('Class Teacher', card.classTeacherName ?? '-'),
+              if (card.examName != null) _infoRow('Exam', card.examName!),
+              if (card.resultDate != null) _infoRow('Result Date', formatDay(card.resultDate!)),
             ],
           ),
           pw.SizedBox(height: 18),

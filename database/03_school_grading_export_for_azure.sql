@@ -337,7 +337,8 @@ CREATE TABLE IF NOT EXISTS `notifications` (
 
 --
 -- Table structure for table `school_settings`
--- (added with the EF migration AddNotifications - ONE row, Id = 1: the Result Date set by the VP)
+-- (added with the EF migration AddNotifications - ONE row, Id = 1: the Result Date set by the VP;
+--  exam_name added with the EF migration AddExamName - the active exam, default 'Final Term')
 --
 
 DROP TABLE IF EXISTS `school_settings`;
@@ -346,6 +347,7 @@ CREATE TABLE IF NOT EXISTS `school_settings` (
   `ResultDate` date DEFAULT NULL,
   `UpdatedByUserId` int(11) DEFAULT NULL,
   `UpdatedAt` datetime(6) DEFAULT NULL,
+  `exam_name` varchar(100) NOT NULL DEFAULT 'Final Term',
   PRIMARY KEY (`Id`),
   KEY `IX_school_settings_UpdatedByUserId` (`UpdatedByUserId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -354,8 +356,8 @@ CREATE TABLE IF NOT EXISTS `school_settings` (
 -- Dumping data for table `school_settings`
 --
 
-INSERT INTO `school_settings` (`Id`, `ResultDate`, `UpdatedByUserId`, `UpdatedAt`) VALUES
-(1, NULL, NULL, NULL);
+INSERT INTO `school_settings` (`Id`, `ResultDate`, `UpdatedByUserId`, `UpdatedAt`, `exam_name`) VALUES
+(1, NULL, NULL, NULL, 'Final Term');
 
 -- --------------------------------------------------------
 
@@ -378,7 +380,8 @@ INSERT INTO `__efmigrationshistory` (`MigrationId`, `ProductVersion`) VALUES
 ('20261124031825_InitialCreate', '10.0.12'),
 ('20261125192922_AddStudentRemovals', '10.0.12'),
 ('20261125213126_AddSoftDelete', '10.0.12'),
-('20261126065741_AddNotifications', '10.0.12');
+('20261126065741_AddNotifications', '10.0.12'),
+('20261206193132_AddExamName', '10.0.12');
 
 --
 -- Constraints for dumped tables

@@ -97,6 +97,9 @@ namespace SchoolGradingApi.Controllers
             // so no percentage, grade or printing yet. Same rule as the tracker's "Ready".
             bool isComplete = lines.Count > 0 && lines.All(l => l.Obtained != null && l.IsSubmitted);
 
+            // The active exam + Result Date, as the VP set them (printed under the school name)
+            var settings = _db.SchoolSettings.AsNoTracking().FirstOrDefault(s => s.Id == 1);
+
             double? percentage = null;
             string? grade = null;
             if (isComplete && totalMax > 0)
@@ -120,7 +123,9 @@ namespace SchoolGradingApi.Controllers
                 Grade = grade,
                 IsComplete = isComplete,
                 IsPublished = schoolClass.ResultsPublishedAt != null,
-                CanPrint = schoolClass.ClassTeacherId == me.Id   // Admin / VP: view only
+                CanPrint = schoolClass.ClassTeacherId == me.Id,  // Admin / VP: view only
+                ExamName = ActiveExam.Clean(settings?.ExamName),
+                ResultDate = settings?.ResultDate
             });
         }
     }

@@ -7,7 +7,9 @@ using SchoolGradingApi.helpers;
 
 namespace SchoolGradingApi.Controllers
 {
-    // School-wide settings. For now: the Result Date (set by the Principal / VP only).
+    // School-wide settings, set by the Principal / VP only:
+    //  - the Result Date
+    //  - the active exam name (which exam the marks and result cards belong to)
     [Route("api/settings")]
     public class SettingsController : AppControllerBase
     {
@@ -21,22 +23,27 @@ namespace SchoolGradingApi.Controllers
             var settings = _db.SchoolSettings.Include(s => s.UpdatedByUser).FirstOrDefault(s => s.Id == 1);
             if (settings == null)
             {
-                settings = new SchoolSettings { Id = 1 };
+                settings = new SchoolSettings { Id = 1, ExamName = SchoolSettings.DefaultExamName };
                 _db.SchoolSettings.Add(settings);
                 _db.SaveChanges();
             }
             return settings;
         }
 
-        private static ResultDateDto ToDto(SchoolSettings settings)
+        private ResultDateDto ToDto(SchoolSettings settings)
         {
+            // Classes that are not deleted (the soft-delete query filter leaves deleted ones out)
+            var classIds = _db.Classes.Select(c => c.Id);
             return new ResultDateDto
             {
                 ResultDate = settings.ResultDate,
                 DaysRemaining = settings.ResultDate == null ? null : SchoolClock.DaysUntil(settings.ResultDate.Value),
                 Today = SchoolClock.Today,
                 UpdatedByName = settings.UpdatedByUser?.FullName,
-                UpdatedAt = settings.UpdatedAt
+                UpdatedAt = settings.UpdatedAt,
+                ExamName = ActiveExam.Clean(settings.ExamName),
+                MarksCount = _db.Marks.Count(m => classIds.Contains(m.Student!.ClassId)),
+                PublishedClassCount = _db.Classes.Count(c => c.ResultsPublishedAt != null)
             };
         }
 
@@ -65,6 +72,33 @@ namespace SchoolGradingApi.Controllers
 
             var settings = LoadSettings();
             settings.ResultDate = dto.ResultDate;
+            settings.UpdatedByUserId = me.Id;
+            settings.UpdatedByUser = me;
+            settings.UpdatedAt = DateTime.UtcNow;
+            _db.SaveChanges();
+
+            return Ok(ToDto(settings));
+        }
+
+        // 33b) PUT /api/settings/exam-name  -> ONLY the Principal / VP changes the active exam name.
+        //      { "examName": "Pre-Board Exams" }. The Result Date is not touched.
+        //      It is one school-wide label: the marks and result cards that exist are relabelled.
+        [HttpPut("exam-name")]
+        public IActionResult SetExamName(SetExamNameDto dto)
+        {
+            var me = GetCurrentUser();
+            if (me == null) return NotLoggedIn();
+            if (me.MustChangePassword) return MustChangePasswordFirst();
+            if (me.Role != "vp") return Error(403, "Only the Principal / VP can set the exam name.");
+
+            string name = (dto.ExamName ?? "").Trim();
+            if (name.Length == 0)
+                return Error(400, "Exam name cannot be empty.");
+            if (name.Length > SchoolSettings.ExamNameMaxLength)
+                return Error(400, "Exam name can be at most " + SchoolSettings.ExamNameMaxLength + " characters.");
+
+            var settings = LoadSettings();
+            settings.ExamName = name;
             settings.UpdatedByUserId = me.Id;
             settings.UpdatedByUser = me;
             settings.UpdatedAt = DateTime.UtcNow;

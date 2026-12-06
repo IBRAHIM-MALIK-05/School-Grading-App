@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../models/app_notification.dart' show formatDay;
 import '../../models/report_card.dart';
 import '../../services/current_service.dart';
 import '../../services/report_card_pdf.dart';
@@ -120,6 +121,24 @@ class _ReportCardViewState extends State<ReportCardView> {
                 ),
               ),
               const SizedBox(height: 8),
+              // The active exam set by the Principal / VP, e.g. "PRE-BOARD EXAMS - RESULT CARD"
+              Center(
+                child: Container(
+                  key: const Key('examTitle'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    card.examTitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               Center(
                 child: Text(
                   card.isPublished ? 'FINAL RESULT' : 'NOT PUBLISHED YET',
@@ -139,6 +158,15 @@ class _ReportCardViewState extends State<ReportCardView> {
               if (card.classTeacherName != null) ...[
                 const SizedBox(height: 8),
                 Text('Class Teacher: ${card.classTeacherName}',
+                    style: const TextStyle(fontSize: 16)),
+              ],
+              if (card.examName != null) ...[
+                const SizedBox(height: 8),
+                Text('Exam: ${card.examName}', style: const TextStyle(fontSize: 16)),
+              ],
+              if (card.resultDate != null) ...[
+                const SizedBox(height: 8),
+                Text('Result Date: ${formatDay(card.resultDate!)}',
                     style: const TextStyle(fontSize: 16)),
               ],
               const SizedBox(height: 24),
@@ -199,14 +227,20 @@ class _ReportCardViewState extends State<ReportCardView> {
                   ),
                 )
               else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total: ${card.totalObtained} / ${card.totalMax}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Percentage: ${card.percentage!.toStringAsFixed(1)}%',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ],
+                // Wrap: on a narrow phone the percentage moves to its own line
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 16,
+                    runSpacing: 4,
+                    children: [
+                      Text('Total: ${card.totalObtained} / ${card.totalMax}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text('Percentage: ${card.percentage!.toStringAsFixed(1)}%',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(

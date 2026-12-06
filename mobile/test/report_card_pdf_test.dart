@@ -1,6 +1,8 @@
 ﻿// test/report_card_pdf_test.dart
 // Builds the printable result card PDF (no printer needed) and saves a sample
 // to docs/samples/result_card_sample.pdf so its layout can be checked.
+// The exam name and Result Date come from the API (set by the Principal / VP); the sample
+// uses the demo exam "Final Term" and a Result Date of Tue 15 Dec 2026.
 // Run:  flutter test test/report_card_pdf_test.dart
 
 import 'dart:io';
@@ -9,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf/pdf.dart';
 import 'package:school_grading_app/models/report_card.dart';
 import 'package:school_grading_app/services/report_card_pdf.dart';
+
+import 'pdf_text.dart';
 
 void main() {
   // Same numbers as Sarah (8-B) in the demo data
@@ -33,12 +37,22 @@ void main() {
     'isComplete': true,
     'isPublished': true,
     'canPrint': true,
+    'examName': 'Final Term',
+    'resultDate': '2026-12-15',
   });
 
   test('result card PDF is a valid one-page PDF', () async {
     final bytes = await buildReportCardPdf(card, PdfPageFormat.a4);
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(1000));
+
+    // The printed text: exam title under the school name, Exam + Result Date rows
+    final text = pdfText(bytes);
+    expect(text, contains('SLS Montessori School and College'));
+    expect(text, contains('FINAL TERM - RESULT CARD'));
+    expect(text, contains('Exam Final Term'));
+    expect(text, contains('Result Date Tue 15 Dec 2026'));
+    expect(text, contains('Sarah'));
 
     final out = File('../docs/samples/result_card_sample.pdf');
     out.parent.createSync(recursive: true);

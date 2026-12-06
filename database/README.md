@@ -150,6 +150,7 @@ Business rules (marks between 0 and max, "cannot edit a published class",
 | `04_add_student_removals_generated_by_ef.sql` | SQL of the 2nd migration `AddStudentRemovals` (one new table, see below) – for reading only |
 | `05_add_soft_delete_generated_by_ef.sql` | SQL of the 3rd migration `AddSoftDelete` (`isDeleted` on `users` + `classes`) – for reading only |
 | `06_add_notifications_generated_by_ef.sql` | SQL of the 4th migration `AddNotifications` (`school_settings` + `notifications`) – for reading only |
+| `07_add_exam_name_generated_by_ef.sql` | SQL of the 5th migration `AddExamName` (`exam_name` on `school_settings`) – for reading only |
 
 ## Later change: `student_removals` (migration `AddStudentRemovals`)
 When a Class Teacher (or the Admin) deletes a student, the student row and ALL their marks are
@@ -228,6 +229,32 @@ settings row and the migration-history row are also in `03_…_export_for_azure.
 it by importing it into a test database: the columns, indexes, foreign keys and rows of all
 10 tables are the same as XAMPP. `import_to_azure.py --reset` now also compares row counts for
 `school_settings` and `notifications`.
+
+## Later change: active exam name (migration `AddExamName`)
+One new column on the settings row:
+
+| Column | Type | Meaning |
+|---|---|---|
+| `exam_name` | varchar(100), NOT NULL, DEFAULT 'Final Term' | the active exam, e.g. "Final Term", "Pre-Board Exams", "Test Series 2" or a custom name |
+
+- The DEFAULT also fills in the row that already exists when the migration runs, and the
+  migration sets row 1 to "Final Term" (backfill). A new database seeds "Final Term" too, and
+  the API creates a missing settings row with the same value.
+- The marks table is **not** changed: there is still one set of marks per subject and class.
+  The exam name is one school-wide label, so renaming it relabels the marks and result cards
+  that already exist. The VP card says so, and asks first when marks or published results exist.
+- API: `GET /api/settings/result-date` now also returns `examName` (plus `marksCount` and
+  `publishedClassCount` for that question). `PUT /api/settings/exam-name`
+  `{ "examName": "Pre-Board Exams" }` changes only the name (VP only, 403 for others; trimmed;
+  blank or over 100 characters = 400) and leaves the Result Date as it is. The result card,
+  the marks screen and the notifications list return `examName` too, and new automatic
+  reminders name the exam ("Daily Reminder: 4 days left to submit marks for Pre-Board Exams").
+  Reminders that were already sent keep their text.
+
+As before: applied locally with `dotnet ef database update`; the column, the seeded value and
+the migration-history row are also in `03_…_export_for_azure.sql`. Checked on test databases:
+a fresh `dotnet ef database update`, an old database upgraded with `AddExamName`, and an import
+of the export have identical columns, defaults, indexes, foreign keys, rows and migration history.
 
 ## How the tables were created (Milestone 4)
 1. `Add-Migration InitialCreate` (CLI: `dotnet ef migrations add InitialCreate`) – EF Core

@@ -76,11 +76,20 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
 - New unread notifications pop up as a real phone / Windows / browser alert. On the web,
   permission is asked only after a click on *Enable Desktop/Browser Alerts*; `zonedSchedule`
   is never used. If alerts are blocked, the bell and the in-app message still work.
+- **Active exam name** (migration `AddExamName`, column `school_settings.exam_name`, default
+  "Final Term"): on the *Active Exam & Result Date* card the VP picks First Term, Second Term,
+  Final Term, Mid-Term, Assessment Test, Mock Exams, Pre-Board Exams, Test Series 1–5 or a
+  custom name (max 100 characters). It is one school-wide label (the marks are not split by
+  exam), so renaming it relabels existing marks and result cards; the VP is asked first when
+  marks or published results exist. The name shows on the result card and PDF
+  ("PRE-BOARD EXAMS - RESULT CARD"), the teacher's Result Date banner, Marks Entry and
+  Review & Submit, and in new automatic reminders.
 
 | Endpoint | Who | What it does |
 |---|---|---|
-| `GET /api/settings/result-date` | everyone | date, days left, the school's "today" (Pakistan time) |
+| `GET /api/settings/result-date` | everyone | date, days left, the school's "today" (Pakistan time), `examName` |
 | `PUT /api/settings/result-date` | VP only | `{ "resultDate": "2026-12-03" }` or `null` to clear |
+| `PUT /api/settings/exam-name` | VP only | `{ "examName": "Pre-Board Exams" }`: trimmed, 1–100 characters; the Result Date stays |
 | `GET /api/notifications` | everyone | runs the deadline check (teachers), then `{ unreadCount, resultDate, daysRemaining, items }` |
 | `POST /api/notifications/remind` | Class Teacher of that class | `{ "assignmentId": 8, "message": "optional note" }` → 201 |
 | `PUT /api/notifications/{id}/read` | owner | mark one as read (someone else's = 404) |
@@ -131,7 +140,7 @@ First time only (creates the tables + demo data): Visual Studio → *Package Man
 ## Test the API (Postman / Newman)
 - Local: with the API running, double-click `postman/run_tests_local.cmd`.
 - Azure: double-click `postman/run_tests_azure.cmd` (wakes the server up first).
-- Both run 207 requests / 418 tests and write an HTML report to `postman/reports/`
+- Both run 223 requests / 473 tests and write an HTML report to `postman/reports/`
   (login tokens are removed from the report by `postman/redact_tokens.js`).
   Or import the JSON files in `postman/` into the Postman app and pick the *Local* or *Azure* environment.
 - Afterwards, reset the cloud data: `python tools/azure/import_to_azure.py --reset`.

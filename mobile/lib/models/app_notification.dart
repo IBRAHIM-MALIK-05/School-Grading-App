@@ -3,6 +3,7 @@
 //  - AppNotification   : one message (Class Teacher reminder or automatic Result Date reminder)
 //  - NotificationInbox : GET /api/notifications  { unreadCount, resultDate, daysRemaining, items }
 //  - ResultDateInfo    : GET /api/settings/result-date (set by the Principal / VP)
+//  - examNameFromJson  : the active exam name ("Final Term", ...); null from an older API
 
 import 'json_helpers.dart';
 
@@ -15,6 +16,19 @@ String dayToJson(DateTime day) =>
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// The active exam name from the API. An older API (during a deployment) does not send it,
+// and a blank name is treated the same way: null = do not show an exam label.
+String? examNameFromJson(dynamic value) {
+  if (value is! String) return null;
+  final name = value.trim();
+  return name.isEmpty ? null : name;
+}
+
+// "Pre-Board Exams • Result Date: Sat 28 Nov 2026"  (just the date if there is no exam name)
+String examAndResultDateText(String? examName, DateTime resultDate) => examName == null
+    ? 'Result Date: ${formatDay(resultDate)}'
+    : '$examName • Result Date: ${formatDay(resultDate)}';
 
 // "Sat 28 Nov 2026"
 String formatDay(DateTime day) =>
@@ -109,12 +123,14 @@ class NotificationInbox {
   final int unreadCount;
   final DateTime? resultDate;
   final int? daysRemaining;
+  final String? examName; // the active exam (null = older API)
   final List<AppNotification> items;
 
   const NotificationInbox({
     required this.unreadCount,
     this.resultDate,
     this.daysRemaining,
+    this.examName,
     required this.items,
   });
 
@@ -124,6 +140,7 @@ class NotificationInbox {
         unreadCount: json['unreadCount'] ?? 0,
         resultDate: dayFromJson(json['resultDate']),
         daysRemaining: json['daysRemaining'],
+        examName: examNameFromJson(json['examName']),
         items: listFromJson(json['items'], AppNotification.fromJson),
       );
 }
@@ -133,15 +150,32 @@ class ResultDateInfo {
   final int? daysRemaining;
   final DateTime today; // the school's "today" (from the server)
   final String? updatedByName;
+  final String? examName; // the active exam (null = older API)
+  final int marksCount; // marks already entered (renaming the exam relabels them)
+  final int publishedClassCount; // classes whose results are published
 
-  const ResultDateInfo({this.resultDate, this.daysRemaining, required this.today, this.updatedByName});
+  const ResultDateInfo({
+    this.resultDate,
+    this.daysRemaining,
+    required this.today,
+    this.updatedByName,
+    this.examName,
+    this.marksCount = 0,
+    this.publishedClassCount = 0,
+  });
 
   factory ResultDateInfo.fromJson(Map<String, dynamic> json) => ResultDateInfo(
         resultDate: dayFromJson(json['resultDate']),
         daysRemaining: json['daysRemaining'],
         today: dayFromJson(json['today'])!,
         updatedByName: json['updatedByName'],
+        examName: examNameFromJson(json['examName']),
+        marksCount: json['marksCount'] ?? 0,
+        publishedClassCount: json['publishedClassCount'] ?? 0,
       );
 
   bool get isSet => resultDate != null;
+
+  // Renaming the exam changes the label of marks / result cards that already exist
+  bool get renameRelabelsExisting => marksCount > 0 || publishedClassCount > 0;
 }

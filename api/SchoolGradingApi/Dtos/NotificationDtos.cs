@@ -8,6 +8,19 @@ namespace SchoolGradingApi.Dtos
         public DateOnly Today { get; set; }            // the school's "today" (Pakistan time)
         public string? UpdatedByName { get; set; }
         public DateTime? UpdatedAt { get; set; }
+        // The active exam the marks and result cards belong to, e.g. "Final Term"
+        public string ExamName { get; set; } = "";
+        // For the VP's warning before renaming the exam (it relabels what already exists):
+        // marks entered in classes that are not deleted, and classes with published results
+        public int MarksCount { get; set; }
+        public int PublishedClassCount { get; set; }
+    }
+
+    // PUT /api/settings/exam-name  (request)  { "examName": "Pre-Board Exams" }
+    // Only the exam name changes; the Result Date stays as it is.
+    public class SetExamNameDto
+    {
+        public string? ExamName { get; set; }
     }
 
     // PUT /api/settings/result-date  (request)  { "resultDate": "2026-12-03" }  or  { "resultDate": null }
@@ -44,6 +57,7 @@ namespace SchoolGradingApi.Dtos
         public int UnreadCount { get; set; }
         public DateOnly? ResultDate { get; set; }
         public int? DaysRemaining { get; set; }
+        public string ExamName { get; set; } = "";     // the active exam (Result Date banner)
         public List<NotificationDto> Items { get; set; } = new List<NotificationDto>();
     }
 }

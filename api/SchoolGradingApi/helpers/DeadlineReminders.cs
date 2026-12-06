@@ -15,6 +15,8 @@ namespace SchoolGradingApi.helpers
     //   days left 2 .. 0  -> "deadline_urgent"    (IsUrgent = true, shown in red)
     //
     // Only teachers who STILL have unsubmitted subjects get one, at most once per day per type.
+    // A NEW reminder names the active exam ("... - Pre-Board Exams"); reminders that were
+    // already sent keep their text, even if the VP renames the exam later.
     public static class DeadlineReminders
     {
         public const string OneWeek = "deadline_one_week";
@@ -54,7 +56,8 @@ namespace SchoolGradingApi.helpers
         {
             if (teacher.Role != "teacher" || teacher.isDeleted) return;
 
-            var resultDate = db.SchoolSettings.Where(s => s.Id == 1).Select(s => s.ResultDate).FirstOrDefault();
+            var settings = db.SchoolSettings.AsNoTracking().FirstOrDefault(s => s.Id == 1);
+            var resultDate = settings?.ResultDate;
             if (resultDate == null) return;                         // the VP has not set a date
 
             int daysLeft = SchoolClock.DaysUntil(resultDate.Value);
@@ -66,20 +69,23 @@ namespace SchoolGradingApi.helpers
 
             string date = SchoolClock.Format(resultDate.Value);
             string subjects = SubjectList(pending);
+            string exam = ActiveExam.Clean(settings?.ExamName);   // e.g. "Pre-Board Exams"
             string type, title, message;
             bool isUrgent = false;
 
             if (daysLeft == 7)
             {
                 type = OneWeek;
-                title = "Result Date in 1 week";
-                message = "Result is in 1 week (" + date + "). Please prepare and submit your pending marks (" + subjects + ").";
+                title = "Result Date in 1 week - " + exam;
+                message = "Result is in 1 week (" + date + "). Please prepare and submit your pending marks for " +
+                          exam + " (" + subjects + ").";
             }
             else if (daysLeft >= 3)
             {
                 type = Daily;
-                title = "Daily Reminder: " + daysLeft + " days left";
-                message = "Daily Reminder: " + daysLeft + " days left until Result Date (" + date + "). Pending: " + subjects + ".";
+                title = "Daily Reminder: " + daysLeft + " days left - " + exam;
+                message = "Daily Reminder: " + daysLeft + " days left to submit marks for " + exam +
+                          " (Result Date " + date + "). Pending: " + subjects + ".";
             }
             else
             {
@@ -87,14 +93,16 @@ namespace SchoolGradingApi.helpers
                 isUrgent = true;
                 if (daysLeft == 0)
                 {
-                    title = "URGENT: Result Date is today";
-                    message = "URGENT: The Result Date is today (" + date + ")! Submit your marks for " + subjects + " immediately.";
+                    title = "URGENT: Result Date is today - " + exam;
+                    message = "URGENT: The Result Date is today (" + date + ")! Submit your " + exam +
+                              " marks for " + subjects + " immediately.";
                 }
                 else
                 {
                     string dayText = daysLeft == 1 ? "1 day" : daysLeft + " days";
-                    title = "URGENT: Result Date in " + dayText;
-                    message = "URGENT: Only " + dayText + " remaining until Result Date (" + date + ")! Submit your marks for " + subjects + " immediately.";
+                    title = "URGENT: Result Date in " + dayText + " - " + exam;
+                    message = "URGENT: Only " + dayText + " remaining to submit marks for " + exam +
+                              " (Result Date " + date + ")! Submit your marks for " + subjects + " immediately.";
                 }
             }
 
