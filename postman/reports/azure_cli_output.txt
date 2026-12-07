@@ -4,7 +4,7 @@ School Grading API
 
 □ 1. Auth - Login
 └ Login - Admin
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 1.25kB, 739ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 1.25kB, 1077ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -12,7 +12,7 @@ School Grading API
   √  Role is admin
 
 └ Login - Principal / VP
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 879B, 334ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 879B, 365ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -20,7 +20,7 @@ School Grading API
   √  Role is vp
 
 └ Login - Teacher Sania (Class Teacher of 8-B)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 916B, 360ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 916B, 459ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
@@ -28,113 +28,113 @@ School Grading API
   √  Sania is Class Teacher of Class 8 - B
 
 └ Login - Teacher Maryam (Class Teacher of 9-A)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 920B, 343ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 920B, 362ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  Response has a JWT token
   √  Password hash is never returned
 
 └ Login - wrong password
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 338ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 358ms]
   √  Status is 401 Unauthorized
   √  Error message mentions "Invalid Login ID or password"
 
 └ Login - Admin on Admin Login (portal admin)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 902B, 334ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 903B, 474ms]
   √  Status is 200 OK
   √  Gets a token as Admin
 
 └ Login - Teacher / VP on Staff Login (portal staff)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 879B, 339ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 879B, 360ms]
   √  Status is 200 OK
   √  Gets a token as VP
 
 └ Login - Admin on Staff Login (refused)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [403 Forbidden, 225B, 347ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [403 Forbidden, 225B, 376ms]
   √  Status is 403 Forbidden
   √  Message: Login as Admin
   √  No token is given out
 
 └ Login - Teacher on Admin Login (refused)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [403 Forbidden, 224B, 339ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [403 Forbidden, 224B, 379ms]
   √  Status is 403 Forbidden
   √  Message: Admins only, use Staff Login
   √  No token is given out
 
 └ Login - wrong password on Admin Login (no role revealed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 332ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 363ms]
   √  Status is 401 Unauthorized
   √  Message: Invalid Login ID or password
 
 □ 2. Auth - Create account & first login
 └ Register - new Teacher (Admin)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 280B, 546ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 280B, 619ms]
   √  Status is 201 Created
   √  Login ID is generated (…@school.com)
   √  Temporary password has 10 characters
 
 └ Register - class already has a Class Teacher
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [409 Conflict, 208B, 195ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [409 Conflict, 208B, 229ms]
   √  Status is 409 Conflict
   √  Error message mentions "already has a Class Teacher"
 
 └ Register - invalid email
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 206B, 179ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 206B, 218ms]
   √  Status is 400 Bad Request
   √  Error message mentions "valid email"
 
 └ Register - Principal/VP cannot teach subjects
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 227B, 181ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 227B, 346ms]
   √  Status is 400 Bad Request
   √  Message: Only a Teacher
 
 └ Register - same subject + class picked twice
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 213B, 181ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [400 Bad Request, 213B, 204ms]
   √  Status is 400 Bad Request
   √  Message: picked twice
 
 └ Register - by a Teacher (not allowed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [403 Forbidden, 204B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [403 Forbidden, 204B, 206ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only the Admin"
 
 └ Register - without a token
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [401 Unauthorized, 128B, 175ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [401 Unauthorized, 128B, 212ms]
   √  Status is 401 Unauthorized
 
 └ Login - new Teacher with temporary password
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 927B, 366ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 927B, 365ms]
   √  Status is 200 OK
   √  Must change password is true
 
 └ New Teacher - blocked until password is changed
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [403 Forbidden, 213B, 181ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [403 Forbidden, 213B, 220ms]
   √  Status is 403 Forbidden
   √  Error message mentions "change your temporary password"
 
 └ Change password - too weak
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [400 Bad Request, 228B, 341ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [400 Bad Request, 228B, 423ms]
   √  Status is 400 Bad Request
   √  Error message mentions "one letter and one number"
 
 └ Change password - wrong current password
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [400 Bad Request, 201B, 327ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [400 Bad Request, 201B, 355ms]
   √  Status is 400 Bad Request
   √  Error message mentions "Current password is incorrect"
 
 └ Change password - success
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 353B, 523ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 353B, 537ms]
   √  Status is 200 OK
   √  Must change password is now false
 
 └ New Teacher - now allowed in
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 150B, 198ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 150B, 269ms]
   √  Status is 200 OK
   √  Returns a list
 
 □ 3. Users & password reset (Admin)
 └ Users - list (Admin)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.5kB, 468ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.5kB, 309ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  At least the 6 demo users
@@ -142,171 +142,171 @@ School Grading API
   √  New Teacher is in the list
 
 └ Users - list as Principal/VP (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [403 Forbidden, 202B, 535ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [403 Forbidden, 202B, 208ms]
   √  Status is 403 Forbidden
 
 └ Users - list without a token
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [401 Unauthorized, 128B, 173ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [401 Unauthorized, 128B, 226ms]
   √  Status is 401 Unauthorized
 
 └ Reset password - Admin resets the new Teacher
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/7 [200 OK, 275B, 351ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/7 [200 OK, 275B, 556ms]
   √  Status is 200 OK
   √  A new temporary password is returned
 
 └ Login - old password stops working after reset
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 338ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 427ms]
   √  Status is 401 Unauthorized
 
 └ Reset password - own account (not allowed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/1 [400 Bad Request, 212B, 180ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/1 [400 Bad Request, 212B, 230ms]
   √  Status is 400 Bad Request
   √  Error message mentions "Change Password"
 
 └ Reset password - user not found
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/99999 [404 Not Found, 184B, 181ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/reset-password/99999 [404 Not Found, 184B, 239ms]
   √  Status is 404 Not Found
 
 □ 4. Classes, tracker & students
 └ Overview - Admin
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 4.4kB, 299ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 4.4kB, 223ms]
   √  Status is 200 OK
   √  Response time under 3 seconds
   √  5 sections
   √  Each class has 5 subjects
 
 └ Overview - Teacher (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [403 Forbidden, 221B, 203ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [403 Forbidden, 221B, 302ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - Class Teacher Sania
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 3.41kB, 291ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 3.41kB, 271ms]
   √  Status is 200 OK
   √  Tracker lists the 5 subjects
   √  Each subject shows its teacher and progress
 
 └ Tracker 8-B - result card readiness per student
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 3.41kB, 195ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 3.41kB, 334ms]
   √  Status is 200 OK
   √  One readiness line per student
   √  A waiting card names the subject AND the teacher
   √  A ready card waits for nothing
 
 └ Tracker 9-A - not her class
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/tracker [403 Forbidden, 221B, 194ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/tracker [403 Forbidden, 221B, 261ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only the Class Teacher"
 
 └ Tracker - class not found
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/999/tracker [404 Not Found, 185B, 187ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/999/tracker [404 Not Found, 185B, 203ms]
   √  Status is 404 Not Found
 
 └ Publish 8-B - subjects still pending
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/publish [409 Conflict, 226B, 207ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/publish [409 Conflict, 226B, 343ms]
   √  Status is 409 Conflict
   √  Error message mentions "Still waiting for"
 
 └ Students of 8-B
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [200 OK, 491B, 200ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [200 OK, 491B, 344ms]
   √  Status is 200 OK
   √  At least 5 students
 
 └ Add student to 8-B
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [201 Created, 211B, 290ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [201 Created, 211B, 316ms]
   √  Status is 201 Created
   √  Roll number is padded to 06
 
 └ Add student - duplicate roll number
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [409 Conflict, 213B, 296ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [409 Conflict, 213B, 276ms]
   √  Status is 409 Conflict
   √  Error message mentions "already exists"
 
 └ Add student - empty name
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 205B, 190ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 205B, 213ms]
   √  Status is 400 Bad Request
   √  Error message mentions "required"
 
 └ Add student - 11-character numeric roll (00000000089)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 212B, 194ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 212B, 268ms]
   √  Status is 400 Bad Request
   √  Message says roll number is too long
 
 └ Add student - negative roll number
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 202B, 190ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/students [400 Bad Request, 202B, 311ms]
   √  Status is 400 Bad Request
   √  Message says roll number cannot be negative
 
 └ Students of 8-A - Subject Teacher (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/1/students [403 Forbidden, 251B, 184ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/1/students [403 Forbidden, 251B, 260ms]
   √  Status is 403 Forbidden
   √  Only the Class Teacher or Admin
 
 └ Add student to 8-A - Subject Teacher (not allowed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/1/students [403 Forbidden, 251B, 181ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/1/students [403 Forbidden, 251B, 214ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - submissions cleared after adding a student
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 5.25kB, 187ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 5.25kB, 302ms]
   √  Status is 200 OK
   √  No subject is "submitted" any more
 
 □ 5. Marks upload & update
 └ My subjects - Teacher Sania
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 1.99kB, 245ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 1.99kB, 272ms]
   √  Status is 200 OK
   √  Sania teaches 10 class-subjects
 
 └ My subjects - Admin (not a teacher)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [403 Forbidden, 197B, 176ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [403 Forbidden, 197B, 199ms]
   √  Status is 403 Forbidden
   √  Error message mentions "Only teachers"
 
 └ Marks of 8-B Chemistry
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 807B, 257ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 807B, 282ms]
   √  Status is 200 OK
   √  Max marks is 60
 
 └ Save marks - above the maximum (61/60)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 202B, 207ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 202B, 224ms]
   √  Status is 400 Bad Request
   √  Error message mentions "between 0 and 60"
 
 └ Submit marks - one student still empty
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 236B, 280ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 236B, 293ms]
   √  Status is 400 Bad Request
   √  Error message mentions "cannot submit"
 
 └ Submit marks - without the exam name (older app version, 400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 280B, 185ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [400 Bad Request, 280B, 290ms]
   √  Status is 400 Bad Request
   √  Says nothing was saved and to update the app
 
 └ Submit marks - for an exam that is no longer active (409 examChanged)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [409 Conflict, 372B, 213ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [409 Conflict, 372B, 236ms]
   √  Status is 409 Conflict
   √  code is examChanged
   √  Sends the current exam name
   √  Says nothing was saved
 
 └ Marks of 8-B Chemistry - the refused submits saved nothing
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 799B, 217ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 799B, 238ms]
   √  Status is 200 OK
   √  No mark was set to 39
   √  Still not submitted
 
 └ Submit marks - every student (success)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 178B, 663ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 178B, 343ms]
   √  Status is 200 OK
   √  Says submitted
 
 └ Marks of another teacher's subject
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/1/marks [403 Forbidden, 211B, 179ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/1/marks [403 Forbidden, 211B, 262ms]
   √  Status is 403 Forbidden
   √  Error message mentions "not assigned to you"
 
 □ 6. Result cards & delete student
 └ Result card - Sarah (Physics saved, not submitted yet)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/6/report-card [200 OK, 942B, 487ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/6/report-card [200 OK, 942B, 631ms]
   √  Status is 200 OK
   √  Not complete: Physics is only saved, not submitted
   √  Physics line shows the draft mark, marked as not submitted
@@ -317,7 +317,7 @@ School Grading API
   √  Has resultDate (null until the VP sets it)
 
 └ Result card - 9-A Saad (every subject submitted)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 187ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 253ms]
   √  Status is 200 OK
   √  Complete card has a percentage and a grade
   √  Every subject is submitted
@@ -325,602 +325,632 @@ School Grading API
   √  Class Teacher of 9-A may print / save PDF
 
 └ Result card - Ahmed (Physics still pending)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/7/report-card [200 OK, 945B, 188ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/7/report-card [200 OK, 945B, 298ms]
   √  Status is 200 OK
   √  Incomplete card has no grade yet
   √  Principal/VP can view but not print
 
 └ Result card - teacher of another class (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/6/report-card [403 Forbidden, 221B, 254ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/6/report-card [403 Forbidden, 221B, 217ms]
   √  Status is 403 Forbidden
 
 └ Delete student in 8-A - Subject Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/1 [403 Forbidden, 251B, 190ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/1 [403 Forbidden, 251B, 238ms]
   √  Status is 403 Forbidden
 
 └ Delete student - the one added earlier
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/26 [200 OK, 267B, 264ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/26 [200 OK, 267B, 318ms]
   √  Status is 200 OK
   √  Message names the class and the Class Teacher
   √  Says the student is removed from all subjects
 
 └ Marks of 8-B Chemistry - removal notice for subject teachers
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 959B, 216ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/9/marks [200 OK, 959B, 233ms]
   √  Status is 200 OK
   √  Deleted student is gone from the marks list
   √  Notice says the Class Teacher removed the student
 
 └ Delete student - not found
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/99999 [404 Not Found, 187B, 182ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/99999 [404 Not Found, 187B, 288ms]
   √  Status is 404 Not Found
 
 □ 7. Publish & lock results
 └ Publish 9-A - Class Teacher Maryam
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [200 OK, 180B, 208ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [200 OK, 180B, 317ms]
   √  Status is 200 OK
   √  Error message mentions "published"
 
 └ Overview - Cards Ready now counts 9-A
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 4.4kB, 191ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 4.4kB, 292ms]
   √  Status is 200 OK
   √  Cards Ready is at least 5
 
 └ Add student to locked 9-A
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/students [409 Conflict, 222B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/students [409 Conflict, 222B, 207ms]
   √  Status is 409 Conflict
   √  Error message mentions "published"
 
 └ Save marks in locked 9-A
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/12/marks [409 Conflict, 223B, 179ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/12/marks [409 Conflict, 223B, 205ms]
   √  Status is 409 Conflict
   √  Error message mentions "locked"
 
 └ Publish 9-A - not the Class Teacher
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [403 Forbidden, 212B, 182ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [403 Forbidden, 212B, 366ms]
   √  Status is 403 Forbidden
 
 └ Unpublish 9-A - Maryam (unlock again)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [200 OK, 182B, 194ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/3/publish [200 OK, 182B, 223ms]
   √  Status is 200 OK
   √  Error message mentions "unpublished"
 
 □ 8. Admin - classes & teachers
 └ Subjects - list (Admin)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/subjects [200 OK, 432B, 198ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/subjects [200 OK, 432B, 229ms]
   √  Status is 200 OK
   √  5 subjects
 
 └ Create class - by a Teacher (not allowed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [403 Forbidden, 203B, 190ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [403 Forbidden, 203B, 317ms]
   √  Status is 403 Forbidden
 
 └ Create class - Admin (Class 10 + subject teachers)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [201 Created, 573B, 264ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [201 Created, 573B, 279ms]
   √  Status is 201 Created
   √  Class name and section saved
   √  English -> Ahsan, Chemistry -> Sania
   √  No Class Teacher yet
 
 └ Create class - duplicate name (409)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 200B, 190ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 200B, 260ms]
   √  Status is 409 Conflict
   √  Message says it already exists
 
 └ Create class - section missing (400)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [400 Bad Request, 237B, 185ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [400 Bad Request, 237B, 204ms]
   √  Status is 400 Bad Request
 
 └ Create class - teacher already leads another class (409)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 226B, 197ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 226B, 225ms]
   √  Status is 409 Conflict
   √  Says Sania already leads 8-B
 
 └ Assign teachers - Admin (Class Teacher + change subjects)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 583B, 260ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 583B, 279ms]
   √  Status is 200 OK
   √  New teacher is now the Class Teacher
   √  Maths added (Maryam), Chemistry removed
 
 └ Login - new Teacher with the password from the reset
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 937B, 408ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 938B, 505ms]
   √  Status is 200 OK
   √  Must change password is true again
 
 └ Change password - new Teacher after the reset
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 364B, 618ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 364B, 558ms]
   √  Status is 200 OK
   √  Must change password is now false
 
 └ Publish new class - no students yet (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/publish [409 Conflict, 221B, 186ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/publish [409 Conflict, 221B, 278ms]
   √  Status is 409 Conflict
   √  Message: no students yet
 
 └ Assign teachers - remove both subjects of the new class (no marks yet)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 305B, 217ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 305B, 328ms]
   √  Status is 200 OK
   √  The class has no subjects now
 
 └ Publish new class - no subjects (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/publish [409 Conflict, 221B, 191ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/publish [409 Conflict, 221B, 209ms]
   √  Status is 409 Conflict
   √  Message: no subjects yet
 
 └ Assign teachers - put English (Ahsan) + Maths (Maryam) back
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 583B, 221ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [200 OK, 583B, 243ms]
   √  Status is 200 OK
   √  English + Maths are back with their teachers
 
 └ Assign teachers - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [403 Forbidden, 215B, 182ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6/assignments [403 Forbidden, 215B, 300ms]
   √  Status is 403 Forbidden
 
 └ Assign teachers - class not found (404)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/99999/assignments [404 Not Found, 185B, 183ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/99999/assignments [404 Not Found, 185B, 239ms]
   √  Status is 404 Not Found
 
 └ Assign teachers - remove a subject that has marks (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/assignments [409 Conflict, 234B, 197ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/assignments [409 Conflict, 234B, 353ms]
   √  Status is 409 Conflict
   √  Says the subject already has marks
 
 └ Tracker 8-B - unchanged after the refused change
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 184ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 383ms]
   √  Status is 200 OK
   √  Sania is still Class Teacher and English is still taught
 
 └ Edit class - Admin renames it and adds Physics (PUT /classes/{id})
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [200 OK, 719B, 216ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [200 OK, 719B, 346ms]
   √  Status is 200 OK
   √  Renamed to Class 11
   √  Physics added with Teacher Usman
   √  Other subjects kept
 
 └ Edit class - name already used by another class (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [409 Conflict, 195B, 193ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [409 Conflict, 195B, 305ms]
   √  Status is 409 Conflict
   √  Message: already exists
 
 └ Edit class - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [403 Forbidden, 201B, 180ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/6 [403 Forbidden, 201B, 220ms]
   √  Status is 403 Forbidden
 
 └ Edit user - Admin edits the new Teacher (PUT /users/{id})
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [200 OK, 374B, 251ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [200 OK, 374B, 319ms]
   √  Status is 200 OK
   √  Name changed, Login ID unchanged
   √  Still Class Teacher of the new class
 
 └ Overview - the new class shows Ali's subjects
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 192ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 233ms]
   √  Status is 200 OK
   √  Physics and Biology are taught by Ali
 
 └ Edit user - take away subjects that have marks (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/3 [409 Conflict, 312B, 195ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/3 [409 Conflict, 312B, 309ms]
   √  Status is 409 Conflict
   √  Message: already has marks
 
 └ Edit user - class already has a Class Teacher (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [409 Conflict, 208B, 205ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [409 Conflict, 208B, 230ms]
   √  Status is 409 Conflict
   √  Message: already has a Class Teacher
 
 └ Edit user - the Admin account (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/1 [400 Bad Request, 211B, 182ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/1 [400 Bad Request, 211B, 230ms]
   √  Status is 400 Bad Request
 
 └ Edit user - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [403 Forbidden, 202B, 176ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/7 [403 Forbidden, 202B, 323ms]
   √  Status is 403 Forbidden
 
 └ Tracker 8-B - Sania still teaches her subjects
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 202ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 226ms]
   √  Status is 200 OK
   √  Chemistry and Biology still Teacher Sania
 
 □ 9. Admin - subjects
 └ Create subject - Admin
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [201 Created, 222B, 209ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [201 Created, 222B, 236ms]
   √  Status is 201 Created
   √  Saved with its maximum marks
 
 └ Create subject - same name in CAPITALS (409)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [409 Conflict, 222B, 187ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [409 Conflict, 222B, 290ms]
   √  Status is 409 Conflict
   √  Message: already exists
 
 └ Create subject - empty name (400)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [400 Bad Request, 196B, 174ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [400 Bad Request, 196B, 208ms]
   √  Status is 400 Bad Request
   √  Message: required
 
 └ Create subject - maximum marks 0 (400)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [400 Bad Request, 212B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [400 Bad Request, 212B, 216ms]
   √  Status is 400 Bad Request
   √  Message: between 1 and 1000
 
 └ Create subject - by a Teacher (not allowed)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [403 Forbidden, 201B, 183ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/subjects [403 Forbidden, 201B, 357ms]
   √  Status is 403 Forbidden
 
 └ Edit subject - rename and change max marks (PUT)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [200 OK, 225B, 238ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [200 OK, 225B, 328ms]
   √  Status is 200 OK
   √  Renamed, out of 75
 
 └ Edit subject - rename to an existing subject (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [409 Conflict, 208B, 182ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [409 Conflict, 208B, 205ms]
   √  Status is 409 Conflict
   √  Message: A subject called English already exists
 
 └ Edit subject - max below a mark already given (409)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/1 [409 Conflict, 250B, 189ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/1 [409 Conflict, 250B, 235ms]
   √  Status is 409 Conflict
   √  Message: cannot be lower than
 
 └ Edit subject - not found (404)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/99999 [404 Not Found, 187B, 187ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/99999 [404 Not Found, 187B, 221ms]
   √  Status is 404 Not Found
 
 └ Edit subject - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [403 Forbidden, 202B, 176ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [403 Forbidden, 202B, 213ms]
   √  Status is 403 Forbidden
 
 └ Delete subject - taught in classes (409)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/1 [409 Conflict, 237B, 188ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/1 [409 Conflict, 237B, 295ms]
   √  Status is 409 Conflict
   √  Message: is taught in
 
 └ Delete subject - by a Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [403 Forbidden, 204B, 176ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [403 Forbidden, 204B, 252ms]
   √  Status is 403 Forbidden
 
 └ Delete subject - unused subject (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [200 OK, 205B, 213ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/subjects/6 [200 OK, 205B, 443ms]
   √  Status is 200 OK
   √  Message: was deleted
 
 └ Subjects - back to the 5 school subjects
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/subjects [200 OK, 432B, 179ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/subjects [200 OK, 432B, 292ms]
   √  Status is 200 OK
   √  5 subjects
 
 □ 10. Admin - soft & hard delete
 └ Register - a Teacher to delete (Admin)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 281B, 362ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 281B, 1567ms]
   √  Status is 201 Created
 
 └ Login - the Teacher to delete
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 924B, 335ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 924B, 1552ms]
   √  Status is 200 OK
 
 └ SoftDeleteById user - by a Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [403 Forbidden, 204B, 189ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [403 Forbidden, 204B, 391ms]
   √  Status is 403 Forbidden
 
 └ SoftDeleteById user - own Admin account (400)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=1 [400 Bad Request, 206B, 177ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=1 [400 Bad Request, 206B, 265ms]
   √  Status is 400 Bad Request
   √  Message mentions "your own account"
 
 └ SoftDeleteById user - Teacher who still has a class + subjects (409)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=3 [409 Conflict, 273B, 207ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=3 [409 Conflict, 273B, 465ms]
   √  Status is 409 Conflict
   √  Message mentions "Class Teacher of Class 8 - B"
 
 └ SoftDeleteById user - not found (404)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=99999 [404 Not Found, 184B, 179ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=99999 [404 Not Found, 184B, 576ms]
   √  Status is 404 Not Found
 
 └ SoftDeleteById user - Admin deletes the Teacher (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [200 OK, 187B, 207ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [200 OK, 187B, 590ms]
   √  Status is 200 OK
   √  Message mentions "was deleted"
 
 └ Users - list no longer shows the deleted Teacher
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.52kB, 181ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.52kB, 465ms]
   √  Status is 200 OK
   √  Deleted Teacher is hidden
   √  Sania is still listed
 
 └ Login - deleted Teacher cannot log in (401)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 175ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [401 Unauthorized, 201B, 268ms]
   √  Status is 401 Unauthorized
   √  No token is given
 
 └ Old token of the deleted Teacher stops working (401)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [401 Unauthorized, 192B, 181ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [401 Unauthorized, 192B, 289ms]
   √  Status is 401 Unauthorized
 
 └ SoftDeleteById user - already deleted (404)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [404 Not Found, 184B, 184ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [404 Not Found, 184B, 421ms]
   √  Status is 404 Not Found
 
 └ GetDeleted users - Admin sees the deleted Teacher
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [200 OK, 355B, 184ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [200 OK, 355B, 482ms]
   √  Status is 200 OK
   √  Still stored in the database
 
 └ GetDeleted users - by a Teacher (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [403 Forbidden, 209B, 175ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [403 Forbidden, 209B, 370ms]
   √  Status is 403 Forbidden
 
 └ RestoreById user - Admin restores the Teacher (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [200 OK, 209B, 193ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [200 OK, 209B, 388ms]
   √  Status is 200 OK
   √  Message mentions "was restored"
 
 └ Users - restored Teacher is listed again
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.73kB, 208ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users [200 OK, 1.73kB, 396ms]
   √  Status is 200 OK
   √  Restored Teacher is back
 
 └ Login - restored Teacher can log in again
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 924B, 352ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 923B, 2.2s]
   √  Status is 200 OK
 
 └ RestoreById user - not deleted (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [400 Bad Request, 199B, 183ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [400 Bad Request, 199B, 309ms]
   √  Status is 400 Bad Request
   √  Message mentions "is not deleted"
 
 └ RestoreById user - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [403 Forbidden, 205B, 175ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/users/RestoreById?id=8 [403 Forbidden, 205B, 294ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById user - by a Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [403 Forbidden, 216B, 179ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [403 Forbidden, 216B, 283ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById user - Teacher with marks and subjects (409)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=3 [409 Conflict, 337B, 200ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=3 [409 Conflict, 337B, 389ms]
   √  Status is 409 Conflict
   √  Message mentions "Keep the account soft-deleted"
 
 └ HardDeleteById user - own Admin account (400)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=1 [400 Bad Request, 206B, 176ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=1 [400 Bad Request, 206B, 246ms]
   √  Status is 400 Bad Request
   √  Message mentions "your own account"
 
 └ SoftDeleteById user - delete the Teacher again
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [200 OK, 187B, 204ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=8 [200 OK, 187B, 287ms]
   √  Status is 200 OK
 
 └ HardDeleteById user - Admin removes the Teacher for ever (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [200 OK, 199B, 196ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [200 OK, 199B, 313ms]
   √  Status is 200 OK
   √  Message mentions "permanently deleted"
 
 └ GetDeleted users - gone for ever after the hard delete
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [200 OK, 150B, 180ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/users/GetDeleted [200 OK, 150B, 263ms]
   √  Status is 200 OK
   √  Not in the database any more
 
 └ HardDeleteById user - already gone (404)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [404 Not Found, 184B, 180ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=8 [404 Not Found, 184B, 281ms]
   √  Status is 404 Not Found
 
 └ Create class - a class to delete (Chemistry -> Sania)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [201 Created, 435B, 215ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [201 Created, 435B, 344ms]
   √  Status is 201 Created
 
 └ Add student to the class to delete
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/7/students [201 Created, 214B, 216ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/7/students [201 Created, 214B, 265ms]
   √  Status is 201 Created
 
 └ My subjects - Sania sees the new class
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 2.19kB, 264ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 2.19kB, 313ms]
   √  Status is 200 OK
   √  New class is in her list
 
 └ SoftDeleteById class - by a Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=7 [403 Forbidden, 203B, 179ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=7 [403 Forbidden, 203B, 210ms]
   √  Status is 403 Forbidden
 
 └ SoftDeleteById class - not found (404)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=99999 [404 Not Found, 185B, 188ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=99999 [404 Not Found, 185B, 216ms]
   √  Status is 404 Not Found
 
 └ SoftDeleteById class - Admin deletes the class (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=7 [200 OK, 239B, 198ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/SoftDeleteById?id=7 [200 OK, 239B, 292ms]
   √  Status is 200 OK
   √  Message mentions "students and marks are kept"
 
 └ Overview - deleted class is hidden
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 200ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 252ms]
   √  Status is 200 OK
   √  Deleted class is not listed
 
 └ My subjects - Sania no longer sees the deleted class
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 2.01kB, 240ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/mine [200 OK, 2.01kB, 279ms]
   √  Status is 200 OK
   √  Deleted class left her list
 
 └ Tracker - deleted class (404)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/7/tracker [404 Not Found, 185B, 185ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/7/tracker [404 Not Found, 185B, 203ms]
   √  Status is 404 Not Found
 
 └ Result card - student of the deleted class (404)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/27/report-card [404 Not Found, 187B, 179ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/27/report-card [404 Not Found, 187B, 259ms]
   √  Status is 404 Not Found
 
 └ Create class - same name as the deleted class (409)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 305B, 183ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes [409 Conflict, 305B, 208ms]
   √  Status is 409 Conflict
   √  Message mentions "was deleted earlier"
 
 └ GetDeleted classes - Admin sees the deleted class
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [200 OK, 432B, 212ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [200 OK, 432B, 265ms]
   √  Status is 200 OK
   √  Still stored with its student and subject
 
 └ GetDeleted classes - by a Teacher (not allowed)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [403 Forbidden, 208B, 175ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [403 Forbidden, 208B, 198ms]
   √  Status is 403 Forbidden
 
 └ RestoreById class - Admin restores the class (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/RestoreById?id=7 [200 OK, 240B, 215ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/RestoreById?id=7 [200 OK, 240B, 322ms]
   √  Status is 200 OK
   √  Message mentions "was restored"
 
 └ Overview - restored class is listed again
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.42kB, 189ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.42kB, 228ms]
   √  Status is 200 OK
   √  Restored class is back
 
 └ RestoreById class - not deleted (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/RestoreById?id=7 [400 Bad Request, 202B, 179ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/RestoreById?id=7 [400 Bad Request, 202B, 228ms]
   √  Status is 400 Bad Request
   √  Message mentions "is not deleted"
 
 └ HardDeleteById class - by a Teacher (not allowed)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [403 Forbidden, 215B, 179ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [403 Forbidden, 215B, 233ms]
   √  Status is 403 Forbidden
 
 └ HardDeleteById class - 8-B has marks (409)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=2 [409 Conflict, 270B, 193ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=2 [409 Conflict, 270B, 221ms]
   √  Status is 409 Conflict
   √  Message mentions "keep it soft-deleted"
 
 └ Tracker 8-B - still there after the refused hard delete
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 194ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/2/tracker [200 OK, 4.24kB, 213ms]
   √  Status is 200 OK
 
 └ HardDeleteById class - Admin removes the class for ever (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [200 OK, 202B, 219ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [200 OK, 202B, 257ms]
   √  Status is 200 OK
   √  Message mentions "permanently deleted"
 
 └ GetDeleted classes - gone for ever after the hard delete
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [200 OK, 150B, 179ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes/GetDeleted [200 OK, 150B, 219ms]
   √  Status is 200 OK
   √  Not in the database any more
 
 └ HardDeleteById class - already gone (404)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [404 Not Found, 185B, 182ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/classes/HardDeleteById?id=7 [404 Not Found, 185B, 239ms]
   √  Status is 404 Not Found
 
 □ 11. Result Date & notifications
 └ Login - Teacher Usman (Physics, Class Teacher of 9-B)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 915B, 362ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 916B, 409ms]
   √  Status is 200 OK
 
 └ Login - Teacher Ahsan (teaches English in 8-B)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 916B, 343ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 914B, 491ms]
   √  Status is 200 OK
 
 └ Result Date - Teacher can view it
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 311B, 230ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 311B, 453ms]
   √  Status is 200 OK
   √  Has the school's today
   √  Has resultDate + daysRemaining
   √  Has examName: Final Term (default)
 
 └ Result Date - without a token (401)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [401 Unauthorized, 128B, 263ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [401 Unauthorized, 128B, 218ms]
   √  Status is 401 Unauthorized
 
 └ Set Result Date - by a Teacher (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [403 Forbidden, 217B, 437ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [403 Forbidden, 217B, 270ms]
   √  Status is 403 Forbidden
   √  Message mentions "Only the Principal / VP"
 
 └ Set Result Date - by the Admin (not allowed)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [403 Forbidden, 217B, 175ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [403 Forbidden, 217B, 295ms]
   √  Status is 403 Forbidden
   √  Message mentions "Only the Principal / VP"
 
 └ Set Result Date - date in the past (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [400 Bad Request, 209B, 176ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [400 Bad Request, 209B, 228ms]
   √  Status is 400 Bad Request
   √  Message mentions "cannot be in the past"
 
 └ Set Result Date - VP sets it 7 days ahead (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 348B, 703ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 348B, 388ms]
   √  Status is 200 OK
   √  7 days remaining
   √  Saved by VP Sarah
 
+└ Set Result Date - stale date from another session (409, nothing saved)
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [409 Conflict, 378B, 267ms]
+  √  Status is 409 Conflict
+  √  Code is resultDateChanged
+  √  Sends the current date back
+  √  Message says nothing was saved
+
+└ Set Result Date - without expectedResultDate (400)
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [400 Bad Request, 358B, 201ms]
+  √  Status is 400 Bad Request
+  √  Message mentions expectedResultDate
+
+└ Result Date - still 7 days ahead after the refused saves
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 345B, 222ms]
+  √  Status is 200 OK
+  √  Still 7 days remaining
+  √  Exam name untouched (Final Term)
+
 └ Result Date - Teacher sees the new date
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 346B, 184ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 345B, 217ms]
   √  Status is 200 OK
   √  7 days remaining
   √  Exam name unchanged by setting the date (Final Term)
 
 └ Exam name - VP sees it with the counts for the rename warning
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 346B, 198ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 345B, 212ms]
   √  Status is 200 OK
   √  examName is Final Term
   √  marksCount + publishedClassCount are numbers
   √  Marks exist, so a rename relabels them
 
 └ Exam name - by a Teacher (403)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [403 Forbidden, 215B, 179ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [403 Forbidden, 215B, 250ms]
   √  Status is 403 Forbidden
   √  Message: only the Principal / VP can set the exam name
 
 └ Exam name - by the Admin (403)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [403 Forbidden, 215B, 176ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [403 Forbidden, 215B, 225ms]
   √  Status is 403 Forbidden
   √  Message: only the Principal / VP can set the exam name
 
 └ Exam name - without a token (401)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [401 Unauthorized, 128B, 176ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [401 Unauthorized, 128B, 236ms]
   √  Status is 401 Unauthorized
 
 └ Exam name - blank (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 197B, 178ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 197B, 279ms]
   √  Status is 400 Bad Request
   √  JSON message: Exam name cannot be empty.
 
 └ Exam name - missing (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 197B, 183ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 197B, 198ms]
   √  Status is 400 Bad Request
   √  JSON message: Exam name cannot be empty.
 
 └ Exam name - 101 characters (400)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 211B, 184ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 211B, 267ms]
   √  Status is 400 Bad Request
   √  JSON message: Exam name can be at most 100 characters.
 
 └ Exam name - still Final Term after the refused changes
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 346B, 186ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 345B, 219ms]
   √  Status is 200 OK
   √  examName is still Final Term
 
 └ Exam name - VP sets a custom name of exactly 100 characters (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 438B, 206ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 438B, 299ms]
   √  Status is 200 OK
   √  Saved with all 100 characters
 
 └ Exam name - VP sets a custom name, spaces trimmed (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 360B, 210ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 360B, 305ms]
   √  Status is 200 OK
   √  Trimmed: Winter Assessment 2026
 
 └ Exam name - VP sets the preset Pre-Board Exams (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 352B, 211ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 353B, 356ms]
   √  Status is 200 OK
   √  examName is Pre-Board Exams
   √  Result Date did not change
   √  Still 7 days remaining
   √  Saved by VP Sarah
 
+└ Exam name - VP renames from an outdated name, e.g. a second tab (409 examChanged)
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [409 Conflict, 388B, 220ms]
+  √  Status is 409 Conflict
+  √  code is examChanged
+  √  examName is the current exam: Pre-Board Exams
+  √  Message says nothing was renamed
+
+└ Exam name - without the name the VP saw (400)
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [400 Bad Request, 321B, 228ms]
+  √  Status is 400 Bad Request
+  √  Message names expectedExamName
+
 └ Exam name - Teacher sees Pre-Board Exams and the same Result Date
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 351B, 184ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 351B, 234ms]
   √  Status is 200 OK
   √  examName is Pre-Board Exams
   √  Result Date unchanged
 
 └ Result card - shows the active exam and the Result Date
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 949B, 183ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 949B, 212ms]
   √  Status is 200 OK
   √  examName is Pre-Board Exams
   √  resultDate is the date the VP set
 
 └ Notifications - 7 days left: deadline_one_week for Usman
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 655B, 292ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 655B, 319ms]
   √  Status is 200 OK
   √  daysRemaining is 7
   √  Exactly one deadline_one_week for today
@@ -932,18 +962,18 @@ School Grading API
   √  Text: marks for Pre-Board Exams
 
 └ Notifications - again: no duplicate one-week reminder
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 653B, 217ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 653B, 303ms]
   √  Status is 200 OK
   √  Still exactly one deadline_one_week today (no duplicate)
 
 └ Set Result Date - VP moves it to 4 days ahead
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 353B, 200ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 353B, 224ms]
   √  Status is 200 OK
   √  4 days remaining
   √  Exam name unchanged by the new date
 
 └ Notifications - 4 days left: deadline_daily for Usman
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.06kB, 216ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.06kB, 261ms]
   √  Status is 200 OK
   √  daysRemaining is 4
   √  Exactly one deadline_daily for today
@@ -953,12 +983,12 @@ School Grading API
   √  Text: 4 days left to submit marks for Pre-Board Exams
 
 └ Set Result Date - VP moves it to 2 days ahead
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 353B, 196ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 353B, 274ms]
   √  Status is 200 OK
   √  2 days remaining
 
 └ Notifications - 2 days left: URGENT deadline_urgent for Usman
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.5kB, 219ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.5kB, 246ms]
   √  Status is 200 OK
   √  daysRemaining is 2
   √  Exactly one deadline_urgent for today
@@ -969,18 +999,18 @@ School Grading API
   √  Text: 2 days remaining to submit marks for Pre-Board Exams
 
 └ Notifications - again: no duplicate urgent reminder
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.49kB, 207ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.49kB, 250ms]
   √  Status is 200 OK
   √  Still exactly one deadline_urgent today (no duplicate)
 
 └ Exam name - VP renames it to Mock Exams while reminders exist (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 348B, 204ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 347B, 282ms]
   √  Status is 200 OK
   √  examName is Mock Exams
   √  Still 2 days remaining
 
 └ Notifications - a reminder already sent keeps its text
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.49kB, 211ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.49kB, 820ms]
   √  Status is 200 OK
   √  Inbox has the new examName: Mock Exams
   √  Old reminder still says Pre-Board Exams
@@ -988,24 +1018,24 @@ School Grading API
   √  Still one urgent reminder today
 
 └ Notifications - VP gets no deadline reminders
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 244B, 190ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 244B, 420ms]
   √  Status is 200 OK
   √  No deadline_* items
 
 └ Register - Notice Teacher with ONE subject (Biology 9-C)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 287B, 368ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/register [201 Created, 287B, 493ms]
   √  Status is 201 Created
 
 └ Login - Notice Teacher (temporary password)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 934B, 331ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/login [200 OK, 935B, 373ms]
   √  Status is 200 OK
 
 └ Change password - Notice Teacher
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 360B, 495ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/auth/change-password [200 OK, 360B, 727ms]
   √  Status is 200 OK
 
 └ Notifications - Notice Teacher has a pending subject: urgent reminder
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 630B, 232ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 630B, 305ms]
   √  Status is 200 OK
   √  daysRemaining is 2
   √  Exactly one deadline_urgent for today
@@ -1015,86 +1045,86 @@ School Grading API
   √  New reminder names the current exam: Mock Exams
 
 └ Marks of Biology 9-C (Notice Teacher)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 740B, 196ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 740B, 237ms]
   √  Status is 200 OK
   √  Class has students
   √  Marks are for the active exam: Mock Exams
 
 └ Submit marks - Notice Teacher submits ALL marks
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 178B, 246ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 178B, 420ms]
   √  Status is 200 OK
   √  Message mentions "Marks submitted"
 
 └ Notifications - after the final submit: no unread deadline reminders
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 627B, 199ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 627B, 243ms]
   √  Status is 200 OK
   √  All deadline_* reminders are read
   √  Unread count is 0
 
 └ Set Result Date - VP moves it to 5 days ahead
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 348B, 199ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 348B, 238ms]
   √  Status is 200 OK
   √  5 days remaining
 
 └ Notifications - everything submitted: 0 new deadline reminders
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 627B, 206ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 627B, 310ms]
   √  Status is 200 OK
   √  No deadline_daily created (strict suppression)
   √  No unread deadline reminders
 
 └ Remind - Class Teacher Sania nudges Usman for Physics 8-B (201)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [201 Created, 217B, 234ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [201 Created, 217B, 252ms]
   √  Status is 201 Created
   √  Message mentions "Reminder sent to Teacher Usman for Physics"
 
 └ Remind - same subject again while unread (429)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [429 Too Many Requests, 272B, 188ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [429 Too Many Requests, 272B, 211ms]
   √  Status is 429 Too Many Requests
   √  Message mentions "has not read it yet"
 
 └ Marks of English 8-B (Ahsan)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/6/marks [200 OK, 934B, 221ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/6/marks [200 OK, 934B, 296ms]
   √  Status is 200 OK
   √  Every student has a mark
 
 └ Submit marks - Ahsan submits English 8-B
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/6/marks [200 OK, 178B, 222ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/6/marks [200 OK, 178B, 255ms]
   √  Status is 200 OK
   √  Message mentions "Marks submitted"
 
 └ Remind - subject already submitted (409)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [409 Conflict, 214B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [409 Conflict, 214B, 284ms]
   √  Status is 409 Conflict
   √  Message mentions "Marks for English have already been submitted"
 
 └ Remind - own subject (400)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [400 Bad Request, 216B, 180ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [400 Bad Request, 216B, 313ms]
   √  Status is 400 Bad Request
   √  Message mentions "your own subject"
 
 └ Remind - Class Teacher of ANOTHER class (403)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 179ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 204ms]
   √  Status is 403 Forbidden
   √  Message mentions "Only the Class Teacher of Class 8 - B"
 
 └ Remind - subject teacher of that class (403)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 187ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 237ms]
   √  Status is 403 Forbidden
 
 └ Remind - by the VP (403)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 182ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 215ms]
   √  Status is 403 Forbidden
 
 └ Remind - by the Admin (403)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 179ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [403 Forbidden, 243B, 220ms]
   √  Status is 403 Forbidden
 
 └ Remind - assignment not found (404)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [404 Not Found, 190B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [404 Not Found, 190B, 226ms]
   √  Status is 404 Not Found
 
 └ Notifications - Usman receives the Class Teacher reminder
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.87kB, 223ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.87kB, 270ms]
   √  Status is 200 OK
   √  Reminder is in Usman's list
   √  Type class_teacher_reminder
@@ -1105,102 +1135,102 @@ School Grading API
   √  Newest first
 
 └ Mark as read - someone else's notification (404)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/5/read [404 Not Found, 192B, 186ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/5/read [404 Not Found, 192B, 208ms]
   √  Status is 404 Not Found
 
 └ Mark as read - Usman reads the reminder
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/5/read [200 OK, 193B, 201ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/5/read [200 OK, 193B, 268ms]
   √  Status is 200 OK
   √  Returns the new unread count
 
 └ Notifications - the reminder is now read
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.87kB, 213ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 1.87kB, 339ms]
   √  Status is 200 OK
   √  isRead = true
 
 └ Remind - allowed again once the last one was read (201)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [201 Created, 217B, 194ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/notifications/remind [201 Created, 217B, 276ms]
   √  Status is 201 Created
 
 └ Mark all read - Usman
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/read-all [200 OK, 211B, 199ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/read-all [200 OK, 211B, 372ms]
   √  Status is 200 OK
   √  Unread count 0
 
 └ Notifications - Usman has 0 unread
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 2.22kB, 209ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [200 OK, 2.22kB, 299ms]
   √  Status is 200 OK
   √  Unread count 0
 
 └ Mark as read - not found (404)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/99999/read [404 Not Found, 192B, 178ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/notifications/99999/read [404 Not Found, 192B, 204ms]
   √  Status is 404 Not Found
 
 └ Notifications - without a token (401)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [401 Unauthorized, 128B, 171ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/notifications [401 Unauthorized, 128B, 268ms]
   √  Status is 401 Unauthorized
 
 └ Clean up - Notice Teacher clears the Biology 9-C marks
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 197B, 208ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/25/marks [200 OK, 197B, 317ms]
   √  Status is 200 OK
 
 └ Clean up - remember the Class Teacher of 9-C
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 187ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/classes [200 OK, 5.13kB, 221ms]
   √  Status is 200 OK
   √  Class 9 - C found
 
 └ Clean up - Biology 9-C goes back to Sania
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/5/assignments [200 OK, 977B, 239ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/classes/5/assignments [200 OK, 977B, 419ms]
   √  Status is 200 OK
 
 └ Clean up - soft-delete the Notice Teacher
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=9 [200 OK, 189B, 194ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/SoftDeleteById?id=9 [200 OK, 189B, 316ms]
   √  Status is 200 OK
 
 └ Clean up - hard-delete the Notice Teacher (their notifications go too)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=9 [200 OK, 201B, 203ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/users/HardDeleteById?id=9 [200 OK, 201B, 323ms]
   √  Status is 200 OK
   √  Message mentions "permanently deleted"
 
 └ Clean up - VP clears the Result Date
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 343B, 195ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 342B, 316ms]
   √  Status is 200 OK
   √  Result Date is empty again
 
 └ Clean up - VP sets the exam back to Final Term
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 343B, 207ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 343B, 239ms]
   √  Status is 200 OK
   √  examName is Final Term again
   √  Result Date stays cleared
 
 □ 12. Performance Review
 └ Card - Saad (9-A Class Teacher Maryam): review fields + canWriteReview
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 185ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 407ms]
   √  Status is 200 OK
   √  has aiReview, aiReviewSource, aiReviewUpdatedAt
   √  Class Teacher may write the review
 
 └ Card - Saad (VP): may write the review, cannot print
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 937B, 182ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 937B, 328ms]
   √  Status is 200 OK
   √  canWriteReview true, canPrint false
 
 └ Write review - no token (401)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [401 Unauthorized, 128B, 171ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [401 Unauthorized, 128B, 196ms]
   √  Status is 401 Unauthorized
 
 └ Write review - subject teacher Usman, not 9-A Class Teacher (403)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [403 Forbidden, 271B, 181ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [403 Forbidden, 271B, 247ms]
   √  Status is 403 Forbidden
   √  JSON message names who may
 
 └ Write review - unknown student (404)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/999999/ai-review [404 Not Found, 187B, 178ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/999999/ai-review [404 Not Found, 187B, 324ms]
   √  Status is 404 Not Found
   √  JSON message
 
 └ Write review - Saad by Class Teacher Maryam (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 242ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 288ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1209,17 +1239,17 @@ School Grading API
   √  about Saad, with his real total when it is the automated summary
 
 └ Card - Saad: the SAVED review is returned (GET writes nothing)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 1.21kB, 187ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 1.21kB, 359ms]
   √  Status is 200 OK
   √  same text, source and time as saved
 
 └ Card - Saad again (VP): still the same saved time
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 1.21kB, 186ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 1.21kB, 226ms]
   √  Status is 200 OK
   √  not regenerated by a GET
 
 └ Write review - Saad by the VP (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 208ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 266ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1228,7 +1258,7 @@ School Grading API
   √  about Saad, with his real total when it is the automated summary
 
 └ Write review - Saad by the Admin (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 221ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 272ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1237,26 +1267,26 @@ School Grading API
   √  about Saad, with his real total when it is the automated summary
 
 └ Usman reads Physics 9-A marks (to change Saad's mark)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 746B, 207ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 746B, 241ms]
   √  Status is 200 OK
   √  Saad has a Physics mark
 
 └ Usman changes Saad's Physics mark (final submit, 200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 178B, 222ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 178B, 243ms]
   √  Status is 200 OK
 
 └ Card - Saad: the changed mark cleared the review
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 199ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 209ms]
   √  Status is 200 OK
   √  The mark change cleared the saved review (all three fields)
   √  the card shows the new mark
 
 └ Usman puts Saad's Physics mark back (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 178B, 240ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/13/marks [200 OK, 178B, 262ms]
   √  Status is 200 OK
 
 └ Write review - Saad again after the mark change (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 219ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 299ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1265,25 +1295,25 @@ School Grading API
   √  about Saad, with his real total when it is the automated summary
 
 └ VP reads the active exam name
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 341B, 183ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/settings/result-date [200 OK, 341B, 227ms]
   √  Status is 200 OK
 
 └ VP renames the exam (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 350B, 214ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 350B, 246ms]
   √  Status is 200 OK
 
 └ Card - Saad: the exam rename cleared the review
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 943B, 188ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 943B, 430ms]
   √  Status is 200 OK
   √  The exam rename cleared the saved review (all three fields)
   √  the card shows the new exam
 
 └ VP sets the exam name back (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 343B, 215ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/settings/exam-name [200 OK, 343B, 234ms]
   √  Status is 200 OK
 
 └ Write review - Saad before the subject change (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 224ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/11/ai-review [200 OK, 540B, 249ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1292,34 +1322,34 @@ School Grading API
   √  about Saad, with his real total when it is the automated summary
 
 └ Admin raises Biology's maximum to 61 (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/5 [200 OK, 202B, 237ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/5 [200 OK, 202B, 280ms]
   √  Status is 200 OK
 
 └ Card - Saad: the subject change cleared the review
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 183ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/11/report-card [200 OK, 936B, 226ms]
   √  Status is 200 OK
   √  The subject change cleared the saved review (all three fields)
   √  the card shows the new maximum
 
 └ Admin puts Biology's maximum back to 60 (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/5 [200 OK, 202B, 245ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/subjects/5 [200 OK, 202B, 276ms]
   √  Status is 200 OK
 
 └ Admin adds a new (real, non-demo) student to 9-C (201)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/5/students [201 Created, 221B, 198ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/classes/5/students [201 Created, 221B, 270ms]
   √  Status is 201 Created
 
 └ Write review - new student with no marks (400)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/28/ai-review [400 Bad Request, 291B, 214ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/28/ai-review [400 Bad Request, 291B, 326ms]
   √  Status is 400 Bad Request
   √  clear JSON message
 
 └ Usman saves one Physics 9-C draft mark for the new student (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/23/marks [200 OK, 197B, 207ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/23/marks [200 OK, 197B, 231ms]
   √  Status is 200 OK
 
 └ Write review - new student: always the automated summary, never the AI service (200)
-  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/28/ai-review [200 OK, 715B, 216ms]
+  POST https://school-grading-api-bcgi.azurewebsites.net/api/students/28/ai-review [200 OK, 715B, 317ms]
   √  Status is 200 OK
   √  source is "ai" or "fallback"
   √  3 plain sentences, 40-1000 characters, no markdown or placeholder
@@ -1330,20 +1360,20 @@ School Grading API
   √  provisional: draft marks only, no percentage or grade
 
 └ Card - new student: the saved automated summary
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/28/report-card [200 OK, 1.35kB, 183ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/28/report-card [200 OK, 1.35kB, 217ms]
   √  Status is 200 OK
   √  Automated Summary saved
 
 └ Clean up - Usman clears the draft mark (200)
-  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/23/marks [200 OK, 197B, 207ms]
+  PUT https://school-grading-api-bcgi.azurewebsites.net/api/assignments/23/marks [200 OK, 197B, 250ms]
   √  Status is 200 OK
 
 └ Clean up - Admin deletes the new student (200)
-  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/28 [200 OK, 269B, 206ms]
+  DELETE https://school-grading-api-bcgi.azurewebsites.net/api/students/28 [200 OK, 269B, 222ms]
   √  Status is 200 OK
 
 └ Card - deleted student (404)
-  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/28/report-card [404 Not Found, 187B, 180ms]
+  GET https://school-grading-api-bcgi.azurewebsites.net/api/students/28/report-card [404 Not Found, 187B, 202ms]
   √  Status is 404 Not Found
 
 ┌─────────────────────────┬────────────────────┬────────────────────┐
@@ -1351,17 +1381,17 @@ School Grading API
 ├─────────────────────────┼────────────────────┼────────────────────┤
 │              iterations │                  1 │                  0 │
 ├─────────────────────────┼────────────────────┼────────────────────┤
-│                requests │                257 │                  0 │
+│                requests │                262 │                  0 │
 ├─────────────────────────┼────────────────────┼────────────────────┤
-│            test-scripts │                257 │                  0 │
+│            test-scripts │                262 │                  0 │
 ├─────────────────────────┼────────────────────┼────────────────────┤
-│      prerequest-scripts │                 16 │                  0 │
+│      prerequest-scripts │                 19 │                  0 │
 ├─────────────────────────┼────────────────────┼────────────────────┤
-│              assertions │                561 │                  0 │
+│              assertions │                576 │                  0 │
 ├─────────────────────────┴────────────────────┴────────────────────┤
-│ total run duration: 1m 20.5s                                      │
+│ total run duration: 1m 44.7s                                      │
 ├───────────────────────────────────────────────────────────────────┤
-│ total data received: 120.94kB (approx)                            │
+│ total data received: 121.96kB (approx)                            │
 ├───────────────────────────────────────────────────────────────────┤
-│ average response time: 228ms [min: 171ms, max: 739ms, s.d.: 88ms] │
+│ average response time: 315ms [min: 196ms, max: 2.2s, s.d.: 191ms] │
 └───────────────────────────────────────────────────────────────────┘
