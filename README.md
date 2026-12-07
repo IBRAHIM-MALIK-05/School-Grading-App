@@ -101,13 +101,22 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
     Summary, never a 500. Incomplete or draft marks give a *provisional* review without a
     percentage or grade.
   - A saved review is cleared when a mark, the exam name, a subject or a class's subjects
-    change; if that happens while a review is being written, nothing is saved (409, try again).
+    change; if that happens while a review is being written, nothing is saved (409
+    `reviewInputsChanged`): the app then loads the result card again, so the cleared review
+    and its badge disappear and the current marks show. An open result card is also loaded
+    again when the app / browser tab becomes active again, and with its Refresh button.
+  - The AI answer is checked before it is saved: three sentences - the strongest subject (any
+    overall total / grade goes here), the lowest-percentage subject to improve or the consistent
+    strength, and a short encouraging closing with no numbers or grade. Anything else = the
+    Automated Summary.
+- **Admin:** *Admin Panel > Classes > View Results* opens a class's status and each student's
+  result card (view and Generate / Regenerate Review; printing stays with the Class Teacher).
 
 | Endpoint | Who | What it does |
 |---|---|---|
 | `GET /api/settings/result-date` | everyone | date, days left, the school's "today" (Pakistan time), `examName` |
-| `PUT /api/settings/result-date` | VP only | `{ "resultDate": "2026-12-03" }` or `null` to clear |
-| `PUT /api/settings/exam-name` | VP only | `{ "examName": "Pre-Board Exams" }`: trimmed, 1–100 characters; the Result Date stays |
+| `PUT /api/settings/result-date` | VP only | `{ "resultDate": "2026-12-03", "expectedResultDate": null }` (`resultDate` `null` = clear). `expectedResultDate` = the date the VP saw, `null` = not set (required: missing = 400); changed meanwhile in another session = 409 `resultDateChanged` with the current date, nothing saved (the check compares values: a date changed and then changed back to the one the VP saw is accepted); the exam name is never changed here |
+| `PUT /api/settings/exam-name` | VP only | `{ "examName": "Pre-Board Exams", "expectedExamName": "Final Term" }`: trimmed, 1–100 characters; the Result Date stays. `expectedExamName` = the name the VP saw (required); renamed meanwhile in another session = 409 `examChanged` with the current name, nothing changed |
 | `GET /api/notifications` | everyone | runs the deadline check (teachers), then `{ unreadCount, resultDate, daysRemaining, items }` |
 | `POST /api/notifications/remind` | Class Teacher of that class | `{ "assignmentId": 8, "message": "optional note" }` → 201 |
 | `PUT /api/notifications/{id}/read` | owner | mark one as read (someone else's = 404) |
@@ -160,7 +169,7 @@ First time only (creates the tables + demo data): Visual Studio → *Package Man
 ## Test the API (Postman / Newman)
 - Local: with the API running, double-click `postman/run_tests_local.cmd`.
 - Azure: double-click `postman/run_tests_azure.cmd` (wakes the server up first).
-- Both run 257 requests / 561 tests and write an HTML report to `postman/reports/`
+- Both run 262 requests / 576 tests and write an HTML report to `postman/reports/`
   (login tokens are removed from the report by `postman/redact_tokens.js`).
   Or import the JSON files in `postman/` into the Postman app and pick the *Local* or *Azure* environment.
 - Afterwards, reset the cloud data: `python tools/azure/import_to_azure.py --reset`.
@@ -179,6 +188,13 @@ flutter run -d chrome
 The server address is one line in `mobile/lib/services/api_config.dart`:
 Azure `https://school-grading-api-bcgi.azurewebsites.net/api` (current),
 local `http://localhost:5080/api`, Android emulator + local API `http://10.0.2.2:5080/api`.
+
+Only the API is deployed automatically (GitHub Actions on a push to `api/**`). The app is not
+published anywhere: it runs from this source, so every Chrome tab, web build or APK must be
+rebuilt from the current commit after an API change. Builds made before the API asked for the
+value the user saw cannot do these three things (the API answers 400 "Please update the app";
+nothing is saved): final submit marks (since the active exam name), rename the exam
+(`expectedExamName`) and set or clear the Result Date (`expectedResultDate`).
 
 ## Milestones (git tags)
 - `v0-original` – the original prototype (mock data, 5 screens)

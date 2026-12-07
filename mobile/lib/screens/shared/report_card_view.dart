@@ -6,6 +6,11 @@
 // fails, nothing is printed; if something changed, the new card is shown and printed only
 // after the Class Teacher confirms.
 // Principal/VP and Admin can view it but not print; subject teachers get 403 from the API.
+//
+// Staying current: the card is loaded again when the app / browser tab becomes active again,
+// with the Refresh button, and when a Performance Review could not be saved because its inputs
+// changed (409 "reviewInputsChanged"): a review the API cleared then disappears. While it reloads
+// the card stays on screen; if the reload fails the card stays and a line says it may be outdated.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -30,22 +35,75 @@ class ReportCardView extends StatefulWidget {
   State<ReportCardView> createState() => _ReportCardViewState();
 }
 
-class _ReportCardViewState extends State<ReportCardView> {
-  late Future<ReportCard> _future;
-  ReportCard? _refreshed; // the card loaded again for printing (shown instead of the first one)
+class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObserver {
+  ReportCard? _card; // the card on screen (the last one the server sent)
+  DateTime? _loadedAt; // when it arrived
+  Object? _loadError; // the first load failed (nothing to show yet)
+  Object? _refreshError; // a later load failed: the card on screen may be out of date
+  bool _loading = false; // the latest load has not answered yet
+  int _asked = 0; // number of the latest load: an older answer that arrives late is ignored
+  bool _isPrinting = false;
 
   @override
   void initState() {
     super.initState();
-    _future = dataService.getReportCard(widget.studentId);
+    WidgetsBinding.instance.addObserver(this);
+    _reload();
   }
 
-  bool _isPrinting = false;
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
-  void _reload() => setState(() {
-        _refreshed = null;
-        _future = dataService.getReportCard(widget.studentId);
+  // Back to this app / browser tab: another role may have changed a mark or the exam meanwhile
+  // (one load on each return, no timer; not while printing - that loads the card itself)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _loading || _isPrinting) return;
+    if (ModalRoute.of(context)?.isCurrent ?? false) _reload();
+  }
+
+  // Loads the card again. The card on screen stays while loading; true = the screen is current.
+  Future<bool> _reload() async {
+    final number = ++_asked;
+    setState(() => _loading = true);
+    try {
+      final card = await dataService.getReportCard(widget.studentId);
+      if (!mounted || number != _asked) return false;
+      setState(() {
+        _card = card;
+        _loadedAt = DateTime.now();
+        _loadError = null;
+        _refreshError = null;
+        _loading = false;
       });
+      return true;
+    } catch (e) {
+      if (!mounted || number != _asked) return false;
+      setState(() {
+        if (_card == null) {
+          _loadError = e;
+        } else {
+          _refreshError = e; // keep showing the last card
+        }
+        _loading = false;
+      });
+      return false;
+    }
+  }
+
+  // A newer card arrived another way (printing, a saved review): it wins over a load in flight
+  void _show(ReportCard card) {
+    _asked++;
+    setState(() {
+      _card = card;
+      _loadedAt = DateTime.now();
+      _refreshError = null;
+      _loading = false;
+    });
+  }
 
   // What is different on the fresh card (empty = nothing the PDF shows has changed)
   static List<String> _changes(ReportCard shown, ReportCard fresh) {
@@ -81,7 +139,7 @@ class _ReportCardViewState extends State<ReportCardView> {
       return;
     }
     if (!mounted) return;
-    setState(() => _refreshed = fresh); // the screen now shows the current card
+    _show(fresh); // the screen now shows the current card
 
     // 2) It may not be printable any more (a mark was changed back to a draft, ...)
     if (!fresh.canPrint || !fresh.isComplete) {
@@ -161,189 +219,241 @@ class _ReportCardViewState extends State<ReportCardView> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<ReportCard>(
-      future: _future,
-      builder: (context, snapshot) {
-        final done = snapshot.connectionState == ConnectionState.done;
-        final card = _refreshed ?? (done && !snapshot.hasError ? snapshot.data : null);
-        return Scaffold(
-          appBar: AppBar(title: const Text('Result Card')),
-          body: card != null
-              ? _buildCard(card)
-              : !done
-                  ? const LoadingView(message: 'Preparing result card...')
-                  : ErrorView(error: snapshot.error!, onRetry: _reload),
-          bottomNavigationBar: card == null ? null : _printBar(card),
-        );
-      },
+    final card = _card;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Result Card'),
+        actions: [
+          if (card != null)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Refresh',
+              onPressed: _loading || _isPrinting ? null : _reload,
+            ),
+        ],
+      ),
+      body: card != null
+          ? _buildCard(card)
+          : _loadError != null && !_loading
+              ? ErrorView(error: _loadError!, onRetry: _reload)
+              : const LoadingView(message: 'Preparing result card...'),
+      bottomNavigationBar: card == null ? null : _printBar(card),
+    );
+  }
+
+  // "Updating..." while a reload runs; after a failed reload: the card may be out of date
+  Widget _freshness() {
+    final error = _refreshError;
+    if (!_loading && error == null) return const SizedBox.shrink();
+    final t = _loadedAt!;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final time = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+    final failed = error != null && !_loading;
+    final color = failed ? AppColors.warning : AppColors.muted;
+    return Container(
+      key: const Key('cardFreshness'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: failed ? Colors.orange.shade50 : null,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(failed ? Icons.sync_problem : Icons.update, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              failed
+                  ? 'Could not refresh the result card: ${errorText(error)} '
+                      'Showing the card from $time; it may be out of date. Tap Refresh to try again.'
+                  : 'Updating the result card...',
+              style: TextStyle(fontSize: 13, color: failed ? Colors.black87 : color),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildCard(ReportCard card) {
-    const headerStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: Card(
-        elevation: 4,
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Text(
-                  card.schoolName,
-                  style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 8),
-              // The active exam set by the Principal / VP, e.g. "PRE-BOARD EXAMS - RESULT CARD"
-              Center(
-                child: Container(
-                  key: const Key('examTitle'),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    card.examTitle,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  card.isPublished ? 'FINAL RESULT' : 'NOT PUBLISHED YET',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: card.isPublished ? AppColors.success : AppColors.warning,
-                  ),
-                ),
-              ),
-              const Divider(height: 30, thickness: 2),
-              Text('Student Name: ${card.studentName}',
-                  style: const TextStyle(fontSize: 16)),
-              const SizedBox(height: 8),
-              Text('Roll Number: ${card.rollNo}', style: const TextStyle(fontSize: 16)),
-              const SizedBox(height: 8),
-              Text('Class: ${card.className}', style: const TextStyle(fontSize: 16)),
-              if (card.classTeacherName != null) ...[
-                const SizedBox(height: 8),
-                Text('Class Teacher: ${card.classTeacherName}',
-                    style: const TextStyle(fontSize: 16)),
-              ],
-              if (card.examName != null) ...[
-                const SizedBox(height: 8),
-                Text('Exam: ${card.examName}', style: const TextStyle(fontSize: 16)),
-              ],
-              if (card.resultDate != null) ...[
-                const SizedBox(height: 8),
-                Text('Result Date: ${formatDay(card.resultDate!)}',
-                    style: const TextStyle(fontSize: 16)),
-              ],
-              const SizedBox(height: 24),
+      child: Column(
+        children: [
+          _freshness(),
+          _cardBody(card),
+        ],
+      ),
+    );
+  }
 
-              // Table header
-              Container(
-                color: AppColors.primary,
-                padding: const EdgeInsets.all(8),
-                child: const Row(
+  Widget _cardBody(ReportCard card) {
+    const headerStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
+
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                card.schoolName,
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 8),
+            // The active exam set by the Principal / VP, e.g. "PRE-BOARD EXAMS - RESULT CARD"
+            Center(
+              child: Container(
+                key: const Key('examTitle'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  card.examTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                card.isPublished ? 'FINAL RESULT' : 'NOT PUBLISHED YET',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: card.isPublished ? AppColors.success : AppColors.warning,
+                ),
+              ),
+            ),
+            const Divider(height: 30, thickness: 2),
+            Text('Student Name: ${card.studentName}',
+                style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 8),
+            Text('Roll Number: ${card.rollNo}', style: const TextStyle(fontSize: 16)),
+            const SizedBox(height: 8),
+            Text('Class: ${card.className}', style: const TextStyle(fontSize: 16)),
+            if (card.classTeacherName != null) ...[
+              const SizedBox(height: 8),
+              Text('Class Teacher: ${card.classTeacherName}',
+                  style: const TextStyle(fontSize: 16)),
+            ],
+            if (card.examName != null) ...[
+              const SizedBox(height: 8),
+              Text('Exam: ${card.examName}', style: const TextStyle(fontSize: 16)),
+            ],
+            if (card.resultDate != null) ...[
+              const SizedBox(height: 8),
+              Text('Result Date: ${formatDay(card.resultDate!)}',
+                  style: const TextStyle(fontSize: 16)),
+            ],
+            const SizedBox(height: 24),
+
+            // Table header
+            Container(
+              color: AppColors.primary,
+              padding: const EdgeInsets.all(8),
+              child: const Row(
+                children: [
+                  Expanded(flex: 2, child: Text('Subject', style: headerStyle)),
+                  Expanded(child: Text('Max', style: headerStyle)),
+                  Expanded(child: Text('Obtained', style: headerStyle)),
+                ],
+              ),
+            ),
+
+            // One row per subject
+            for (final line in card.lines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                child: Row(
                   children: [
-                    Expanded(flex: 2, child: Text('Subject', style: headerStyle)),
-                    Expanded(child: Text('Max', style: headerStyle)),
-                    Expanded(child: Text('Obtained', style: headerStyle)),
+                    Expanded(flex: 2, child: Text(line.subjectName)),
+                    Expanded(child: Text(line.maxMarks.toString())),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            line.obtained?.toString() ?? 'Pending',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: line.obtained == null ? AppColors.warning : null,
+                            ),
+                          ),
+                          // A saved mark the teacher has not submitted yet (can still change)
+                          if (line.isDraft)
+                            const Text('Not submitted',
+                                style: TextStyle(fontSize: 11, color: AppColors.warning)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
 
-              // One row per subject
-              for (final line in card.lines)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                  child: Row(
-                    children: [
-                      Expanded(flex: 2, child: Text(line.subjectName)),
-                      Expanded(child: Text(line.maxMarks.toString())),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              line.obtained?.toString() ?? 'Pending',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: line.obtained == null ? AppColors.warning : null,
-                              ),
-                            ),
-                            // A saved mark the teacher has not submitted yet (can still change)
-                            if (line.isDraft)
-                              const Text('Not submitted',
-                                  style: TextStyle(fontSize: 11, color: AppColors.warning)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            const Divider(height: 30, thickness: 2),
 
-              const Divider(height: 30, thickness: 2),
-
-              if (!card.isComplete)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  color: Colors.orange.shade50,
-                  child: Text(
-                    '${card.waitingMessage} '
-                    'Percentage and grade will appear when every subject is submitted.',
-                  ),
-                )
-              else ...[
-                // Wrap: on a narrow phone the percentage moves to its own line
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 16,
-                    runSpacing: 4,
-                    children: [
-                      Text('Total: ${card.totalObtained} / ${card.totalMax}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      Text('Percentage: ${card.percentage!.toStringAsFixed(1)}%',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
+            if (!card.isComplete)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                color: Colors.orange.shade50,
+                child: Text(
+                  '${card.waitingMessage} '
+                  'Percentage and grade will appear when every subject is submitted.',
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Grade: ${card.grade}',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: card.grade == 'F' ? AppColors.danger : AppColors.success,
-                  ),
+              )
+            else ...[
+              // Wrap: on a narrow phone the percentage moves to its own line
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    Text('Total: ${card.totalObtained} / ${card.totalMax}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text('Percentage: ${card.percentage!.toStringAsFixed(1)}%',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ],
                 ),
-              ],
-
-              const SizedBox(height: 24),
-              // The saved Performance Review (+ Generate / Regenerate for the people allowed to)
-              PerformanceReviewCard(
-                studentId: widget.studentId,
-                review: card.review,
-                canWrite: card.canWriteReview,
-                onWritten: (review) => setState(() => _refreshed = card.withReview(review)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Grade: ${card.grade}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: card.grade == 'F' ? AppColors.danger : AppColors.success,
+                ),
               ),
             ],
-          ),
+
+            const SizedBox(height: 24),
+            // The saved Performance Review (+ Generate / Regenerate for the people allowed to)
+            PerformanceReviewCard(
+              studentId: widget.studentId,
+              review: card.review,
+              canWrite: card.canWriteReview,
+              onWritten: (review) => _show(card.withReview(review)),
+              // 409: the marks / exam changed and the API cleared the old review: show the current card
+              onInputsChanged: _reload,
+            ),
+          ],
         ),
       ),
     );

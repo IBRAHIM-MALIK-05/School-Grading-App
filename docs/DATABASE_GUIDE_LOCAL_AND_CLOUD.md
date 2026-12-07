@@ -73,7 +73,7 @@ button and `git push`.
      normally downloads its font from Google. The app still works.
    - The Notification Bell, Result Date and pop-up alerts also work offline: they come from
      our own API, not from Firebase.
-6. **Test.** Double-click `postman\run_tests_local.cmd`. Newman runs **257 requests and 561
+6. **Test.** Double-click `postman\run_tests_local.cmd`. Newman runs **262 requests and 576
    tests** offline.
    - The Postman desktop app may ask you to sign in; Newman never does.
 7. **Look at the data:**
@@ -118,7 +118,7 @@ button and `git push`.
    - The password is in the git-ignored file `tools\azure\azure_mysql.local.json`.
    - **SSL tab:** tick *Use SSL* and *Require SSL*; untick *Verify server certificate* and
      *Allow public key retrieval*.
-6. **Test.** Double-click `postman\run_tests_azure.cmd` (257 requests, 561 tests).
+6. **Test.** Double-click `postman\run_tests_azure.cmd` (262 requests, 576 tests).
    - The very first request after the API wakes up can fail the "under 3 seconds" check.
      Run it once more when the API is awake.
 7. **Reset the cloud data.** XAMPP MySQL must be running too, because the script compares the
@@ -172,7 +172,7 @@ When the database design changes:
 | API code | ASP.NET Core Web API (.NET 10), EF Core 10 code-first, Oracle's `MySql.EntityFrameworkCore` (`UseMySQL`), one connection string named `DefaultConnection` |
 | Security | BCrypt password hashes; JWT logins (issuer `SchoolGradingApi`, audience `SchoolGradingApp`, valid 8 h) |
 | Notifications | Own backend (no Firebase). Reminders are made on demand when a teacher's app asks, not by a cron job. The school's "today" uses Pakistan time (UTC+5) on both. |
-| Testing | One Postman collection (257 requests, 561 tests). Only the environment's `baseUrl` changes. |
+| Testing | One Postman collection (262 requests, 576 tests). Only the environment's `baseUrl` changes. |
 | Flutter app | The same app; only `apiBaseUrl` in `api_config.dart` changes |
 
 ### What's different

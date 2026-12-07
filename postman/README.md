@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `SchoolGrading.postman_collection.json` | 257 requests in 12 folders, each with test scripts (561 checks in total) |
+| `SchoolGrading.postman_collection.json` | 262 requests in 12 folders, each with test scripts (576 checks in total) |
 | `SchoolGrading_Local.postman_environment.json` | `baseUrl = http://localhost:5080/api` |
 | `SchoolGrading_Azure.postman_environment.json` | `baseUrl = https://school-grading-api-bcgi.azurewebsites.net/api` (live cloud API) |
 | `run_tests_local.cmd` | Runs the whole collection with **Newman** against the local API and writes the HTML report |
@@ -78,7 +78,10 @@ Node.js in `tools/node` and Newman in `tools/postman-runner` – nothing is inst
 11. **Result Date & notifications** (own backend, no Firebase):
    *Result Date:* everyone can read it (no token = 401). A teacher or the Admin cannot set it
    (403), and a past date is refused (400). The VP sets it 7, 4 and 2 days ahead; the dates come
-   from the server's `today`, so the run works on any day.
+   from the server's `today`, so the run works on any day. Every save sends `expectedResultDate`
+   (the date the VP saw, `null` = not set): a stale one from "another session" is refused with
+   409 `resultDateChanged` and the current date, a missing one with 400, and a GET then shows
+   the date and the exam name unchanged.
    *Automatic reminders:* after each move, Usman (pending Physics) gets exactly one
    `deadline_one_week`, `deadline_daily` and then urgent `deadline_urgent`. A second GET
    makes no duplicate, and the VP gets none.

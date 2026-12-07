@@ -91,7 +91,11 @@ class ApiDataService implements DataService {
     // A final marks submission for an exam that was renamed meanwhile (nothing was saved)
     final examChanged = ExamChangedException.fromResponse(response.statusCode, data, message);
     if (examChanged != null) throw examChanged;
-    throw AppException(response.statusCode, message);
+    // The VP's Result Date was changed by another session meanwhile (nothing was saved)
+    final dateChanged = ResultDateChangedException.fromResponse(response.statusCode, data, message);
+    if (dateChanged != null) throw dateChanged;
+    final code = data is Map && data['code'] is String ? data['code'] as String : null;
+    throw AppException(response.statusCode, message, code: code);
   }
 
   Future<http.Response> _sendAndRead(http.Request request) async {
@@ -224,15 +228,19 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<ResultDateInfo> setResultDate(DateTime? day) async {
-    final data = await _request('PUT', '/settings/result-date',
-        body: {'resultDate': day == null ? null : dayToJson(day)});
+  Future<ResultDateInfo> setResultDate(DateTime? day, {required DateTime? expectedResultDate}) async {
+    // expectedResultDate is always sent: a date, or null = "it was not set" (missing = 400)
+    final data = await _request('PUT', '/settings/result-date', body: {
+      'resultDate': day == null ? null : dayToJson(day),
+      'expectedResultDate': expectedResultDate == null ? null : dayToJson(expectedResultDate),
+    });
     return ResultDateInfo.fromJson(data);
   }
 
   @override
-  Future<ResultDateInfo> setExamName(String examName) async {
-    final data = await _request('PUT', '/settings/exam-name', body: {'examName': examName});
+  Future<ResultDateInfo> setExamName(String examName, {required String expectedExamName}) async {
+    final data = await _request('PUT', '/settings/exam-name',
+        body: {'examName': examName, 'expectedExamName': expectedExamName});
     return ResultDateInfo.fromJson(data);
   }
 

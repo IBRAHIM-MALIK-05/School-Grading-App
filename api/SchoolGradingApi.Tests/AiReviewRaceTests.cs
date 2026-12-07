@@ -49,7 +49,7 @@ namespace SchoolGradingApi.Tests
             HttpResponseMessage changed = change switch
             {
                 "mark" => await (await api.LoginAs(Seed.Usman)).SaveMarks(Physics9A, new() { [Seed.Saad] = 42 }),
-                "exam" => await (await api.LoginAs(Seed.Vp)).PutAsJsonAsync("/api/settings/exam-name", new { examName = "Pre-Board Exams" }),
+                "exam" => await (await api.LoginAs(Seed.Vp)).PutAsJsonAsync("/api/settings/exam-name", new { examName = "Pre-Board Exams", expectedExamName = "Final Term" }),
                 "subject" => await (await api.LoginAs(Seed.Admin)).PutAsJsonAsync("/api/subjects/" + Seed.Biology, new { name = "Biology", maxMarks = 70 }),
                 _ => await AddSubjectTo9A(await api.LoginAs(Seed.Admin)),
             };

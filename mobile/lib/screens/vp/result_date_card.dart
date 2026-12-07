@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/app_notification.dart';
+import '../../services/app_exception.dart';
 import '../../services/current_service.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
@@ -62,6 +63,8 @@ class _ResultDateCardState extends State<ResultDateCard> {
   final _customCtrl = TextEditingController();
   String? _examError; // shown under the selector (validation or a failed save)
   String? _examSaved; // "Saved." line after a successful save
+  String? _dateNote; // what happened to the last Result Date change, when it was not a plain success
+  bool _dateNoteIsError = true;
 
   @override
   void initState() {
@@ -116,8 +119,10 @@ class _ResultDateCardState extends State<ResultDateCard> {
   bool get _examChanged => _info?.examName != null && _chosenName != _info!.examName;
 
   // ---------------- Active exam ----------------
+  // The rename sends the exam name this screen shows (expectedExamName). If another VP session
+  // (e.g. a second tab) renamed the exam meanwhile, the API changes nothing and answers 409
+  // "examChanged": the current exam is loaded and the VP must confirm the change against it.
   Future<void> _saveExam() async {
-    final info = _info!;
     final name = _chosenName;
     final problem = examNameProblem(name);
     if (problem != null) {
@@ -127,21 +132,8 @@ class _ResultDateCardState extends State<ResultDateCard> {
       });
       return;
     }
-    if (info.renameRelabelsExisting) {
-      final parts = <String>[
-        if (info.marksCount > 0) '${info.marksCount} mark(s) already entered',
-        if (info.publishedClassCount > 0) 'the published results of ${info.publishedClassCount} class(es)',
-      ];
-      final ok = await confirmDialog(
-        context,
-        title: 'Rename the active exam?',
-        message: 'There is one exam name for the whole school. Changing "${info.examName}" to "$name" '
-            'relabels ${parts.join(' and ')}, and every result card will show "$name".\n\n'
-            'The marks themselves are not changed or copied, and the Result Date stays the same.',
-        confirmText: 'Rename exam',
-      );
-      if (!ok || !mounted) return;
-    }
+    var info = _info!;
+    if (info.renameRelabelsExisting && !await _confirmRename(info, name)) return;
 
     setState(() {
       _savingExam = true;
@@ -149,14 +141,44 @@ class _ResultDateCardState extends State<ResultDateCard> {
       _examSaved = null;
     });
     try {
-      final saved = await dataService.setExamName(name);
-      if (!mounted) return;
-      setState(() {
-        _info = saved;
-        _resetExamForm(saved);
-        _examSaved = 'Saved. The active exam is now "${saved.examName ?? name}".';
-      });
-      showMessage(context, 'Active exam set to "${saved.examName ?? name}". The Result Date did not change.');
+      while (true) {
+        try {
+          final saved = await dataService.setExamName(name, expectedExamName: info.examName!);
+          if (!mounted) return;
+          setState(() {
+            _info = saved;
+            _resetExamForm(saved);
+            _examSaved = 'Saved. The active exam is now "${saved.examName ?? name}".';
+          });
+          showMessage(context, 'Active exam set to "${saved.examName ?? name}". The Result Date did not change.');
+          return;
+        } on ExamChangedException catch (changed) {
+          // Renamed in another session: load the current settings (the selector keeps the VP's choice)
+          final fresh = await dataService.getResultDate();
+          if (!mounted) return;
+          setState(() {
+            _info = fresh;
+            _savingExam = false; // nothing is being saved while the VP decides
+          });
+          final current = fresh.examName ?? changed.currentExamName;
+          if (current == name) {
+            setState(() {
+              _resetExamForm(fresh);
+              _examSaved = 'The active exam is already "$current" (it was set in another session).';
+            });
+            return;
+          }
+          final ok = await _confirmRename(fresh, name, changedFrom: info.examName);
+          if (!mounted) return;
+          if (!ok) {
+            setState(() => _examError =
+                'Not renamed. The active exam is now "$current" (changed in another session).');
+            return;
+          }
+          info = fresh; // try again against the current name
+          setState(() => _savingExam = true);
+        }
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _examError = 'Not saved: ${errorText(e)}');
@@ -166,28 +188,110 @@ class _ResultDateCardState extends State<ResultDateCard> {
     }
   }
 
+  // "Rename the active exam?" (it relabels what exists). changedFrom = the name the VP saw before
+  // another session renamed it: then the dialog says so and always asks, even with no marks yet.
+  Future<bool> _confirmRename(ResultDateInfo info, String name, {String? changedFrom}) {
+    final parts = <String>[
+      if (info.marksCount > 0) '${info.marksCount} mark(s) already entered',
+      if (info.publishedClassCount > 0) 'the published results of ${info.publishedClassCount} class(es)',
+    ];
+    final relabels = parts.isEmpty ? 'means ' : 'relabels ${parts.join(' and ')}, and ';
+    final changed = changedFrom == null
+        ? ''
+        : 'While you were choosing, the active exam was changed from "$changedFrom" to '
+            '"${info.examName}" in another session. Nothing was renamed yet.\n\n';
+    return confirmDialog(
+      context,
+      title: changedFrom == null ? 'Rename the active exam?' : 'The active exam was changed',
+      message: '${changed}There is one exam name for the whole school. Changing "${info.examName}" to "$name" '
+          '${relabels}every result card will show "$name".\n\n'
+          'The marks themselves are not changed or copied, and the Result Date stays the same.',
+      confirmText: changedFrom == null ? 'Rename exam' : 'Rename "${info.examName}" to "$name"',
+    );
+  }
+
   // ---------------- Result Date ----------------
+  // The save sends the date this screen shows (expectedResultDate; null = not set). If another VP
+  // session changed it meanwhile, the API saves nothing and answers 409 "resultDateChanged": the
+  // current date is loaded and shown, and the VP must confirm the change against it (Cancel keeps
+  // the server's date). Only success says "saved"; any error says it was not saved.
   Future<void> _save(DateTime? day) async {
-    setState(() => _saving = true);
+    var info = _info!;
+    setState(() {
+      _saving = true;
+      _dateNote = null;
+    });
     try {
-      final info = await dataService.setResultDate(day);
-      if (!mounted) return;
-      final keepTyping = _examChanged; // do not throw away an exam name the VP is still choosing
-      setState(() {
-        _info = info;
-        if (!keepTyping) _resetExamForm(info);
-      });
-      showMessage(
-          context,
-          day == null
-              ? 'Result Date cleared.'
-              : 'Result Date set to ${formatDay(day)} (${daysLeftText(info.daysRemaining)}).');
+      while (true) {
+        try {
+          final saved = await dataService.setResultDate(day, expectedResultDate: info.resultDate);
+          if (!mounted) return;
+          _showSettings(saved);
+          showMessage(
+              context,
+              day == null
+                  ? 'Result Date cleared.'
+                  : 'Result Date set to ${formatDay(day)} (${daysLeftText(saved.daysRemaining)}).');
+          return;
+        } on ResultDateChangedException {
+          // Changed in another session: load and show the current settings first
+          final fresh = await dataService.getResultDate();
+          if (!mounted) return;
+          _showSettings(fresh);
+          setState(() => _saving = false); // nothing is being saved while the VP decides
+          final current = fresh.resultDate;
+          if (_sameDay(current, day)) {
+            setState(() {
+              _dateNote = 'The Result Date is already ${_dayText(current)} (set in another session).';
+              _dateNoteIsError = false;
+            });
+            return;
+          }
+          final ok = await confirmDialog(
+            context,
+            title: 'The Result Date was changed',
+            message: 'While you were choosing, the Result Date was changed from ${_dayText(info.resultDate)} '
+                'to ${_dayText(current)} in another session. Nothing was saved yet.\n\n'
+                '${day == null ? 'Clear the Result Date (now ${_dayText(current)})?' : 'Change it from ${_dayText(current)} to ${formatDay(day)}?'}',
+            confirmText: day == null ? 'Clear the Result Date' : 'Set ${formatDay(day)}',
+          );
+          if (!mounted) return;
+          if (!ok) {
+            setState(() {
+              _dateNote = 'Not saved. The Result Date is ${_dayText(current)} (changed in another session).';
+              _dateNoteIsError = true;
+            });
+            return;
+          }
+          info = fresh; // try again against the current date
+          setState(() => _saving = true);
+        }
+      }
     } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
+      if (!mounted) return;
+      setState(() {
+        _dateNote = 'Not saved: ${errorText(e)}';
+        _dateNoteIsError = true;
+      });
+      showMessage(context, 'Result Date not saved: ${errorText(e)}', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
+
+  // New settings from the server; an exam name the VP is still choosing is kept
+  void _showSettings(ResultDateInfo info) {
+    final keepTyping = _examChanged;
+    setState(() {
+      _info = info;
+      if (!keepTyping) _resetExamForm(info);
+    });
+  }
+
+  static bool _sameDay(DateTime? a, DateTime? b) =>
+      a == null || b == null ? a == b : a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static String _dayText(DateTime? day) => day == null ? 'not set' : formatDay(day);
 
   Future<void> _pick(ResultDateInfo info) async {
     final today = info.today; // the school's "today" from the server
@@ -305,6 +409,13 @@ class _ResultDateCardState extends State<ResultDateCard> {
                 ],
               ],
             ),
+            if (_dateNote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(_dateNote!,
+                    key: const Key('resultDateNote'),
+                    style: TextStyle(color: _dateNoteIsError ? AppColors.danger : AppColors.muted, fontSize: 13)),
+              ),
           ],
         ),
       ),

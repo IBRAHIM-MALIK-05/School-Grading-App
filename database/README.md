@@ -246,8 +246,16 @@ One new column on the settings row:
   that already exist. The VP card says so, and asks first when marks or published results exist.
 - API: `GET /api/settings/result-date` now also returns `examName` (plus `marksCount` and
   `publishedClassCount` for that question). `PUT /api/settings/exam-name`
-  `{ "examName": "Pre-Board Exams" }` changes only the name (VP only, 403 for others; trimmed;
-  blank or over 100 characters = 400) and leaves the Result Date as it is. The result card,
+  `{ "examName": "Pre-Board Exams", "expectedExamName": "Final Term" }` changes only the name
+  (VP only, 403 for others; trimmed; blank or over 100 characters = 400) and leaves the Result
+  Date as it is. `expectedExamName` is the name the VP saw: if another VP session renamed the
+  exam meanwhile, nothing changes and the answer is 409 `examChanged` with the current name
+  (checked under the settings-row lock, so two renames cannot both pass). The Result Date
+  works the same way: `PUT /api/settings/result-date` needs `expectedResultDate` (the date the
+  VP saw, `null` = not set; missing = 400), compares it under the same row lock and answers 409
+  `resultDateChanged` with the current date instead of overwriting; it never writes the exam
+  name. Both checks compare values (no version column): if another session changed the value
+  and then changed it back to what the VP saw, the VP's save is accepted. No schema change: it is the existing `school_settings` row. The result card,
   the marks screen and the notifications list return `examName` too, and new automatic
   reminders name the exam ("Daily Reminder: 4 days left to submit marks for Pre-Board Exams").
   Reminders that were already sent keep their text.

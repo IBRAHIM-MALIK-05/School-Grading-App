@@ -58,19 +58,41 @@ class FakeExamData implements DataService {
       );
 
   @override
-  Future<ResultDateInfo> getResultDate() async => info;
+  Future<ResultDateInfo> getResultDate() async {
+    if (loadError != null) throw loadError!;
+    return info;
+  }
+
+  Object? loadError; // set = GET /settings/result-date fails
+  Object? saveDateError; // set = PUT /settings/result-date fails (e.g. no connection)
+  final expectedDates = <DateTime?>[]; // expectedResultDate of each Result Date save
+  static bool sameDay(DateTime? a, DateTime? b) =>
+      a == null || b == null ? a == b : a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
-  Future<ResultDateInfo> setExamName(String name) async {
+  Future<ResultDateInfo> setExamName(String name, {required String expectedExamName}) async {
     examSaves.add(name);
+    expectedNames.add(expectedExamName);
     if (saveExamError != null) throw saveExamError!;
+    // the API compares the name the VP saw with the current one (another tab may have renamed it)
+    if (expectedExamName != examName) {
+      throw ExamChangedException('The active exam was changed to "$examName" in another session.', examName ?? '');
+    }
     examName = name.trim(); // the API trims too
     return info;
   }
 
+  final expectedNames = <String>[]; // expectedExamName of each rename
+
   @override
-  Future<ResultDateInfo> setResultDate(DateTime? day) async {
+  Future<ResultDateInfo> setResultDate(DateTime? day, {required DateTime? expectedResultDate}) async {
     resultDateSaves++;
+    expectedDates.add(expectedResultDate);
+    if (saveDateError != null) throw saveDateError!;
+    // the API compares the date the VP saw with the current one (another tab may have changed it)
+    if (!sameDay(expectedResultDate, resultDate)) {
+      throw ResultDateChangedException('The Result Date was changed in another session. Nothing was saved.', resultDate);
+    }
     resultDate = day;
     return info;
   }
@@ -303,6 +325,262 @@ void main() {
       expect(fake.resultDateSaves, 0);
     });
 
+    // ---- two VP sessions (e.g. two browser tabs): no silent overwrite ----
+    Finder inTab(String tab, Finder f) => find.descendant(of: find.byKey(Key(tab)), matching: f);
+    String examIn(WidgetTester t, String tab) =>
+        t.widget<Text>(inTab(tab, find.byKey(const Key('activeExamName')))).data!;
+    Future<void> pickIn(WidgetTester t, String tab, String name) async {
+      await t.ensureVisible(inTab(tab, find.byKey(const Key('examDropdown'))));
+      await t.tap(inTab(tab, find.byKey(const Key('examDropdown'))));
+      await t.pumpAndSettle();
+      await t.tap(find.text(name).last);
+      await t.pumpAndSettle();
+    }
+    Future<void> saveIn(WidgetTester t, String tab) async {
+      await t.ensureVisible(inTab(tab, find.byKey(const Key('saveExamButton'))));
+      await t.tap(inTab(tab, find.byKey(const Key('saveExamButton'))));
+      await t.pumpAndSettle();
+    }
+    String dialogText(WidgetTester t) => t
+        .widgetList<Text>(find.descendant(of: find.byType(AlertDialog), matching: find.byType(Text)))
+        .map((w) => w.data ?? '')
+        .join('\n');
+    Future<void> showTwoTabs(WidgetTester t, {double width = 390}) => show(
+        t,
+        const Column(children: [
+          KeyedSubtree(key: Key('tabA'), child: ResultDateCard()),
+          KeyedSubtree(key: Key('tabB'), child: ResultDateCard()),
+        ]),
+        width: width);
+
+    testWidgets('two VP tabs: the second rename gets 409, loads the current exam and must be confirmed '
+        'against it; the Result Date stays', (t) async {
+      await showTwoTabs(t);
+      expect(examIn(t, 'tabA'), 'Final Term');
+      expect(examIn(t, 'tabB'), 'Final Term');
+
+      // tab A renames first
+      await pickIn(t, 'tabA', 'Pre-Board Exams');
+      await saveIn(t, 'tabA');
+      expect(examIn(t, 'tabA'), 'Pre-Board Exams');
+      expect(examIn(t, 'tabB'), 'Final Term'); // tab B still shows what it loaded
+
+      // tab B renames from the name it saw: the API refuses, nothing changes
+      await pickIn(t, 'tabB', 'Mock Exams');
+      await saveIn(t, 'tabB');
+      expect(fake.examSaves, ['Pre-Board Exams', 'Mock Exams']);
+      expect(fake.expectedNames, ['Final Term', 'Final Term']);
+      expect(fake.examName, 'Pre-Board Exams'); // not overwritten
+      expect(find.text('The active exam was changed'), findsOneWidget);
+      final question = dialogText(t);
+      expect(question, contains('changed from "Final Term" to "Pre-Board Exams" in another session'));
+      expect(question, contains('Nothing was renamed yet'));
+      expect(question, contains('Changing "Pre-Board Exams" to "Mock Exams"'));
+      expect(question, contains('the Result Date stays the same'));
+      expect(examIn(t, 'tabB'), 'Pre-Board Exams'); // tab B now shows the current exam
+
+      // confirmed against the current name: renamed
+      await t.tap(find.text('Rename "Pre-Board Exams" to "Mock Exams"'));
+      await t.pumpAndSettle();
+      expect(fake.expectedNames, ['Final Term', 'Final Term', 'Pre-Board Exams']);
+      expect(fake.examName, 'Mock Exams');
+      expect(examIn(t, 'tabB'), 'Mock Exams');
+      expect(find.text('Saved. The active exam is now "Mock Exams".'), findsOneWidget);
+      expect(fake.resultDateSaves, 0);
+      expect(fake.resultDate, DateTime(2026, 12, 15));
+    });
+
+    testWidgets('two VP tabs: cancelling the confirmation renames nothing and says what the exam is now',
+        (t) async {
+      await showTwoTabs(t);
+      await pickIn(t, 'tabA', 'Pre-Board Exams');
+      await saveIn(t, 'tabA');
+      await pickIn(t, 'tabB', 'Mock Exams');
+      await saveIn(t, 'tabB');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(fake.examName, 'Pre-Board Exams');
+      expect(fake.examSaves, ['Pre-Board Exams', 'Mock Exams']); // no second try
+      expect(examIn(t, 'tabB'), 'Pre-Board Exams');
+      expect(find.text('Not renamed. The active exam is now "Pre-Board Exams" (changed in another session).'),
+          findsOneWidget);
+      // the VP's choice is kept, so it can still be saved on purpose
+      expect(t.widget<OutlinedButton>(inTab('tabB', find.byKey(const Key('saveExamButton')))).onPressed, isNotNull);
+      expect(fake.resultDateSaves, 0);
+    });
+
+    testWidgets('the other tab already set the same exam: nothing to confirm', (t) async {
+      await showTwoTabs(t);
+      await pickIn(t, 'tabA', 'Pre-Board Exams');
+      await saveIn(t, 'tabA');
+      await pickIn(t, 'tabB', 'Pre-Board Exams');
+      await saveIn(t, 'tabB');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fake.examSaves, ['Pre-Board Exams', 'Pre-Board Exams']);
+      expect(examIn(t, 'tabB'), 'Pre-Board Exams');
+      expect(find.text('The active exam is already "Pre-Board Exams" (it was set in another session).'),
+          findsOneWidget);
+    });
+
+    testWidgets('the changed-exam confirmation fits a 320 px phone', (t) async {
+      await showTwoTabs(t, width: 320);
+      await pickIn(t, 'tabA', 'Pre-Board Exams');
+      await saveIn(t, 'tabA');
+      await pickIn(t, 'tabB', 'Mock Exams');
+      await saveIn(t, 'tabB');
+      expect(find.text('The active exam was changed'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    // ---- two VP sessions: the Result Date is never silently overwritten ----
+    String dateIn(WidgetTester t, String tab) => t
+        .widgetList<Text>(inTab(tab, find.byType(Text)))
+        .map((w) => w.data ?? '')
+        .firstWhere((x) => x == 'Not set yet' || RegExp(r'^\w{3} \d{1,2} \w{3} \d{4}$').hasMatch(x));
+    Future<void> pickDateIn(WidgetTester t, String tab, int day) async {
+      // the other tab's message (a SnackBar) can cover this tab's button: one window, two cards
+      t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+      await t.pumpAndSettle();
+      await t.ensureVisible(inTab(tab, find.text('Set / Change Result Date')));
+      await t.tap(inTab(tab, find.text('Set / Change Result Date')));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: find.byType(Dialog), matching: find.text('$day')).last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set date'));
+      await t.pumpAndSettle();
+    }
+    Future<void> clearIn(WidgetTester t, String tab) async {
+      t.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).clearSnackBars();
+      await t.pumpAndSettle();
+      await t.ensureVisible(inTab(tab, find.text('Clear')));
+      await t.tap(inTab(tab, find.text('Clear')));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Clear')));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('two VP tabs, a date -> a different date: 409, the current date is shown, a deliberate retry '
+        'saves the chosen date; the exam choice and the exam name are untouched', (t) async {
+      await showTwoTabs(t);
+      expect(dateIn(t, 'tabA'), 'Tue 15 Dec 2026');
+      await pickDateIn(t, 'tabA', 20);
+      expect(fake.resultDate, DateTime(2026, 12, 20));
+      expect(dateIn(t, 'tabB'), 'Tue 15 Dec 2026'); // tab B still shows what it loaded
+
+      await pickIn(t, 'tabB', 'Mock Exams'); // an exam the VP is still choosing (not saved)
+      await pickDateIn(t, 'tabB', 22);
+      expect(fake.expectedDates, [DateTime(2026, 12, 15), DateTime(2026, 12, 15)]);
+      expect(fake.resultDate, DateTime(2026, 12, 20)); // not overwritten
+      expect(find.text('The Result Date was changed'), findsOneWidget);
+      final question = dialogText(t);
+      expect(question, contains('changed from Tue 15 Dec 2026 to Sun 20 Dec 2026 in another session'));
+      expect(question, contains('Nothing was saved yet'));
+      expect(question, contains('Change it from Sun 20 Dec 2026 to Tue 22 Dec 2026?'));
+      expect(dateIn(t, 'tabB'), 'Sun 20 Dec 2026'); // the current date is on screen behind the dialog
+
+      await t.tap(find.text('Set Tue 22 Dec 2026'));
+      await t.pumpAndSettle();
+      expect(fake.expectedDates.last, DateTime(2026, 12, 20)); // retried against the current date
+      expect(fake.resultDate, DateTime(2026, 12, 22));
+      expect(dateIn(t, 'tabB'), 'Tue 22 Dec 2026');
+      expect(find.textContaining('Result Date set to Tue 22 Dec 2026'), findsOneWidget);
+      // the exam name was not saved or changed, and the VP's unsaved exam choice is still there
+      expect(fake.examSaves, isEmpty);
+      expect(fake.examName, 'Final Term');
+      expect(t.widget<OutlinedButton>(inTab('tabB', find.byKey(const Key('saveExamButton')))).onPressed, isNotNull);
+    });
+
+    testWidgets('two VP tabs: Cancel keeps the server\'s current date and says nothing was saved', (t) async {
+      await showTwoTabs(t);
+      await pickDateIn(t, 'tabA', 20);
+      await pickDateIn(t, 'tabB', 22);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(fake.resultDate, DateTime(2026, 12, 20));
+      expect(fake.resultDateSaves, 2); // no second try
+      expect(dateIn(t, 'tabB'), 'Sun 20 Dec 2026');
+      expect(find.text('Not saved. The Result Date is Sun 20 Dec 2026 (changed in another session).'), findsOneWidget);
+      expect(find.textContaining('Result Date set to Tue 22 Dec 2026'), findsNothing);
+    });
+
+    testWidgets('two VP tabs, not set -> a date: the other tab must confirm against the new date', (t) async {
+      fake.resultDate = null;
+      await showTwoTabs(t);
+      expect(dateIn(t, 'tabB'), 'Not set yet');
+      await pickDateIn(t, 'tabA', 20);
+      await pickDateIn(t, 'tabB', 22);
+      expect(fake.expectedDates, [null, null]);
+      expect(dialogText(t), contains('changed from not set to Sun 20 Dec 2026'));
+      await t.tap(find.text('Set Tue 22 Dec 2026'));
+      await t.pumpAndSettle();
+      expect(fake.resultDate, DateTime(2026, 12, 22));
+      expect(fake.examName, 'Final Term');
+    });
+
+    testWidgets('two VP tabs, a date -> cleared: the other tab\'s change is refused, then confirmed', (t) async {
+      await showTwoTabs(t);
+      await clearIn(t, 'tabA');
+      expect(fake.resultDate, isNull);
+      await pickDateIn(t, 'tabB', 22);
+      expect(fake.resultDate, isNull); // not overwritten
+      expect(dialogText(t), contains('changed from Tue 15 Dec 2026 to not set'));
+      expect(dateIn(t, 'tabB'), 'Not set yet');
+      await t.tap(find.text('Set Tue 22 Dec 2026'));
+      await t.pumpAndSettle();
+      expect(fake.resultDate, DateTime(2026, 12, 22));
+    });
+
+    testWidgets('two VP tabs: clearing a date that another tab changed asks first', (t) async {
+      await showTwoTabs(t);
+      await pickDateIn(t, 'tabA', 20);
+      await clearIn(t, 'tabB');
+      expect(fake.resultDate, DateTime(2026, 12, 20));
+      expect(dialogText(t), contains('Clear the Result Date (now Sun 20 Dec 2026)?'));
+      await t.tap(find.text('Clear the Result Date'));
+      await t.pumpAndSettle();
+      expect(fake.resultDate, isNull);
+      expect(find.textContaining('Result Date cleared.'), findsOneWidget);
+    });
+
+    testWidgets('the other tab already set the same date: nothing to confirm', (t) async {
+      await showTwoTabs(t);
+      await pickDateIn(t, 'tabA', 20);
+      await pickDateIn(t, 'tabB', 20);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fake.resultDate, DateTime(2026, 12, 20));
+      expect(find.text('The Result Date is already Sun 20 Dec 2026 (set in another session).'), findsOneWidget);
+    });
+
+    testWidgets('no connection while saving the Result Date: "not saved", never a success message', (t) async {
+      await showTwoTabs(t);
+      fake.saveDateError = AppException(0, 'Cannot connect to the server. Check your internet connection and try again.');
+      await pickDateIn(t, 'tabA', 22);
+      expect(fake.resultDate, DateTime(2026, 12, 15));
+      expect(find.textContaining('Result Date set to'), findsNothing);
+      expect(inTab('tabA', find.text('Not saved: Cannot connect to the server. Check your internet connection and try again.')),
+          findsOneWidget);
+      expect(dateIn(t, 'tabA'), 'Tue 15 Dec 2026'); // the date on screen is still the saved one
+    });
+
+    testWidgets('a 409 and then no connection while loading the current date: "not saved", no success', (t) async {
+      await showTwoTabs(t);
+      await pickDateIn(t, 'tabA', 20);
+      fake.loadError = AppException(0, 'Cannot connect to the server. Check your internet connection and try again.');
+      await pickDateIn(t, 'tabB', 22);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fake.resultDate, DateTime(2026, 12, 20));
+      expect(find.textContaining('Result Date set to'), findsNothing);
+      expect(inTab('tabB', find.textContaining('Not saved: Cannot connect to the server.')), findsOneWidget);
+    });
+
+    testWidgets('the changed-date confirmation fits a 320 px phone', (t) async {
+      await showTwoTabs(t, width: 320);
+      await pickDateIn(t, 'tabA', 20);
+      await pickDateIn(t, 'tabB', 22);
+      expect(find.text('The Result Date was changed'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('an older API without examName: the date part still works', (t) async {
       fake.examName = null;
       await show(t, const ResultDateCard());
@@ -423,5 +701,27 @@ void main() {
       expect(text, contains('WINTER ASSESSMENT - RESULT CARD'));
       expect(text, isNot(contains('Result Date')));
     });
+  });
+
+  test("the API's 409 resultDateChanged answer becomes ResultDateChangedException (null = not set)", () {
+    const msg = 'The Result Date was changed to Sun 20 Dec 2026 in another session (you saw Tue 15 Dec 2026). '
+        'Nothing was saved. Check the current date and confirm your change again.';
+    final e = ResultDateChangedException.fromResponse(
+        409, {'message': msg, 'code': 'resultDateChanged', 'resultDate': '2026-12-20'}, msg);
+    expect(e, isA<ResultDateChangedException>());
+    expect(e!.statusCode, 409);
+    expect(e.code, 'resultDateChanged');
+    expect(e.currentDate, DateTime(2026, 12, 20));
+    expect(e.message, msg);
+    // cleared in the other session: the current date is null, still a conflict
+    final cleared = ResultDateChangedException.fromResponse(409, {'code': 'resultDateChanged', 'resultDate': null}, 'x');
+    expect(cleared, isNotNull);
+    expect(cleared!.currentDate, isNull);
+    // other answers stay ordinary AppExceptions
+    expect(ResultDateChangedException.fromResponse(409, {'code': 'examChanged', 'examName': 'A'}, 'x'), isNull);
+    expect(ResultDateChangedException.fromResponse(400, {'code': 'resultDateChanged', 'resultDate': null}, 'x'), isNull);
+    expect(ResultDateChangedException.fromResponse(409, {'code': 'resultDateChanged', 'resultDate': 5}, 'x'), isNull);
+    expect(ResultDateChangedException.fromResponse(409, {'code': 'resultDateChanged', 'resultDate': '20 Dec'}, 'x'), isNull);
+    expect(ResultDateChangedException.fromResponse(409, null, 'x'), isNull);
   });
 }

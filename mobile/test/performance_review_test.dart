@@ -5,6 +5,8 @@
 //    allowed to write it (canWriteReview)
 //  - Generate / Regenerate: loading state, the new review, and every error (400, 403, 409 + retry,
 //    no connection + retry) keeps the review that was already shown
+//  - staying current: a 409 "reviewInputsChanged" loads the card again (the cleared review and
+//    its badge disappear), and so does returning to the app / tab; a failed refresh keeps the card
 //  - 320 px and 390 px phones
 //  - the printable PDF: "Performance Remarks" with the saved review, or a clean empty state
 // Run:  flutter test test/performance_review_test.dart
@@ -31,7 +33,9 @@ const fallbackText = "In Final Term, Saad's strongest subject is Biology with 49
     'Mathematics needs the most attention, at 67 out of 100 (67.0%). '
     'Overall, Saad scored 275 out of 380 (72.4%, grade A), and steady revision will help build on this result.';
 
-Map<String, dynamic> cardJson({String? review, String? source, bool canWrite = true}) => {
+Map<String, dynamic> cardJson(
+        {String? review, String? source, bool canWrite = true, int physics = 41, String examName = 'Final Term'}) =>
+    {
       'schoolName': 'SLS Montessori School and College',
       'classId': 3,
       'studentName': 'Saad',
@@ -41,7 +45,7 @@ Map<String, dynamic> cardJson({String? review, String? source, bool canWrite = t
       'lines': [
         {'subjectName': 'English', 'maxMarks': 100, 'obtained': 74},
         {'subjectName': 'Mathematics', 'maxMarks': 100, 'obtained': 67},
-        {'subjectName': 'Physics', 'maxMarks': 60, 'obtained': 41},
+        {'subjectName': 'Physics', 'maxMarks': 60, 'obtained': physics},
         {'subjectName': 'Chemistry', 'maxMarks': 60, 'obtained': 44},
         {'subjectName': 'Biology', 'maxMarks': 60, 'obtained': 49},
       ],
@@ -53,7 +57,7 @@ Map<String, dynamic> cardJson({String? review, String? source, bool canWrite = t
       'isPublished': false,
       'canPrint': true,
       'canWriteReview': canWrite,
-      'examName': 'Final Term',
+      'examName': examName,
       'resultDate': '2026-12-15',
       'aiReview': review,
       'aiReviewSource': source,
@@ -71,8 +75,21 @@ class FakeReviews implements DataService {
         'aiReviewUpdatedAt': '2026-12-07T10:30:00Z',
       });
 
+  int loads = 0;
+  Object? loadError; // set = the next loads of the card fail
+  Completer<void>? holdLoad; // set = the next load waits until completed
+
   @override
-  Future<ReportCard> getReportCard(int studentId) async => ReportCard.fromJson(card);
+  Future<ReportCard> getReportCard(int studentId) async {
+    loads++;
+    final hold = holdLoad;
+    if (hold != null) {
+      holdLoad = null;
+      await hold.future;
+    }
+    if (loadError != null) throw loadError!;
+    return ReportCard.fromJson(card);
+  }
 
   @override
   Future<PerformanceReview> writeReview(int studentId) {
@@ -217,7 +234,8 @@ void main() {
       expect(badge(t), 'Automated Summary');
     });
 
-    testWidgets('409 while regenerating: old review kept, clear message, Try again works', (t) async {
+    testWidgets('a 409 without the reviewInputsChanged code: old review kept, clear message, Try again works',
+        (t) async {
       fake.card = cardJson(review: fallbackText, source: 'fallback');
       fake.next = () async => throw AppException(409,
           'The marks, subjects or exam name changed while the review was being written, so it was not saved. Please try again.');
@@ -268,6 +286,156 @@ void main() {
       expect(find.textContaining('Only the Class Teacher of Class 9 - A'), findsOneWidget);
       expect(find.byKey(const Key('retryReview')), findsNothing);
     });
+  });
+
+  // ---------------------------------------------------------------- staying current
+  group('staying current', () {
+    const inputsChanged = 'The marks, subjects or exam name changed while the review was being written, '
+        'so it was not saved. Please try again.';
+
+    testWidgets('a mark changes during Regenerate: 409 reviewInputsChanged reloads the card, the cleared review '
+        'and its badge disappear', (t) async {
+      fake.card = cardJson(review: aiText, source: 'ai');
+      final answer = Completer<PerformanceReview>();
+      fake.next = () => answer.future;
+      await showCard(t);
+      expect(fake.loads, 1);
+      await tapWrite(t);
+      await t.pump();
+      expect(find.text('Writing review...'), findsOneWidget);
+
+      // meanwhile the subject teacher changes Physics: the API clears the saved review ...
+      fake.card = cardJson(physics: 42);
+      // ... and the review that was being written is refused
+      answer.completeError(AppException(409, inputsChanged, code: 'reviewInputsChanged'));
+      await t.pumpAndSettle();
+
+      expect(fake.loads, 2); // the card was loaded again
+      expect(find.text(aiText), findsNothing);
+      expect(find.byKey(const Key('reviewSource')), findsNothing); // no "AI Review" badge any more
+      expect(find.text('No performance review yet. Generate one from the marks entered so far.'), findsOneWidget);
+      expect(find.text('42'), findsOneWidget); // the new mark
+      expect(find.textContaining('The result card now shows the current marks'), findsOneWidget);
+      expect(find.text('Generate Review'), findsOneWidget);
+      expect(find.byKey(const Key('retryReview')), findsNothing); // Generate Review is the one next step
+
+      // generating again works from the current marks
+      fake.next = () async => PerformanceReview.fromJson(
+          {'aiReview': fallbackText, 'aiReviewSource': 'fallback', 'aiReviewUpdatedAt': '2026-12-07T10:40:00Z'});
+      await tapWrite(t);
+      await t.pumpAndSettle();
+      expect(find.text(fallbackText), findsOneWidget);
+      expect(badge(t), 'Automated Summary');
+      expect(find.byKey(const Key('reviewError')), findsNothing);
+    });
+
+    testWidgets('409 reviewInputsChanged and the reload fails: the invalid review is hidden, a clear message',
+        (t) async {
+      fake.card = cardJson(review: aiText, source: 'ai');
+      fake.next = () async => throw AppException(409, inputsChanged, code: 'reviewInputsChanged');
+      await showCard(t);
+      fake.loadError = AppException(0, 'Cannot connect to the server. Check your internet connection and try again.');
+      await tapWrite(t);
+      await t.pumpAndSettle();
+      expect(find.text(aiText), findsNothing); // the server said it is no longer valid
+      expect(find.byKey(const Key('reviewSource')), findsNothing);
+      expect(find.textContaining('The current result card could not be loaded'), findsOneWidget);
+      expect(find.textContaining('Could not refresh the result card'), findsOneWidget);
+      expect(find.byKey(const Key('retryReview')), findsOneWidget);
+    });
+
+    testWidgets('back to the app / tab: the open card is loaded again (an exam rename clears the review)',
+        (t) async {
+      fake.card = cardJson(review: aiText, source: 'ai');
+      await showCard(t);
+      expect(find.text('Exam: Final Term'), findsOneWidget);
+
+      // the VP renames the exam in another session: the API clears every saved review
+      fake.card = cardJson(examName: 'Pre-Board Exams');
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pump();
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(fake.loads, 2);
+      expect(find.text('Exam: Pre-Board Exams'), findsOneWidget);
+      expect(find.text(aiText), findsNothing);
+      expect(find.byKey(const Key('reviewSource')), findsNothing);
+    });
+
+    testWidgets('a refresh keeps the card on screen; a failed refresh keeps it and says so; Refresh works',
+        (t) async {
+      fake.card = cardJson(review: aiText, source: 'ai');
+      await showCard(t);
+
+      // while it loads, the card stays (no full-screen spinner)
+      final hold = Completer<void>();
+      fake.holdLoad = hold;
+      await t.tap(find.byTooltip('Refresh'));
+      await t.pump();
+      expect(find.text(aiText), findsOneWidget);
+      expect(find.text('Updating the result card...'), findsOneWidget);
+      expect(find.text('Preparing result card...'), findsNothing);
+      hold.complete();
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('cardFreshness')), findsNothing);
+
+      // a failed refresh (no connection): the card and its review stay, with a clear message
+      fake.loadError = AppException(0, 'Cannot connect to the server. Check your internet connection and try again.');
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pump();
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(find.text(aiText), findsOneWidget);
+      expect(badge(t), 'AI Review');
+      expect(find.textContaining('Could not refresh the result card: Cannot connect to the server.'), findsOneWidget);
+      expect(find.textContaining('it may be out of date'), findsOneWidget);
+
+      fake.loadError = null;
+      fake.card = cardJson(physics: 42);
+      await t.tap(find.byTooltip('Refresh'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('cardFreshness')), findsNothing);
+      expect(find.text(aiText), findsNothing);
+      expect(find.text('42'), findsOneWidget);
+    });
+
+    testWidgets('a refresh while a review is being written keeps the "Writing review..." state', (t) async {
+      fake.card = cardJson(review: aiText, source: 'ai');
+      final answer = Completer<PerformanceReview>();
+      fake.next = () => answer.future;
+      await showCard(t);
+      await tapWrite(t);
+      await t.pump();
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await t.pump();
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump(); // the spinner keeps animating: no pumpAndSettle while writing
+      await t.pump(const Duration(milliseconds: 100));
+      expect(fake.loads, 2);
+      expect(find.byKey(const Key('cardFreshness')), findsNothing); // the refresh has finished
+      expect(find.text('Writing review...'), findsOneWidget);
+      expect(writeButtonEnabled(t), isFalse);
+
+      answer.complete(PerformanceReview.fromJson(
+          {'aiReview': fallbackText, 'aiReviewSource': 'fallback', 'aiReviewUpdatedAt': '2026-12-07T10:40:00Z'}));
+      await t.pumpAndSettle();
+      expect(find.text(fallbackText), findsOneWidget);
+      expect(badge(t), 'Automated Summary');
+    });
+
+    for (final width in [320.0, 390.0]) {
+      testWidgets('a failed refresh and the reloaded review fit a ${width.toInt()} px phone', (t) async {
+        fake.card = cardJson(review: aiText, source: 'ai');
+        fake.next = () async => throw AppException(409, inputsChanged, code: 'reviewInputsChanged');
+        await showCard(t, width: width);
+        fake.loadError = AppException(0, 'Cannot connect to the server. Check your internet connection and try again.');
+        await tapWrite(t);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(t.getRect(find.byKey(const Key('cardFreshness'))).right, lessThanOrEqualTo(width));
+        expect(t.getRect(find.byKey(const Key('performanceReview'))).right, lessThanOrEqualTo(width));
+      });
+    }
   });
 
   // ---------------------------------------------------------------- narrow phones

@@ -200,8 +200,11 @@ def main():
         target(name)  # stop before anything is changed if one already exists
 
     vp = api("POST", "/auth/login", {"loginId": "vp@school.com", "password": "123"})["token"]
-    today = dt.date.fromisoformat(api("GET", "/settings/result-date", token=vp)["today"])
-    api("PUT", "/settings/result-date", {"resultDate": (today + dt.timedelta(days=5)).isoformat()}, token=vp)
+    current = api("GET", "/settings/result-date", token=vp)
+    today = dt.date.fromisoformat(current["today"])
+    # expectedResultDate = the date now (null = not set): the API refuses a save made from an old view
+    api("PUT", "/settings/result-date", {"resultDate": (today + dt.timedelta(days=5)).isoformat(),
+                                         "expectedResultDate": current["resultDate"]}, token=vp)
 
     session(vp_scenario)
     session(teacher_scenario)

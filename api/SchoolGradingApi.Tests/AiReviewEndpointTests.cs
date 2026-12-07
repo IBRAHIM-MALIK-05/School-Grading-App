@@ -15,7 +15,7 @@ namespace SchoolGradingApi.Tests
 
         private const string ProvisionalReview =
             "Provisional review: [STUDENT]'s strongest subject so far is Mathematics with 92 out of 100. " +
-            "Chemistry needs the most attention at 48 out of 60. " +
+            "Every subject so far is at 70% or above, a consistent strength. " +
             "Keeping up steady practice will help [STUDENT] finish the term well.";
 
         // ------------------------------------------------------------ who may write it
@@ -175,6 +175,11 @@ namespace SchoolGradingApi.Tests
             { "percent-as-marks", "a percentage written as marks" },
             { "unknown-placeholder", "unknown placeholder" },
             { "too-long", "a length of" },
+            { "grade-closing", "a closing that repeats the results" },
+            { "flat-closing", "a closing that is not encouraging" },
+            { "long-closing", "a closing that is too long" },
+            { "no-improvement", "does not give the area to improve" },
+            { "wrong-weakest", "does not give the area to improve" },
         };
 
         [Theory]
@@ -203,7 +208,21 @@ namespace SchoolGradingApi.Tests
                 "percent-as-marks" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("49 out of 60", "81.7% out of 60"))),
                 "wrong-strongest" => (_, _) => Task.FromResult(FakeGemini.Text(
                                   "[STUDENT]'s strongest subject is English with 74 out of 100. Mathematics needs the most attention at 67 out of 100. " +
-                                  "Overall [STUDENT] scored 275 out of 380, a solid base to build on.")),
+                                  "Keep working steadily, [STUDENT].")),
+                // the closing only repeats the total and grade (the saved AI example that prompted the rule)
+                "grade-closing" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GradeClosingReview)),
+                // a closing with no encouragement at all
+                "flat-closing" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace(
+                                  "Keep working steadily, [STUDENT], and the next exam can be even better.", "The exam is now over for [STUDENT]."))),
+                // a closing that runs on
+                "long-closing" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace(
+                                  "the next exam can be even better.", string.Concat(Enumerable.Repeat("and keep going ", 10)) + "onwards."))),
+                // sentence 2 praises instead of naming the lowest subject (Mathematics 67.0%)
+                "no-improvement" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace(
+                                  "Mathematics needs the most attention at 67 out of 100.", "English is also a good subject at 74 out of 100."))),
+                // sentence 2 names a subject to improve, but not the lowest one
+                "wrong-weakest" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace(
+                                  "Mathematics needs the most attention at 67 out of 100.", "Physics needs the most attention at 41 out of 60."))),
                 "unknown-placeholder" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("Overall [STUDENT]", "Overall [NAME]"))),
                 "too-long" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("strongest subject",
                                   string.Concat(Enumerable.Repeat("very ", 200)) + "strongest subject"))),
@@ -330,8 +349,9 @@ namespace SchoolGradingApi.Tests
             // Zara (9-A): every subject at 70% or above -> the prompt asks for the consistent strength,
             // and the AI may repeat that 70% (it was given), but no other new number
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "[STUDENT]'s strongest subject is Biology with 58 out of 60. Every subject is at 70% or above, a consistent strength. " +
-                "Overall [STUDENT] scored 345 out of 380 with grade A+, an excellent base to build on."));
+                "[STUDENT]'s strongest subject is Biology with 58 out of 60, and overall [STUDENT] scored 345 out of 380 with grade A+. " +
+                "Every subject is at 70% or above, a consistent strength. " +
+                "Keep it up, [STUDENT], and aim even higher next time."));
             var maryam = await api.LoginAs(Seed.Maryam);
             json = await (await maryam.WriteReview(Seed.Zara)).Json();
             Assert.Equal("ai", json.GetProperty("aiReviewSource").GetString());

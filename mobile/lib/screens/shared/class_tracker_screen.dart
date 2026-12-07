@@ -213,7 +213,12 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
             child: Text(title,
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           ),
-          Text(summary, style: const TextStyle(color: AppColors.muted)),
+          const SizedBox(width: 8),
+          // Flexible: with large accessibility text the summary wraps instead of overflowing
+          Flexible(
+            child: Text(summary,
+                textAlign: TextAlign.end, style: const TextStyle(color: AppColors.muted)),
+          ),
         ],
       ),
     );
@@ -240,7 +245,8 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
                 ],
               ),
             ),
-            StatusChip.classStatus(c.statusLabel),
+            const SizedBox(width: 8),
+            Flexible(child: StatusChip.classStatus(c.statusLabel)), // shrinks (wraps) with large text
           ],
         ),
       ),

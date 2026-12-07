@@ -5,9 +5,12 @@
 //    "Automated Summary" (the school's own summary from the marks).
 //  - Generate Review / Regenerate Review: only for the Class Teacher of the class, the Principal /
 //    VP and the Admin (canWrite). While it is being written the button is disabled with a spinner.
-//  - A failed (re)generation keeps the review that is already shown and explains what happened:
-//    400 no marks yet, 403 not allowed, 409 the marks changed meanwhile (nothing saved, try again),
-//    no connection (try again).
+//  - A failed (re)generation explains what happened: 400 no marks yet, 403 not allowed, no
+//    connection (try again) - these keep the review that is shown, as the server confirmed no change.
+//  - 409 "reviewInputsChanged": a mark, subject or the exam changed while it was being written. The
+//    API saved nothing and had already cleared the old review, so the result card is loaded again
+//    (onInputsChanged): the outdated review and its badge disappear and the new marks show. If that
+//    reload fails, the old review is still hidden here (the server said it is no longer valid).
 
 import 'package:flutter/material.dart';
 
@@ -23,6 +26,8 @@ class PerformanceReviewCard extends StatefulWidget {
   final PerformanceReview? review; // the saved review (null = none yet)
   final bool canWrite;
   final ValueChanged<PerformanceReview>? onWritten; // tells the result card about the new review
+  // 409 reviewInputsChanged: load the result card again; true = it now shows the current card
+  final Future<bool> Function()? onInputsChanged;
 
   const PerformanceReviewCard({
     super.key,
@@ -30,6 +35,7 @@ class PerformanceReviewCard extends StatefulWidget {
     required this.review,
     required this.canWrite,
     this.onWritten,
+    this.onInputsChanged,
   });
 
   @override
@@ -74,6 +80,10 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
     } catch (e) {
       if (!mounted) return;
       final status = e is AppException ? e.statusCode : -1;
+      if (e is AppException && e.code == 'reviewInputsChanged') {
+        await _inputsChanged();
+        return;
+      }
       setState(() {
         _writing = false;
         _error = switch (status) {
@@ -86,6 +96,29 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
         _canRetry = status != 400 && status != 403;
       });
     }
+  }
+
+  // The inputs changed while writing: the API cleared the saved review in the same transaction
+  // as the change. Hide the old review now and load the current result card.
+  Future<void> _inputsChanged() async {
+    setState(() {
+      _review = null;
+      _error = 'The marks, subjects or exam name changed while the review was being written, '
+          'so it was not saved. Loading the current result card...';
+      _canRetry = false;
+    });
+    final reloaded = await (widget.onInputsChanged?.call() ?? Future.value(false));
+    if (!mounted) return;
+    setState(() {
+      _writing = false;
+      _canRetry = !reloaded; // reloaded: the Generate Review button is the next step
+      _error = reloaded
+          ? 'The marks, subjects or exam name changed while the review was being written, so it was '
+              'not saved. The result card now shows the current marks. Generate the review again.'
+          : 'The marks, subjects or exam name changed while the review was being written, so it was '
+              'not saved and the old review is no longer valid. The current result card could not be '
+              'loaded; tap Refresh or try again.';
+    });
   }
 
   String _time(DateTime t) =>
@@ -194,7 +227,10 @@ class _SourceBadge extends StatelessWidget {
         children: [
           Icon(review.isAi ? Icons.auto_awesome : Icons.calculate_outlined, size: 14, color: color),
           const SizedBox(width: 4),
-          Text(review.sourceLabel, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+          Flexible( // wraps instead of overflowing on a very narrow screen / large text
+            child: Text(review.sourceLabel,
+                style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
     );

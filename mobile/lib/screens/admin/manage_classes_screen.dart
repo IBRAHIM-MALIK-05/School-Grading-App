@@ -4,6 +4,8 @@
 //  - "New class": create a class and pick its teachers
 //  - "Edit" on each card: change the name, Class Teacher, subjects and their teachers
 //  - "Delete" on each card: soft delete (hidden in the app, kept in the database)
+//  - "View Results" on each card: the class's submission status and every student's result card
+//    (view only; the Admin may also generate a Performance Review, but cannot print or publish)
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +14,7 @@ import '../../services/current_service.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 import '../../widgets/search_picker.dart';
+import '../shared/class_tracker_screen.dart';
 import 'class_editor_screen.dart';
 
 class ClassesTab extends StatefulWidget {
@@ -45,6 +48,13 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
       MaterialPageRoute(builder: (_) => ClassEditorScreen(existing: existing)),
     );
     if (saved == true) _reload();
+  }
+
+  // The class's status and result cards (the same screen the Principal / VP uses)
+  Future<void> _openResults(SchoolClass c) async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => ClassTrackerScreen(classId: c.id, isClassTeacher: false)));
+    if (mounted) _reload(); // a review written there does not change the list, but marks may have
   }
 
   // Soft delete: the class leaves every list, but its students + marks stay in the database.
@@ -130,44 +140,46 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
     );
   }
 
+  // Narrow-phone safe: the name has its own line and wraps; the actions sit in a Wrap that moves
+  // a button to the next line instead of overflowing (320 px, long names, large text).
   Widget _classCard(SchoolClass c) {
+    final count = c.studentCount;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.class_outlined, color: AppColors.primary),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.class_outlined, color: AppColors.primary),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(c.name,
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 ),
-                Text('${c.studentCount} students', style: const TextStyle(color: AppColors.muted)),
-                TextButton.icon(
-                  onPressed: () => _openEditor(existing: c),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text('Edit', semanticsLabel: 'Edit ${c.name}'),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                  tooltip: 'Delete ${c.name}',
-                  onPressed: () => _delete(c),
-                ),
               ],
             ),
+            const SizedBox(height: 2),
+            Text('$count ${count == 1 ? 'student' : 'students'}',
+                style: const TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 6),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(Icons.person_pin_outlined, size: 18, color: AppColors.muted),
                 const SizedBox(width: 6),
-                Text(
-                  'Class Teacher: ${c.classTeacherName ?? 'not assigned'}',
-                  style: TextStyle(
-                      color: c.classTeacherName == null ? AppColors.warning : null,
-                      fontWeight: FontWeight.w600),
+                Flexible( // a long name wraps instead of overflowing on a narrow phone
+                  child: Text(
+                    'Class Teacher: ${c.classTeacherName ?? 'not assigned'}',
+                    style: TextStyle(
+                        color: c.classTeacherName == null ? AppColors.warning : null,
+                        fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -179,14 +191,44 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
                 spacing: 6,
                 runSpacing: 6,
                 children: [
+                  // Looks like an outlined chip, but a long "subject • teacher" wraps onto
+                  // a second line instead of being cut off (a Chip keeps one line and fades)
                   for (final s in c.subjects)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text('${s.subjectName} • ${s.teacherName ?? '-'}',
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                      ),
+                      child: Text('${s.subjectName} • ${s.teacherName ?? '-'}',
                           style: const TextStyle(fontSize: 12)),
                     ),
                 ],
               ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  key: Key('viewResults${c.id}'),
+                  onPressed: () => _openResults(c),
+                  icon: const Icon(Icons.assignment_outlined, size: 18),
+                  label: Text('View Results', semanticsLabel: 'View Results of ${c.name}'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openEditor(existing: c),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text('Edit', semanticsLabel: 'Edit ${c.name}'),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  tooltip: 'Delete ${c.name}',
+                  onPressed: () => _delete(c),
+                ),
+              ],
+            ),
           ],
         ),
       ),

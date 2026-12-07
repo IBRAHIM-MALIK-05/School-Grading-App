@@ -38,9 +38,15 @@ namespace SchoolGradingApi.Tests
         // Fits Saad (Class 9 - A, all subjects submitted): English 74/100, Mathematics 67/100,
         // Physics 41/60, Chemistry 44/60, Biology 49/60 -> 275 / 380 = 72.4%, grade A
         public const string GoodReview =
+            "[STUDENT]'s strongest subject is Biology with 49 out of 60, and Overall [STUDENT] scored 275 out of 380, which is 72.4% and grade A. " +
+            "Mathematics needs the most attention at 67 out of 100. " +
+            "Keep working steadily, [STUDENT], and the next exam can be even better.";
+
+        // The kind of answer the model gave before the closing rule: the last sentence only repeats the result
+        public const string GradeClosingReview =
             "[STUDENT]'s strongest subject is Biology with 49 out of 60. " +
             "Mathematics needs the most attention at 67 out of 100. " +
-            "Overall [STUDENT] scored 275 out of 380, which is 72.4% and grade A, a solid base to build on.";
+            "Overall [STUDENT] scored 275 out of 380, which is 72.4% and grade A.";
 
         public static HttpResponseMessage Json(object body, HttpStatusCode status = HttpStatusCode.OK)
         {

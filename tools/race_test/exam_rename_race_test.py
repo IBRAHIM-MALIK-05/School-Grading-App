@@ -178,7 +178,7 @@ try:
                          "the submission to wait for the teaching assignment row")
     check("the submission is waiting before its exam check", submission.is_alive() and len(waiting) == 1)
 
-    st, renamed = call("PUT", "/settings/exam-name", {"examName": "Pre-Board Exams"}, token=vp)
+    st, renamed = call("PUT", "/settings/exam-name", {"examName": "Pre-Board Exams", "expectedExamName": "Final Term"}, token=vp)
     check("the VP's rename is answered at once (200) while the submission still waits",
           st == 200 and renamed["examName"] == "Pre-Board Exams" and submission.is_alive(), st)
     check("DB: the exam is renamed", db_state()[2] == "Pre-Board Exams")
@@ -223,7 +223,7 @@ try:
         probe.close()
     check("the school_settings row is locked by the submission (NOWAIT probe refused)", locked)
 
-    rename = Request("PUT", "/settings/exam-name", {"examName": "Pre-Board Exams"}, vp)
+    rename = Request("PUT", "/settings/exam-name", {"examName": "Pre-Board Exams", "expectedExamName": "Final Term"}, vp)
     rename.start()
     wait_until(lambda: [w for w in lock_waits() if "school_settings" in w[1]],
                "the VP's rename to wait for the school_settings row")

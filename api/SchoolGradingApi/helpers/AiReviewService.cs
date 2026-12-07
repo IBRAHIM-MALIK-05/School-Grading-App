@@ -103,9 +103,13 @@ namespace SchoolGradingApi.helpers
             rules.Append("You write the performance remarks printed on a school result card. ");
             rules.Append("Write exactly three concise, factual, professional sentences of plain text in one paragraph. ");
             rules.Append("Compare subjects by their percentage, never by raw marks (maximum marks differ between subjects). ");
-            rules.Append("Sentence 1: the strongest subject, which is the subject given as the highest percentage. ");
-            rules.Append("Sentence 2: the subject that needs the most improvement, or, if every subject is high, the consistent strength. ");
-            rules.Append("Sentence 3: an encouraging closing. ");
+            rules.Append("Sentence 1: the strongest subject, which is the subject given as the highest percentage, with its marks; ");
+            rules.Append("any overall total, percentage or grade belongs in this sentence too. ");
+            rules.Append("Sentence 2: the subject given as the lowest percentage and that it needs the most improvement, or, ");
+            rules.Append("if every subject is high, the consistent strength. ");
+            rules.Append("Sentence 3: a short, warm, encouraging closing from the teacher to the student (at most 25 words), ");
+            rules.Append("such as encouragement to keep working steadily; it must contain no numbers, marks, percentage, total or grade ");
+            rules.Append("and must not repeat the results. ");
             rules.Append("Refer to the student only as " + Placeholder + ". ");
             rules.Append("Use only the facts given and copy every number exactly as given; do not work out new totals or averages. ");
             rules.Append("Do not mention personality, behaviour, effort, attendance, rank, or any achievement that is not in the data. ");
@@ -227,6 +231,16 @@ namespace SchoolGradingApi.helpers
 
         // ----------------------------------------------------------------- checking the answer
 
+        // Sentence 2 must say the weaker subject needs work, in one of these ways
+        private const string ImprovementWords =
+            "improv|attention|focus|work on|strengthen|practi[cs]e|revis|support|develop|build|lift|raise|boost|weak|lower";
+        // Sentence 3 must sound like a teacher's encouragement
+        private const string EncouragingWords =
+            "\\b(keep|continu\\w*|well done|great|proud|confiden\\w*|potential|encourag\\w*|strive|aim|look(ing)? forward|" +
+            "bright|best|luck|succe\\w*|grow\\w*|progress\\w*|build|steady|steadily|motivat\\w*|reach|achieve\\w*|" +
+            "improve\\w*|practi[cs]e|revision|revise|commit\\w*|excellent|wonderful|forward|well)\\b";
+        private const int ClosingMaxWords = 30;   // the prompt asks for at most 25
+
         // The AI text after the checks, with [STUDENT] replaced by the name; or (null, the problem)
         public static (string?, string) CheckAnswer(string raw, ReviewInputs inputs)
         {
@@ -252,6 +266,30 @@ namespace SchoolGradingApi.helpers
                     s.Contains(inputs.Entered[0].Name, StringComparison.OrdinalIgnoreCase) &&
                     Regex.IsMatch(s, "improv|weak|attention", RegexOptions.IgnoreCase)))
                 return (null, "a single subject called weak");
+
+            // Sentence 2: the area to improve (a lowest-percentage subject), the consistent strength,
+            // or - with one subject only - that more subjects need marks
+            string second = sentences[1];
+            bool secondOk;
+            if (inputs.Entered.Count == 1)
+                secondOk = Regex.IsMatch(second, "\\b(more|other|remaining|further)\\b.*\\bsubjects?\\b", RegexOptions.IgnoreCase);
+            else if (inputs.Entered.Min(s => s.Percentage!.Value) >= ConsistentlyStrong)
+                secondOk = Regex.IsMatch(second, "consisten|every (entered )?subject|all (entered |the )?subjects|each subject|across",
+                                         RegexOptions.IgnoreCase);
+            else
+                secondOk = LowSubjects(inputs).Any(name => second.Contains(name, StringComparison.OrdinalIgnoreCase)) &&
+                           Regex.IsMatch(second, ImprovementWords, RegexOptions.IgnoreCase);
+            if (!secondOk)
+                return (null, "a second sentence that does not give the area to improve or the consistent strength");
+
+            // Sentence 3: a short encouraging closing, not the results again
+            string third = sentences[2];
+            if (Regex.IsMatch(third, "\\d|%|\\b(grade|percent|percentage|total|scored|score|marks?|out of)\\b", RegexOptions.IgnoreCase))
+                return (null, "a closing that repeats the results");
+            if (third.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > ClosingMaxWords)
+                return (null, "a closing that is too long");
+            if (!Regex.IsMatch(third, EncouragingWords, RegexOptions.IgnoreCase))
+                return (null, "a closing that is not encouraging");
 
             if (!inputs.IsComplete)
             {

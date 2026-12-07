@@ -70,8 +70,12 @@ abstract class DataService {
 
   // ---------- Result Date + Notification Bell (our own backend, no Firebase) ----------
   Future<ResultDateInfo> getResultDate(); // GET /api/settings/result-date (everyone)
-  Future<ResultDateInfo> setResultDate(DateTime? day); // PUT /api/settings/result-date (VP only; null = clear)
-  Future<ResultDateInfo> setExamName(String examName); // PUT /api/settings/exam-name (VP only; date unchanged)
+  // PUT /api/settings/result-date (VP only; null = clear). expectedResultDate = the date the VP saw
+  // (null = not set): if another session changed it meanwhile, ResultDateChangedException (409).
+  Future<ResultDateInfo> setResultDate(DateTime? day, {required DateTime? expectedResultDate});
+  // PUT /api/settings/exam-name (VP only; date unchanged). expectedExamName = the active exam the VP
+  // saw: if another session renamed it meanwhile, ExamChangedException (409) and nothing changes.
+  Future<ResultDateInfo> setExamName(String examName, {required String expectedExamName});
   Future<NotificationInbox> getNotifications(); // GET /api/notifications (+ automatic deadline check)
   // Returns the server's message, e.g. "Reminder sent to Teacher Usman for Physics."
   Future<String> sendReminder(int assignmentId, String? note); // POST /api/notifications/remind (Class Teacher)

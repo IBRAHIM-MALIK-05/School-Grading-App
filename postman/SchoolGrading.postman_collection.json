@@ -7829,7 +7829,8 @@
                   "pm.test(\"Has the school's today\", () => pm.expect(json.today).to.match(/^\\d{4}-\\d{2}-\\d{2}$/));",
                   "pm.test(\"Has resultDate + daysRemaining\", () => { pm.expect(json).to.have.property(\"resultDate\"); pm.expect(json).to.have.property(\"daysRemaining\"); });",
                   "pm.collectionVariables.set(\"serverToday\", json.today);",
-                  "pm.test(\"Has examName: Final Term (default)\", () => pm.expect(json.examName).to.eql(\"Final Term\"));"
+                  "pm.test(\"Has examName: Final Term (default)\", () => pm.expect(json.examName).to.eql(\"Final Term\"));",
+                  "pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(json.resultDate));"
                 ]
               }
             }
@@ -7900,9 +7901,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (7));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -7912,7 +7914,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Message mentions \\\"Only the Principal / VP\\\"\", () => pm.expect(pm.response.json().message).to.include(\"Only the Principal / VP\"));"
+                  "pm.test(\"Message mentions \\\"Only the Principal / VP\\\"\", () => pm.expect(pm.response.json().message).to.include(\"Only the Principal / VP\"));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -7965,9 +7968,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (7));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -7977,7 +7981,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 403 Forbidden\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Message mentions \\\"Only the Principal / VP\\\"\", () => pm.expect(pm.response.json().message).to.include(\"Only the Principal / VP\"));"
+                  "pm.test(\"Message mentions \\\"Only the Principal / VP\\\"\", () => pm.expect(pm.response.json().message).to.include(\"Only the Principal / VP\"));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -8030,9 +8035,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (-1));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -8042,7 +8048,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Message mentions \\\"cannot be in the past\\\"\", () => pm.expect(pm.response.json().message).to.include(\"cannot be in the past\"));"
+                  "pm.test(\"Message mentions \\\"cannot be in the past\\\"\", () => pm.expect(pm.response.json().message).to.include(\"cannot be in the past\"));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -8095,9 +8102,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (7));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -8109,7 +8117,8 @@
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
                   "pm.test(\"7 days remaining\", () => pm.expect(json.daysRemaining).to.eql(7));",
-                  "pm.test(\"Saved by VP Sarah\", () => pm.expect(json.updatedByName).to.eql(\"VP Sarah\"));"
+                  "pm.test(\"Saved by VP Sarah\", () => pm.expect(json.updatedByName).to.eql(\"VP Sarah\"));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -8152,6 +8161,187 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Set Result Date - stale date from another session (409, nothing saved)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
+                  "t.setUTCDate(t.getUTCDate() + (10));",
+                  "// a second VP tab that loaded the page before the date was set: it still thinks \"not set\"",
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate: null }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Code is resultDateChanged\", () => pm.expect(json.code).to.eql(\"resultDateChanged\"));",
+                  "pm.test(\"Sends the current date back\", () => pm.expect(JSON.stringify(json.resultDate)).to.eql(pm.collectionVariables.get(\"currentResultDate\")));",
+                  "pm.test(\"Message says nothing was saved\", () => pm.expect(json.message).to.include(\"Nothing was saved\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": "Two VP sessions: the date this session saw (expectedResultDate) is out of date, so the API saves nothing and answers 409 \"resultDateChanged\" with the current date.",
+            "body": {
+              "mode": "raw",
+              "raw": "{{resultDateBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Set Result Date - without expectedResultDate (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
+                  "t.setUTCDate(t.getUTCDate() + (10));",
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message mentions expectedResultDate\", () => pm.expect(pm.response.json().message).to.include(\"expectedResultDate\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": "expectedResultDate is required: missing is not the same as null (\"not set\").",
+            "body": {
+              "mode": "raw",
+              "raw": "{{resultDateBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Result Date - still 7 days ahead after the refused saves",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Still 7 days remaining\", () => pm.expect(json.daysRemaining).to.eql(7));",
+                  "pm.test(\"Exam name untouched (Final Term)\", () => pm.expect(json.examName).to.eql(\"Final Term\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/result-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "result-date"
+              ]
+            },
+            "description": "Everyone who is logged in can see the Result Date. 'today' = the school's day (Pakistan time)."
           }
         },
         {
@@ -8640,7 +8830,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\"\n}",
+              "raw": "{\n  \"examName\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\",\n  \"expectedExamName\": \"Final Term\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8694,7 +8884,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"   Winter Assessment 2026   \"\n}",
+              "raw": "{\n  \"examName\": \"   Winter Assessment 2026   \",\n  \"expectedExamName\": \"EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8752,7 +8942,119 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"Pre-Board Exams\"\n}",
+              "raw": "{\n  \"examName\": \"Pre-Board Exams\",\n  \"expectedExamName\": \"Winter Assessment 2026\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - VP renames from an outdated name, e.g. a second tab (409 examChanged)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Another VP session renamed Final Term to Pre-Board Exams first: this tab still shows Final Term",
+                  "pm.test(\"Status is 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "const json = pm.response.json();",
+                  "pm.test(\"code is examChanged\", () => pm.expect(json.code).to.eql(\"examChanged\"));",
+                  "pm.test(\"examName is the current exam: Pre-Board Exams\", () => pm.expect(json.examName).to.eql(\"Pre-Board Exams\"));",
+                  "pm.test(\"Message says nothing was renamed\", () => pm.expect(json.message).to.include(\"Nothing was renamed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Second Term\",\n  \"expectedExamName\": \"Final Term\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Exam name - without the name the VP saw (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message names expectedExamName\", () => pm.expect(pm.response.json().message).to.include(\"expectedExamName\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vpToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/settings/exam-name",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "settings",
+                "exam-name"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examName\": \"Second Term\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8945,9 +9247,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (4));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -8958,7 +9261,8 @@
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
                   "pm.test(\"4 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(4));",
-                  "pm.test(\"Exam name unchanged by the new date\", () => pm.expect(pm.response.json().examName).to.eql(\"Pre-Board Exams\"));"
+                  "pm.test(\"Exam name unchanged by the new date\", () => pm.expect(pm.response.json().examName).to.eql(\"Pre-Board Exams\"));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -9058,9 +9362,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (2));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -9070,7 +9375,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"2 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(2));"
+                  "pm.test(\"2 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(2));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -9252,7 +9558,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"Mock Exams\"\n}",
+              "raw": "{\n  \"examName\": \"Mock Exams\",\n  \"expectedExamName\": \"Pre-Board Exams\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9699,9 +10005,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
                   "const t = new Date(pm.collectionVariables.get(\"serverToday\") + \"T00:00:00Z\");",
                   "t.setUTCDate(t.getUTCDate() + (5));",
-                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10) }));"
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: t.toISOString().slice(0, 10), expectedResultDate }));"
                 ]
               }
             },
@@ -9711,7 +10018,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"5 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(5));"
+                  "pm.test(\"5 days remaining\", () => pm.expect(pm.response.json().daysRemaining).to.eql(5));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
                 ]
               }
             }
@@ -11002,7 +11310,18 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Result Date is empty again\", () => pm.expect(pm.response.json().resultDate).to.eql(null));"
+                  "pm.test(\"Result Date is empty again\", () => pm.expect(pm.response.json().resultDate).to.eql(null));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"currentResultDate\", JSON.stringify(pm.response.json().resultDate));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedResultDate = JSON.parse(pm.collectionVariables.get(\"currentResultDate\") || \"null\"); // the date the VP saw (null = not set)",
+                  "pm.collectionVariables.set(\"resultDateBody\", JSON.stringify({ resultDate: null, expectedResultDate }));"
                 ]
               }
             }
@@ -11038,7 +11357,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"resultDate\": null\n}",
+              "raw": "{{resultDateBody}}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -11094,7 +11413,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"Final Term\"\n}",
+              "raw": "{\n  \"examName\": \"Final Term\",\n  \"expectedExamName\": \"Mock Exams\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -11974,7 +12293,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examName\": \"Review Check Exam\"\n}",
+              "raw": "{\n  \"examName\": \"Review Check Exam\",\n  \"expectedExamName\": \"{{reviewExamBefore}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12077,7 +12396,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{ \"examName\": \"{{reviewExamBefore}}\" }",
+              "raw": "{ \"examName\": \"{{reviewExamBefore}}\", \"expectedExamName\": \"Review Check Exam\" }",
               "options": {
                 "raw": {
                   "language": "json"

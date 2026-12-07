@@ -114,12 +114,12 @@ namespace SchoolGradingApi.Tests
             var vp = await api.LoginAs(Seed.Vp);
             await Write(admin, Seed.Saad, Seed.Sarah);
 
-            var same = await vp.PutAsJsonAsync("/api/settings/exam-name", new { examName = "Final Term" });
+            var same = await vp.PutAsJsonAsync("/api/settings/exam-name", new { examName = "Final Term", expectedExamName = "Final Term" });
             Assert.Equal(HttpStatusCode.OK, same.StatusCode);
             Kept(Seed.Saad);
             Kept(Seed.Sarah);
 
-            var renamed = await vp.PutAsJsonAsync("/api/settings/exam-name", new { examName = "Pre-Board Exams" });
+            var renamed = await vp.PutAsJsonAsync("/api/settings/exam-name", new { examName = "Pre-Board Exams", expectedExamName = "Final Term" });
             Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
             Cleared(Seed.Saad);
             Cleared(Seed.Sarah);

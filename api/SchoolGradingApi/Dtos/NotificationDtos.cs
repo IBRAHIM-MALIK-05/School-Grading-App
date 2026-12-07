@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace SchoolGradingApi.Dtos
 {
     // GET /api/settings/result-date  (response)
@@ -21,12 +23,22 @@ namespace SchoolGradingApi.Dtos
     public class SetExamNameDto
     {
         public string? ExamName { get; set; }
+        // REQUIRED: the active exam name the VP saw when choosing the new one. If the exam was
+        // renamed meanwhile (e.g. in another tab) the rename is refused with 409 "examChanged",
+        // so two VP sessions cannot silently overwrite each other.
+        public string? ExpectedExamName { get; set; }
     }
 
-    // PUT /api/settings/result-date  (request)  { "resultDate": "2026-12-03" }  or  { "resultDate": null }
+    // PUT /api/settings/result-date  (request)
+    //   { "resultDate": "2026-12-03", "expectedResultDate": null }          set a date (none was set)
+    //   { "resultDate": null, "expectedResultDate": "2026-12-03" }          clear it
     public class SetResultDateDto
     {
         public DateOnly? ResultDate { get; set; }
+        // REQUIRED: the Result Date the VP saw, "yyyy-MM-dd" or null (= "not set"). Kept as raw JSON
+        // so a missing value (ValueKind Undefined -> 400) is not mistaken for null (= not set).
+        // If the date was changed meanwhile (another tab / session): 409 "resultDateChanged".
+        public JsonElement ExpectedResultDate { get; set; }
     }
 
     // POST /api/notifications/remind  (request)
