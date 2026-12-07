@@ -2,14 +2,14 @@
 
 | File | What it is |
 |---|---|
-| `SchoolGrading.postman_collection.json` | 262 requests in 12 folders, each with test scripts (576 checks in total) |
-| `SchoolGrading_Local.postman_environment.json` | `baseUrl = http://localhost:5080/api` |
-| `SchoolGrading_Azure.postman_environment.json` | `baseUrl = https://school-grading-api-bcgi.azurewebsites.net/api` (live cloud API) |
+| `SchoolGrading.postman_collection.json` | 263 requests in 12 folders, each with test scripts (577 checks in total) |
+| `SchoolGrading_Local.postman_environment.json` | `baseUrl = http://localhost:5080/api`, `warmLatencyLimitMs = 1500` |
+| `SchoolGrading_Azure.postman_environment.json` | `baseUrl = https://school-grading-api-bcgi.azurewebsites.net/api` (live cloud API), `warmLatencyLimitMs = 3000` |
 | `run_tests_local.cmd` | Runs the whole collection with **Newman** against the local API and writes the HTML report |
-| `run_tests_azure.cmd` | The same against **Azure** (wakes up the free F1 server first) |
+| `run_tests_azure.cmd` | The same against **Azure** (no wake-up request: the first request measures the cold start) |
 | `reports/local_test_report.html` | Latest HTML report (open in a browser) |
 | `reports/local_cli_output.txt` | The same run as plain text |
-| `reports/azure_test_report.html`, `reports/azure_cli_output.txt` | Latest run against Azure (262 requests, 576 tests, 0 failures) |
+| `reports/azure_test_report.html`, `reports/azure_cli_output.txt` | Latest run against Azure (262 requests, 576 tests, 0 failures; before the cold-start / warm timing split) |
 
 ## Run in the Postman app
 1. Postman → **Import** → select both JSON files.
@@ -20,6 +20,26 @@
 The folders run in order. The *Login* requests save the JWT tokens into collection
 variables (`adminToken`, `saniaToken`, …), so every later request is sent with
 `Authorization: Bearer <token>` automatically.
+
+## Timing: cold start and warm latency
+- **Cold start** – the first request of a run ("Cold start - first request of the run") is an
+  Admin login with **no warm-up before it**. Right after the API starts (or after the free Azure
+  plan has gone to sleep) it also pays the one-time start-up cost: process start, first database
+  connection, EF model, JIT. Its time is saved in the collection variable `coldStartMs` and shown
+  in the test name, e.g. *Cold start: first request of the run answered 200 in 2412 ms*. Only
+  the status (200) is checked; no latency limit applies, because start-up time is not login time.
+  If the API was already running, this request is simply warm.
+- **Warm latency** – the six checks *Warm response time under … ms* (the four role logins,
+  *Users - list (Admin)* and *Overview - Admin*) run after it. Their limit is the environment
+  variable **`warmLatencyLimitMs`**: **1500** in the Local environment, **3000** in the Azure one
+  (Azure F1 is a shared free server). If the variable is missing, those checks fail and say so.
+- **Why these limits** (measured 2026-12-07): locally, warm logins took 0.2–0.25 s and the logins
+  right after a fresh start up to 0.7 s; on Azure, warm logins 0.36–0.46 s and up to 1.2 s right
+  after a cold restart. Each limit leaves about 2× (local) or 2.5× (Azure) headroom over the
+  slowest of those, so normal variation passes, while a real slowdown still fails.
+- **Change a limit:** edit `warmLatencyLimitMs` in the environment file (or in Postman's
+  environment editor), or override it for one run:
+  `newman run … -e SchoolGrading_Local.postman_environment.json --env-var warmLatencyLimitMs=1000`.
 
 ## Run from the command line (Newman)
 Double-click `run_tests_local.cmd` (or run it in a terminal). It uses the portable

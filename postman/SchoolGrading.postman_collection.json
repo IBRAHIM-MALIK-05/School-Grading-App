@@ -10,6 +10,55 @@
       "description": "Log in as each role and keep their JWT tokens for the next requests.",
       "item": [
         {
+          "name": "Cold start - first request of the run (Admin login, timed, no limit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const coldStartMs = pm.response.responseTime;",
+                  "pm.collectionVariables.set(\"coldStartMs\", coldStartMs);",
+                  "console.log(\"Cold start (first request of the run): \" + coldStartMs + \" ms\");",
+                  "pm.test(\"Cold start: first request of the run answered 200 in \" + coldStartMs + \" ms (recorded, no latency limit)\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "The FIRST request of the run, sent with no warm-up before it. Right after the API starts (or after the free Azure plan has gone to sleep) it also pays the one-time start-up cost: process start, first database connection, EF model, JIT. Its time is recorded in coldStartMs and shown in the test name, but the warm latency limit does NOT apply to it. The six \"Warm response time\" checks come after it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loginId\": \"admin@school.com\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Login - Admin",
           "event": [
             {
@@ -18,7 +67,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Response has a JWT token\", () => pm.expect(json.token).to.be.a(\"string\").and.not.empty);",
                   "pm.test(\"Password hash is never returned\", () => pm.expect(json.user).to.not.have.property(\"passwordHash\"));",
@@ -70,7 +119,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Response has a JWT token\", () => pm.expect(json.token).to.be.a(\"string\").and.not.empty);",
                   "pm.test(\"Password hash is never returned\", () => pm.expect(json.user).to.not.have.property(\"passwordHash\"));",
@@ -122,7 +171,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Response has a JWT token\", () => pm.expect(json.token).to.be.a(\"string\").and.not.empty);",
                   "pm.test(\"Password hash is never returned\", () => pm.expect(json.user).to.not.have.property(\"passwordHash\"));",
@@ -174,7 +223,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Response has a JWT token\", () => pm.expect(json.token).to.be.a(\"string\").and.not.empty);",
                   "pm.test(\"Password hash is never returned\", () => pm.expect(json.user).to.not.have.property(\"passwordHash\"));",
@@ -1186,7 +1235,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const users = pm.response.json();",
                   "pm.test(\"At least the 6 demo users\", () => pm.expect(users.length).to.be.at.least(6));",
                   "pm.test(\"No password hashes in the response\", () => users.forEach(u => pm.expect(u).to.not.have.property(\"passwordHash\")));",
@@ -1475,7 +1524,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Response time under 3 seconds\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "const warmLimitMs = Number(pm.variables.get(\"warmLatencyLimitMs\")); pm.test(\"Warm response time under \" + warmLimitMs + \" ms (warmLatencyLimitMs)\", () => { pm.expect(warmLimitMs, \"warmLatencyLimitMs is not set: use the Local or Azure environment\").to.be.above(0); pm.expect(pm.response.responseTime).to.be.below(warmLimitMs); });",
                   "const o = pm.response.json();",
                   "pm.test(\"5 sections\", () => pm.expect(o.sections).to.eql(5));",
                   "pm.test(\"Each class has 5 subjects\", () => o.classes.forEach(c => pm.expect(c.subjects).to.have.lengthOf(5)));"
@@ -13225,6 +13274,10 @@
     },
     {
       "key": "reviewStudentId",
+      "value": ""
+    },
+    {
+      "key": "coldStartMs",
       "value": ""
     }
   ]

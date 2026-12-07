@@ -7,14 +7,13 @@ set ROOT=%~dp0..
 set PATH=%ROOT%\tools\node\node-v26.13.1-win-x64;%PATH%
 set BASE=https://school-grading-api-bcgi.azurewebsites.net
 
-REM The Free (F1) plan sleeps when idle: wake it up first (can take 20-30 seconds)
-echo Waking up %BASE% ...
-curl -s -o nul --max-time 120 %BASE%/swagger/index.html
+REM No wake-up request: the collection's first request measures the cold start itself (coldStartMs).
+REM The Free (F1) plan sleeps when idle; a cold start took about 50 seconds, so requests may take up to 120 s.
 
 cd /d "%ROOT%\tools\postman-runner"
 call npx newman run "%ROOT%\postman\SchoolGrading.postman_collection.json" ^
   -e "%ROOT%\postman\SchoolGrading_Azure.postman_environment.json" ^
-  --timeout-request 60000 ^
+  --timeout-request 120000 ^
   -r cli,htmlextra ^
   --reporter-htmlextra-omitHeaders Authorization ^
   --reporter-htmlextra-export "%ROOT%\postman\reports\azure_test_report.html" ^
