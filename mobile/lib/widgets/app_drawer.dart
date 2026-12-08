@@ -7,8 +7,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../app_portal.dart';
 import '../screens/auth/change_password_screen.dart';
-import '../screens/auth/login_screen.dart';
 import '../screens/shared/class_tracker_screen.dart';
 import '../screens/shared/manage_students_screen.dart';
 import '../services/current_service.dart';
@@ -19,7 +19,8 @@ class AppDrawer extends StatelessWidget {
   // Called when the user comes back from a screen opened in the menu,
   // so the home screen can reload its data (e.g. show a new user).
   final VoidCallback? onReturn;
-  const AppDrawer({super.key, this.onReturn});
+  final String? adminHomeTitle;
+  const AppDrawer({super.key, this.onReturn, this.adminHomeTitle});
 
   // Close the drawer, then open the screen on top of the home screen
   Future<void> _open(BuildContext context, Widget screen) async {
@@ -31,18 +32,15 @@ class AppDrawer extends StatelessWidget {
   void _logout(BuildContext context) {
     notificationCenter.stop(); // no more polling for notifications
     dataService.logout();
-    // Remove every screen and go back to Login
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
+    goToPortalLogin(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final user = dataService.currentUser;
     if (user == null) return const Drawer();
+    final portal = AppPortalScope.maybeOf(context)?.portal;
+    final showAdminMenu = user.isAdmin && portal != AppPortal.staff && adminHomeTitle != null;
 
     return Drawer(
       child: ListView(
@@ -81,8 +79,8 @@ class AppDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.home_outlined),
-            title: Text(user.isAdmin
-                ? 'Admin Panel'
+            title: Text(showAdminMenu
+                ? adminHomeTitle!
                 : user.isVp
                     ? 'School Overview'
                     : 'My Subjects'),
@@ -99,7 +97,7 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
           // Only the Admin or a Class Teacher (for their own class) can add / delete students
-          if (user.isAdmin || user.isClassTeacher)
+          if (showAdminMenu || user.isClassTeacher)
             ListTile(
               leading: const Icon(Icons.manage_accounts_outlined),
               title: const Text('Manage Students'),

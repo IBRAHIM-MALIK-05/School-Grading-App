@@ -47,12 +47,12 @@ namespace SchoolGradingApi.helpers
             var now = ReviewInputs.Read(db, writtenFrom.StudentId);
             if (now == null || now.Fingerprint != writtenFrom.Fingerprint) return null;   // rolled back
 
-            // 3) Save review + source + time together. Seconds only: DATETIME column.
+            // 3) Save review + source + time + version together. Seconds only: DATETIME column.
             var updatedAt = DateTime.UtcNow;
             updatedAt = new DateTime(updatedAt.Ticks - updatedAt.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
             db.Database.ExecuteSqlRaw(
-                "UPDATE students SET ai_review = {0}, ai_review_source = {1}, ai_review_updated_at = {2} WHERE Id = {3}",
-                text, source, updatedAt, writtenFrom.StudentId);
+                "UPDATE students SET ai_review = {0}, ai_review_source = {1}, ai_review_updated_at = {2}, ai_review_version = {3} WHERE Id = {4}",
+                text, source, updatedAt, entities.Student.CurrentReviewVersion, writtenFrom.StudentId);
             transaction.Commit();
             return updatedAt;
         }
@@ -66,7 +66,7 @@ namespace SchoolGradingApi.helpers
             foreach (int id in studentIds.Distinct().OrderBy(id => id))
             {
                 db.Database.ExecuteSql(
-                    $"UPDATE students SET ai_review = NULL, ai_review_source = NULL, ai_review_updated_at = NULL WHERE Id = {id}");
+                    $"UPDATE students SET ai_review = NULL, ai_review_source = NULL, ai_review_updated_at = NULL, ai_review_version = NULL WHERE Id = {id}");
             }
         }
 
@@ -88,7 +88,7 @@ namespace SchoolGradingApi.helpers
         public static void InvalidateAll(AppDbContext db)
         {
             db.Database.ExecuteSqlRaw(
-                "UPDATE students SET ai_review = NULL, ai_review_source = NULL, ai_review_updated_at = NULL ORDER BY Id");
+                "UPDATE students SET ai_review = NULL, ai_review_source = NULL, ai_review_updated_at = NULL, ai_review_version = NULL ORDER BY Id");
         }
 
         // Locks the subjects (teaching_assignments rows) of these classes - the first lock a writer

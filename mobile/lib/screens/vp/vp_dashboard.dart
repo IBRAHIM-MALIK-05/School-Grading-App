@@ -30,7 +30,9 @@ class _VpDashboardState extends State<VpDashboard> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = dataService.getOverview());
+    setState(() {
+      _future = dataService.getOverview();
+    });
     await _future;
   }
 

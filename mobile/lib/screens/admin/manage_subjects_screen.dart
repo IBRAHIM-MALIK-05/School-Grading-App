@@ -34,7 +34,9 @@ class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClient
   }
 
   Future<void> _reload() async {
-    setState(() => _future = dataService.getSubjects());
+    setState(() {
+      _future = dataService.getSubjects();
+    });
     await _future;
   }
 

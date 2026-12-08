@@ -111,6 +111,10 @@ namespace SchoolGradingApi.Controllers
                 grade = GradeHelper.GetGrade(percentage.Value);
             }
 
+            bool hasReview = !string.IsNullOrWhiteSpace(student.AiReview);
+            int? reviewVersion = hasReview ? (student.AiReviewVersion ?? 1) : null;
+            bool reviewNeedsRefresh = hasReview && reviewVersion < Student.CurrentReviewVersion;
+
             return Ok(new ReportCardDto
             {
                 SchoolName = GradeHelper.SchoolName,
@@ -133,7 +137,9 @@ namespace SchoolGradingApi.Controllers
                 // The saved Performance Review (no AI call here)
                 AiReview = student.AiReview,
                 AiReviewSource = student.AiReviewSource,
-                AiReviewUpdatedAt = AsUtc(student.AiReviewUpdatedAt)
+                AiReviewUpdatedAt = AsUtc(student.AiReviewUpdatedAt),
+                AiReviewVersion = reviewVersion,
+                AiReviewNeedsRefresh = reviewNeedsRefresh
             });
         }
 
@@ -183,6 +189,7 @@ namespace SchoolGradingApi.Controllers
                 AiReview = review.Text,
                 AiReviewSource = review.Source,
                 AiReviewUpdatedAt = savedAt.Value,
+                AiReviewVersion = Student.CurrentReviewVersion,
                 FallbackReason = review.FallbackReason
             });
         }

@@ -6,12 +6,11 @@
 
 import 'package:flutter/material.dart';
 
+import '../../app_portal.dart';
 import '../../services/current_service.dart';
 import '../../services/notification_center.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
-import '../home_router.dart';
-import 'login_screen.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   final bool forced;
@@ -46,7 +45,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       showMessage(context, 'Password changed successfully.');
       if (widget.forced) {
         // Now they may enter the app
-        goToHome(context, dataService.currentUser!);
+        goToPortalHome(context, dataService.currentUser!);
       } else {
         Navigator.pop(context);
       }
@@ -60,11 +59,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   void _logout() {
     notificationCenter.stop();
     dataService.logout();
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
+    goToPortalLogin(context);
   }
 
   @override
@@ -117,6 +112,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextFormField(
                       controller: _currentController,
                       obscureText: true,
+                      textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
                         labelText: widget.forced
                             ? 'Temporary password'
@@ -130,6 +126,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextFormField(
                       controller: _newController,
                       obscureText: true,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'New password',
                         prefixIcon: Icon(Icons.lock),
@@ -147,6 +144,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     TextFormField(
                       controller: _confirmController,
                       obscureText: true,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _save(),
                       decoration: const InputDecoration(
                         labelText: 'Confirm new password',
                         prefixIcon: Icon(Icons.lock),

@@ -6,22 +6,57 @@
 
 import 'package:flutter/material.dart';
 
+import '../../app_portal.dart';
 import '../../models/app_user.dart';
 import '../../services/current_service.dart';
+import '../../services/notification_center.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 import '../../widgets/search_picker.dart';
+import '../auth/change_password_screen.dart';
+import '../shared/manage_students_screen.dart';
 import 'create_account_screen.dart';
 import 'credentials_dialog.dart';
 import 'manage_classes_screen.dart';
 import 'manage_subjects_screen.dart';
 
-class AdminHomeScreen extends StatelessWidget {
+class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
 
   @override
+  State<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+class _AdminHomeScreenState extends State<AdminHomeScreen> {
+  int _selectedIndex = 0;
+  final Set<int> _visited = {0};
+
+  static const _sections = [
+    (key: Key('adminNavUsers'), icon: Icons.people_alt_outlined, label: 'Users'),
+    (key: Key('adminNavClasses'), icon: Icons.class_outlined, label: 'Classes'),
+    (key: Key('adminNavSubjects'), icon: Icons.menu_book_outlined, label: 'Subjects'),
+    (key: Key('adminNavStudents'), icon: Icons.manage_accounts_outlined, label: 'Manage Students'),
+  ];
+
+  void _selectSection(int index) {
+    setState(() {
+      _selectedIndex = index;
+      _visited.add(index);
+    });
+  }
+
+  void _logout() {
+    notificationCenter.stop();
+    dataService.logout();
+    goToPortalLogin(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      return _desktopLayout(context);
+    }
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -38,10 +73,138 @@ class AdminHomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        drawer: const AppDrawer(),
+        drawer: const AppDrawer(adminHomeTitle: 'Admin Panel'),
         body: const TabBarView(
           children: [UsersTab(), ClassesTab(), SubjectsTab()],
         ),
+      ),
+    );
+  }
+
+  Widget _desktopLayout(BuildContext context) {
+    final user = dataService.currentUser;
+    final sectionTitle = _sections[_selectedIndex].label;
+
+    return Scaffold(
+      body: Row(
+        children: [
+          Container(
+            width: 244,
+            decoration: const BoxDecoration(
+              border: Border(right: BorderSide(color: Colors.black12)),
+            ),
+            child: Material(
+              color: Colors.white,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                Container(
+                  color: AppColors.primary,
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'School Grading',
+                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.danger,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Text(
+                          'Admin Dashboard',
+                          style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      if (user != null) ...[
+                        const SizedBox(height: 12),
+                        Text(user.fullName,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                        Text(user.loginId,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    children: [
+                      for (int i = 0; i < _sections.length; i++)
+                        ListTile(
+                          key: _sections[i].key,
+                          leading: Icon(
+                            _sections[i].icon,
+                            color: _selectedIndex == i ? AppColors.primary : null,
+                          ),
+                          title: Text(
+                            _sections[i].label,
+                            style: TextStyle(
+                              fontWeight: _selectedIndex == i ? FontWeight.bold : FontWeight.normal,
+                              color: _selectedIndex == i ? AppColors.primary : null,
+                            ),
+                          ),
+                          selected: _selectedIndex == i,
+                          selectedTileColor: AppColors.primary.withValues(alpha: 0.08),
+                          onTap: () => _selectSection(i),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('adminChangePassword'),
+                  leading: const Icon(Icons.password),
+                  title: const Text('Change Password'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ChangePasswordScreen(forced: false)),
+                  ),
+                ),
+                ListTile(
+                  key: const Key('adminLogout'),
+                  leading: const Icon(Icons.logout, color: AppColors.danger),
+                  title: const Text('Logout', style: TextStyle(color: AppColors.danger)),
+                  onTap: _logout,
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ),
+          Expanded(
+            child: Column(
+              children: [
+                AppBar(
+                  automaticallyImplyLeading: false,
+                  title: Text('Admin Panel — $sectionTitle'),
+                ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1000),
+                      child: IndexedStack(
+                        index: _selectedIndex,
+                        children: [
+                          _visited.contains(0) ? const UsersTab() : const SizedBox.shrink(),
+                          _visited.contains(1) ? const ClassesTab() : const SizedBox.shrink(),
+                          _visited.contains(2) ? const SubjectsTab() : const SizedBox.shrink(),
+                          _visited.contains(3)
+                              ? const ManageStudentsScreen(embedded: true)
+                              : const SizedBox.shrink(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -73,7 +236,9 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   }
 
   Future<void> _reload() async {
-    setState(() => _usersFuture = dataService.getUsers());
+    setState(() {
+      _usersFuture = dataService.getUsers();
+    });
     await _usersFuture;
   }
 

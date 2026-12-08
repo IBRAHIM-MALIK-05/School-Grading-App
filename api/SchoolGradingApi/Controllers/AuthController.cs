@@ -37,9 +37,9 @@ namespace SchoolGradingApi.Controllers
             // Checked AFTER the password, so it never reveals the role of an account to a stranger.
             var portal = dto.Portal?.Trim().ToLower();
             if (portal == "admin" && user.Role != "admin")
-                return Error(403, "This portal is for Admins only. Please use Staff Login.");
+                return Error(403, "This dashboard is for Admins only. Please use the Staff app.");
             if (portal == "staff" && user.Role == "admin")
-                return Error(403, "This is an Admin account. Please use \"Login as Admin\".");
+                return Error(403, "This is an Admin account. Please use the Admin Dashboard.");
             if (portal != null && portal != "admin" && portal != "staff")
                 return Error(400, "Portal must be \"admin\" or \"staff\".");
 

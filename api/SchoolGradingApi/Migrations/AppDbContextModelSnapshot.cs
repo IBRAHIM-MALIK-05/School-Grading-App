@@ -779,6 +779,10 @@ namespace SchoolGradingApi.Migrations
                         .HasColumnType("datetime")
                         .HasColumnName("ai_review_updated_at");
 
+                    b.Property<int?>("AiReviewVersion")
+                        .HasColumnType("int")
+                        .HasColumnName("ai_review_version");
+
                     b.Property<int>("ClassId")
                         .HasColumnType("int");
 

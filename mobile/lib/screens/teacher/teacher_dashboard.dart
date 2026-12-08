@@ -55,7 +55,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
 
   Future<void> _reload() async {
     notificationCenter.refresh();
-    setState(() => _future = dataService.getMyAssignments());
+    setState(() {
+      _future = dataService.getMyAssignments();
+    });
     await _future;
   }
 

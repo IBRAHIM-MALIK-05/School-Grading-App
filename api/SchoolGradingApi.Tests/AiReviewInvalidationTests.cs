@@ -124,9 +124,12 @@ namespace SchoolGradingApi.Tests
             Cleared(Seed.Saad);
             Cleared(Seed.Sarah);
 
-            // a new review names the new exam
-            var text = (await (await admin.WriteReview(Seed.Saad)).Json()).GetProperty("aiReview").GetString();
-            Assert.StartsWith("In Pre-Board Exams,", text);
+            // a new review is saved at the current version and reflects the new state without repeating the exam name
+            var renewed = await (await admin.WriteReview(Seed.Saad)).Json();
+            var text = renewed.GetProperty("aiReview").GetString()!;
+            Assert.Equal(2, renewed.GetProperty("aiReviewVersion").GetInt32());
+            Assert.DoesNotContain("Pre-Board Exams", text);
+            Assert.Contains("Biology", text);
         }
 
         [Fact]

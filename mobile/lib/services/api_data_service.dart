@@ -27,6 +27,10 @@ import 'api_config.dart';
 import 'app_exception.dart';
 import 'data_service.dart';
 
+const String _apiBaseUrlDefine = String.fromEnvironment('API_BASE_URL');
+const String _effectiveApiBaseUrl =
+    _apiBaseUrlDefine != '' ? _apiBaseUrlDefine : apiBaseUrl;
+
 class ApiDataService implements DataService {
   String? _token; // the JWT from POST /api/auth/login
   AppUser? _me;
@@ -38,7 +42,7 @@ class ApiDataService implements DataService {
 
   // Sends one request and returns the decoded JSON (or throws AppException).
   Future<dynamic> _request(String method, String path, {Object? body}) async {
-    final url = Uri.parse('$apiBaseUrl$path');
+    final url = Uri.parse('$_effectiveApiBaseUrl$path');
     final headers = {
       'Content-Type': 'application/json',
       if (_token != null) 'Authorization': 'Bearer $_token',

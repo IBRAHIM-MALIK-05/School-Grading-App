@@ -118,7 +118,8 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
       if (!listEquals(marks, freshMarks) || shown.grade != fresh.grade) 'Marks / grade were updated',
       if (shown.isPublished != fresh.isPublished)
         fresh.isPublished ? 'Results are now published' : 'Results are no longer published',
-      if (shown.review?.text != fresh.review?.text)
+      if (shown.review?.text != fresh.review?.text ||
+          shown.review?.isCurrentFormat != fresh.review?.isCurrentFormat)
         fresh.review == null ? 'The Performance Review was cleared (an input changed)' : 'The Performance Review was updated',
     ];
   }
@@ -164,8 +165,27 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
       setState(() => _isPrinting = true);
     }
 
+    // 4) Never silently print an outdated or unverified review onto an official PDF
+    ReportCard toPrint = fresh;
+    if (fresh.review != null && !fresh.review!.isCurrentFormat) {
+      setState(() => _isPrinting = false);
+      final printWithoutRemarks = await confirmDialog(
+        context,
+        title: 'Performance review needs refreshing',
+        message: 'The saved Performance Review was written with an earlier or unverified format and '
+            'will not be printed on the official PDF.\n\n'
+            'Return to the result card and tap Refresh Review to update it, or print the current '
+            'result card without performance remarks.',
+        cancelText: 'Return to refresh',
+        confirmText: 'Print without remarks',
+      );
+      if (!printWithoutRemarks || !mounted) return;
+      toPrint = fresh.withoutReview();
+      setState(() => _isPrinting = true);
+    }
+
     try {
-      await ReportCardView.printer(fresh); // browser / system print dialog ("Save as PDF" too)
+      await ReportCardView.printer(toPrint); // browser / system print dialog ("Save as PDF" too)
     } catch (e) {
       if (mounted) showMessage(context, 'Could not create the PDF. Please try again.', isError: true);
     } finally {

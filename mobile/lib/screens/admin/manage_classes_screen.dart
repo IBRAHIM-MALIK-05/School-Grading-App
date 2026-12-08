@@ -38,7 +38,9 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
   }
 
   Future<void> _reload() async {
-    setState(() => _future = dataService.getOverview());
+    setState(() {
+      _future = dataService.getOverview();
+    });
     await _future;
   }
 

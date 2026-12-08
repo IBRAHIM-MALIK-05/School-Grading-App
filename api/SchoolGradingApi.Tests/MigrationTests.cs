@@ -60,5 +60,59 @@ namespace SchoolGradingApi.Tests
                 TestDatabase.Execute(server, "DROP DATABASE IF EXISTS `" + b.Database + "`");
             }
         }
+
+        [Fact]
+        public void Upgrading_to_AddAiReviewVersion_keeps_existing_reviews_untouched_with_null_version()
+        {
+            var b = new MySqlConnectionStringBuilder(TestDatabase.ConnectionString)
+            {
+                Database = TestDatabase.Name + "_upgrade_v2",
+                Pooling = false
+            };
+            using (var server = new MySqlConnection(new MySqlConnectionStringBuilder(TestDatabase.ConnectionString) { Database = "" }.ConnectionString))
+            {
+                server.Open();
+                TestDatabase.Recreate(server, b.Database);
+            }
+            try
+            {
+                using (var db = TestDatabase.NewContext(b.ConnectionString))
+                    db.GetService<IMigrator>().Migrate("20261206193132_AddExamName");
+                using (var db = TestDatabase.NewContext(b.ConnectionString))
+                    db.GetService<IMigrator>().Migrate("20261206223410_AddAiReview");
+
+                const string oldReview = "Old saved review before version 2.";
+                using (var c = new MySqlConnection(b.ConnectionString))
+                {
+                    c.Open();
+                    using var seedCmd = new MySqlCommand(
+                        "UPDATE students SET ai_review = @r, ai_review_source = 'fallback', ai_review_updated_at = '2026-12-07 09:00:00' WHERE Id = 11",
+                        c);
+                    seedCmd.Parameters.AddWithValue("@r", oldReview);
+                    seedCmd.ExecuteNonQuery();
+                }
+
+                using (var db = TestDatabase.NewContext(b.ConnectionString))
+                    db.Database.Migrate();
+
+                using var check = new MySqlConnection(b.ConnectionString);
+                check.Open();
+                using var cmd = new MySqlCommand(
+                    "SELECT ai_review, ai_review_source, ai_review_version, is_demo FROM students WHERE Id = 11",
+                    check);
+                using var r = cmd.ExecuteReader();
+                r.Read();
+                Assert.Equal(oldReview, r.GetString(0));
+                Assert.Equal("fallback", r.GetString(1));
+                Assert.True(r.IsDBNull(2));          // stays NULL (treated as v1 by GET), never silently overwritten
+                Assert.Equal(0, r.GetInt32(3));      // upgraded DB still treats existing students as real
+            }
+            finally
+            {
+                using var server = new MySqlConnection(new MySqlConnectionStringBuilder(TestDatabase.ConnectionString) { Database = "" }.ConnectionString);
+                server.Open();
+                TestDatabase.Execute(server, "DROP DATABASE IF EXISTS `" + b.Database + "`");
+            }
+        }
     }
 }

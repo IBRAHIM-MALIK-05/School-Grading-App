@@ -18,7 +18,8 @@ import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 
 class ManageStudentsScreen extends StatefulWidget {
-  const ManageStudentsScreen({super.key});
+  final bool embedded;
+  const ManageStudentsScreen({super.key, this.embedded = false});
 
   @override
   State<ManageStudentsScreen> createState() => _ManageStudentsScreenState();
@@ -131,7 +132,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage Students')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Manage Students')),
       body: _buildBody(),
       floatingActionButton: _buildAddButton(),
     );

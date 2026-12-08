@@ -35,14 +35,14 @@ namespace SchoolGradingApi.Tests
 
         // ----- ready-made answers -----
 
-        // Fits Saad (Class 9 - A, all subjects submitted): English 74/100, Mathematics 67/100,
-        // Physics 41/60, Chemistry 44/60, Biology 49/60 -> 275 / 380 = 72.4%, grade A
+        // Fits Saad (Class 9 - A, all subjects submitted): English 74/100 (74.0%), Mathematics 67/100 (67.0%),
+        // Physics 41/60 (68.3%), Chemistry 44/60 (73.3%), Biology 49/60 (81.7%).
         public const string GoodReview =
-            "[STUDENT]'s strongest subject is Biology with 49 out of 60, and Overall [STUDENT] scored 275 out of 380, which is 72.4% and grade A. " +
-            "Mathematics needs the most attention at 67 out of 100. " +
-            "Keep working steadily, [STUDENT], and the next exam can be even better.";
+            "[STUDENT] showed the strongest results in Biology, with solid work in English and Chemistry. " +
+            "Mathematics is the main area to strengthen. " +
+            "Setting aside regular practice time for Mathematics will help build greater consistency.";
 
-        // The kind of answer the model gave before the closing rule: the last sentence only repeats the result
+        // The kind of answer the model gave before: repeats raw marks, percentage and grade
         public const string GradeClosingReview =
             "[STUDENT]'s strongest subject is Biology with 49 out of 60. " +
             "Mathematics needs the most attention at 67 out of 100. " +

@@ -121,7 +121,7 @@ class FakeAdmin implements DataService {
   Future<PerformanceReview> writeReview(int studentId) async {
     writes++;
     return PerformanceReview.fromJson(
-        {'aiReview': reviewText, 'aiReviewSource': 'fallback', 'aiReviewUpdatedAt': '2026-12-07T10:30:00Z'});
+        {'aiReview': reviewText, 'aiReviewSource': 'fallback', 'aiReviewUpdatedAt': '2026-12-07T10:30:00Z', 'aiReviewVersion': 2});
   }
 
   @override

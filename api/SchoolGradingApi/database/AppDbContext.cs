@@ -174,6 +174,11 @@ namespace SchoolGradingApi.database
                 .HasColumnName("ai_review_updated_at")
                 .HasColumnType("datetime");
 
+            // ai_review_version INT NULL: NULL (treated as 1) for older saved reviews, 2 for current format
+            modelBuilder.Entity<Student>()
+                .Property(e => e.AiReviewVersion)
+                .HasColumnName("ai_review_version");
+
             // ---------------- teaching_assignments ----------------
             modelBuilder.Entity<TeachingAssignment>().ToTable("teaching_assignments");
 

@@ -6,6 +6,7 @@ namespace SchoolGradingApi.entities
         // Allowed values of AiReviewSource (the only two the API ever writes)
         public const string SourceAi = "ai";              // written by the external AI model
         public const string SourceFallback = "fallback";  // written by the API's own C# summary
+        public const int CurrentReviewVersion = 2;        // 1 = pre-v2 saved reviews (NULL in DB), 2 = current format
         public const int AiReviewMaxLength = 1000;        // longest review the API saves (fits the card + PDF)
 
         public int Id { get; set; }
@@ -32,6 +33,9 @@ namespace SchoolGradingApi.entities
 
         // When the review was saved (UTC)
         public DateTime? AiReviewUpdatedAt { get; set; }
+
+        // Review format version: NULL for pre-v2 saved reviews (treated as 1), 2 for current format
+        public int? AiReviewVersion { get; set; }
 
         // One student has many marks (one per subject)
         public List<Mark> Marks { get; set; } = new List<Mark>();

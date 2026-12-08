@@ -150,11 +150,13 @@ Future<Uint8List> buildReportCardPdf(ReportCard card, PdfPageFormat format, {Dat
   return doc.save();
 }
 
-// The saved review, who wrote it, and when; a clean line when there is none yet
+// The saved review, who wrote it, and when; a clean line when there is none yet.
+// Outdated or unknown-format reviews are never printed onto an official PDF.
 pw.Widget _remarks(PerformanceReview? review) {
-  final source = review == null
+  final printable = (review != null && review.isCurrentFormat) ? review : null;
+  final source = printable == null
       ? null
-      : review.sourceLabel + (review.updatedAt == null ? '' : ' - ${formatDay(review.updatedAt!)}');
+      : printable.sourceLabel + (printable.updatedAt == null ? '' : ' - ${formatDay(printable.updatedAt!)}');
   return pw.Container(
     padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey400, width: 0.5)),
@@ -169,10 +171,10 @@ pw.Widget _remarks(PerformanceReview? review) {
           ],
         ),
         pw.SizedBox(height: 4),
-        review == null
+        printable == null
             ? pw.Text('No performance remarks have been written for this result card yet.',
                 style: pw.TextStyle(fontSize: 10, fontStyle: pw.FontStyle.italic, color: PdfColors.grey700))
-            : pw.Text(pdfSafeText(review.text), style: const pw.TextStyle(fontSize: 9, lineSpacing: 1.5)),
+            : pw.Text(pdfSafeText(printable.text), style: const pw.TextStyle(fontSize: 9, lineSpacing: 1.5)),
       ],
     ),
   );

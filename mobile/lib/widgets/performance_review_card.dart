@@ -58,7 +58,11 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
   void didUpdateWidget(PerformanceReviewCard old) {
     super.didUpdateWidget(old);
     // the result card was loaded again (e.g. before printing): show what is saved now
-    if (widget.review?.text != old.review?.text || widget.review?.updatedAt != old.review?.updatedAt) {
+    if (widget.review?.text != old.review?.text ||
+        widget.review?.source != old.review?.source ||
+        widget.review?.updatedAt != old.review?.updatedAt ||
+        widget.review?.version != old.review?.version ||
+        widget.review?.needsRefresh != old.review?.needsRefresh) {
       _review = widget.review;
     }
   }
@@ -158,6 +162,28 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
                 child: Text('Updated ${_time(review.updatedAt!)}',
                     style: const TextStyle(fontSize: 12, color: AppColors.muted)),
               ),
+            if (!review.isCurrentFormat)
+              Container(
+                key: const Key('reviewRefreshNotice'),
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.shade200),
+                ),
+                child: Text(
+                  review.version == null
+                      ? (widget.canWrite
+                          ? 'The format of this saved review could not be verified. Tap Refresh Review to update it.'
+                          : 'The format of this saved review could not be verified.')
+                      : (widget.canWrite
+                          ? 'Written with an earlier review format. Tap Refresh Review to update it.'
+                          : 'Written with an earlier review format.'),
+                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                ),
+              ),
           ] else
             Text(
               widget.canWrite
@@ -193,7 +219,9 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
                       ? 'Writing review...'
                       : review == null
                           ? 'Generate Review'
-                          : 'Regenerate Review'),
+                          : !review.isCurrentFormat
+                              ? 'Refresh Review'
+                              : 'Regenerate Review'),
                 ),
                 if (_error != null && _canRetry && !_writing)
                   TextButton(key: const Key('retryReview'), onPressed: _write, child: const Text('Try again')),

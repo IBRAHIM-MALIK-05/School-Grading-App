@@ -125,6 +125,12 @@ namespace SchoolGradingApi.Tests
                     r.IsDBNull(2) ? null : r.GetDateTime(2));
         }
 
+        public static int? ReviewVersion(int studentId)
+        {
+            var v = Scalar("SELECT ai_review_version FROM students WHERE Id = " + studentId);
+            return v == null ? null : Convert.ToInt32(v);
+        }
+
         public static int? Mark(int studentId, int subjectId)
         {
             var v = Scalar("SELECT Obtained FROM marks WHERE StudentId = " + studentId + " AND SubjectId = " + subjectId);

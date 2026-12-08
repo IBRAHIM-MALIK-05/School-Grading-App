@@ -31,24 +31,48 @@ class ReportLine {
 // GET /api/students/{id}/report-card returns it). source: "ai" = written by the external AI model
 // (synthetic demo data only), "fallback" = the school's own automated summary.
 class PerformanceReview {
+  static const int currentVersion = 2;
+
   final String text;
   final String source;
   final DateTime? updatedAt; // local time
   final String? fallbackReason; // only in the POST answer: why the automated summary was used
+  final int? version; // null = older API or unversioned, 1 = pre-v2 saved review, 2 = current format
+  final bool needsRefresh; // true when a saved review was written with an earlier or unknown format
 
-  const PerformanceReview({required this.text, required this.source, this.updatedAt, this.fallbackReason});
+  const PerformanceReview({
+    required this.text,
+    required this.source,
+    this.updatedAt,
+    this.fallbackReason,
+    this.version,
+    this.needsRefresh = false,
+  });
 
   bool get isAi => source == 'ai';
+
+  // Only reviews explicitly confirmed at currentVersion (and not flagged for refresh) may print in an official PDF.
+  bool get isCurrentFormat => !needsRefresh && (version ?? 0) >= currentVersion;
 
   // The badge: only a real AI answer is called "AI Review"
   String get sourceLabel => isAi ? 'AI Review' : 'Automated Summary';
 
-  factory PerformanceReview.fromJson(Map<String, dynamic> json) => PerformanceReview(
-        text: json['aiReview'],
-        source: json['aiReviewSource'] ?? 'fallback',
-        updatedAt: dateFromJson(json['aiReviewUpdatedAt']),
-        fallbackReason: json['fallbackReason'],
-      );
+  factory PerformanceReview.fromJson(Map<String, dynamic> json) {
+    final version = (json['aiReviewVersion'] as num?)?.toInt();
+    final hasFlag = json.containsKey('aiReviewNeedsRefresh');
+    // Missing both version and refresh flag (older API) = unknown format, not current.
+    final needsRefresh = hasFlag
+        ? json['aiReviewNeedsRefresh'] == true
+        : (version == null || version < currentVersion);
+    return PerformanceReview(
+      text: json['aiReview'],
+      source: json['aiReviewSource'] ?? 'fallback',
+      updatedAt: dateFromJson(json['aiReviewUpdatedAt']),
+      fallbackReason: json['fallbackReason'],
+      version: version,
+      needsRefresh: needsRefresh,
+    );
+  }
 
   // From a result card's JSON; null = no review saved (or an older API without the fields)
   static PerformanceReview? fromCardJson(Map<String, dynamic> json) {
@@ -141,6 +165,28 @@ class ReportCard {
         examName: examName,
         resultDate: resultDate,
         review: newReview,
+      );
+
+  // The same card without performance remarks (used when printing while a saved review still needs refreshing)
+  ReportCard withoutReview() => ReportCard(
+        schoolName: schoolName,
+        classId: classId,
+        studentName: studentName,
+        rollNo: rollNo,
+        className: className,
+        classTeacherName: classTeacherName,
+        lines: lines,
+        totalObtained: totalObtained,
+        totalMax: totalMax,
+        percentage: percentage,
+        grade: grade,
+        isComplete: isComplete,
+        isPublished: isPublished,
+        canPrint: canPrint,
+        canWriteReview: canWriteReview,
+        examName: examName,
+        resultDate: resultDate,
+        review: null,
       );
 
   // "PRE-BOARD EXAMS - RESULT CARD"; just "RESULT CARD" if the API sent no exam name

@@ -22,8 +22,8 @@ namespace SchoolGradingApi.helpers
     // synthetic demo student (students.is_demo = 1) AND only while Ai:ExternalEnabled is true.
     // Every real student record gets the school's own C# summary (FallbackReview), whatever the
     // other settings are. Even for a demo student, the request carries no name, ID, roll number or
-    // class: only the active exam name and the subject marks (plus total / percentage / grade when
-    // they exist). The student is called "[STUDENT]" and the name is put in here, afterwards.
+    // class: only the review status and subject percentages/marks. The student is called "[STUDENT]"
+    // and the name is put in here, afterwards.
     //
     // Settings (appsettings / Azure App Settings, never in git):
     //   Ai:ApiKey           the Gemini API key (sent in the x-goog-api-key header, never in the URL)
@@ -40,6 +40,8 @@ namespace SchoolGradingApi.helpers
         public const string DefaultModel = "gemini-3.5-flash-lite";
         public const string Placeholder = "[STUDENT]";
         private const int ConsistentlyStrong = FallbackReview.ConsistentlyStrong;
+        private const int LowCeiling = FallbackReview.LowCeiling;
+        private const double ClearSpread = FallbackReview.ClearSpread;
 
         private readonly HttpClient _http;
         private readonly IConfiguration _config;
@@ -99,60 +101,139 @@ namespace SchoolGradingApi.helpers
 
         public static string Instructions(ReviewInputs inputs)
         {
+            var entered = inputs.Entered;
+            var submitted = entered.Where(s => s.IsSubmitted).ToList();
+            var drafts = entered.Where(s => !s.IsSubmitted).ToList();
+
             var rules = new StringBuilder();
-            rules.Append("You write the performance remarks printed on a school result card. ");
-            rules.Append("Write exactly three concise, factual, professional sentences of plain text in one paragraph. ");
-            rules.Append("Compare subjects by their percentage, never by raw marks (maximum marks differ between subjects). ");
-            rules.Append("Sentence 1: the strongest subject, which is the subject given as the highest percentage, with its marks; ");
-            rules.Append("any overall total, percentage or grade belongs in this sentence too. ");
-            rules.Append("Sentence 2: the subject given as the lowest percentage and that it needs the most improvement, or, ");
-            rules.Append("if every subject is high, the consistent strength. ");
-            rules.Append("Sentence 3: a short, warm, encouraging closing from the teacher to the student (at most 25 words), ");
-            rules.Append("such as encouragement to keep working steadily; it must contain no numbers, marks, percentage, total or grade ");
-            rules.Append("and must not repeat the results. ");
+            rules.Append("You write short, natural, professional teacher remarks for a school result card. ");
+            rules.Append("Write 2 to 3 concise sentences in one plain-text paragraph that a teacher would comfortably put on a result card. ");
             rules.Append("Refer to the student only as " + Placeholder + ". ");
-            rules.Append("Use only the facts given and copy every number exactly as given; do not work out new totals or averages. ");
-            rules.Append("Do not mention personality, behaviour, effort, attendance, rank, or any achievement that is not in the data. ");
-            rules.Append("Write every number in digits exactly as given, for example 81.7% or 49 out of 60, never in words. ");
-            rules.Append("No markdown, bullets, headings, lists, quotation marks or line breaks; apostrophes are fine, as in " + Placeholder + "'s.");
-            if (inputs.Entered.Count == 1)
-            {
-                rules.Append(" Only one subject has marks: in sentence 2 say that more subjects need marks before strengths ");
-                rules.Append("and weaker areas can be compared, and do not call any subject weak or in need of improvement.");
-            }
-            else if (inputs.Entered.Min(s => s.Percentage!.Value) >= ConsistentlyStrong)
-            {
-                rules.Append(" Every subject is at " + ConsistentlyStrong + "% or above: in sentence 2 describe this consistent ");
-                rules.Append("strength instead of calling a subject weak.");
-            }
+            rules.Append("Compare subjects strictly by their percentage, never by raw marks, because maximum marks differ between subjects. ");
+            rules.Append("Do NOT repeat subject marks, percentages, overall total, overall percentage, grade, or the exam name in prose — the result card already shows those. ");
+            rules.Append("Give a modest, actionable next step grounded only in the marks, keeping advice general to the subject (such as regular revision or steady practice). ");
+            rules.Append("Never invent specific sub-topics, skills, or exercises (such as problem-solving techniques, exam technique, comprehension, or extension problems), ");
+            rules.Append("and do not invent causes, a lack of understanding or foundational gaps, existing study habits (such as continued focus or continue engaging), personality traits, effort, attendance, behaviour, class rank, topic-level weaknesses, or future grades. ");
+            rules.Append("Plain text only: no markdown, bullets, headings, lists, quotation marks, or line breaks; apostrophes are fine, as in " + Placeholder + "'s.");
+
             if (!inputs.IsComplete)
             {
-                rules.Append(" These marks are provisional (some subjects are missing or not final): start the first sentence with ");
-                rules.Append("\"Provisional review:\", describe only the subjects listed, and do not give any overall percentage or grade.");
+                rules.Append(" These results are provisional (some subjects are missing or still drafts): start with \"Provisional review:\", ");
+                rules.Append("describe only the entered subjects listed, never mention pending subjects, never give an overall total, overall scores, percentage, or grade, ");
+                rules.Append("and never call incomplete results \"consistently strong\".");
+                if (submitted.Count == 0)
+                    rules.Append(" All entered marks are still unsubmitted drafts: you MUST explicitly state that these draft marks are unsubmitted and can still change (or remain subject to change); keep the remarks strictly tentative, do not praise draft marks as confirmed results, and do not rank any draft subject as strongest, leading, or an area for improvement.");
+                else if (drafts.Count > 0)
+                    rules.Append(" Some entered marks are still unsubmitted drafts: you MUST explicitly note that those draft marks can still change or remain subject to change; base all positive remarks and comparisons strictly on finalized subjects only, and NEVER treat any draft subject as finalized, strongest, leading, or an area for improvement.");
             }
+
+            if (entered.Count == 1)
+            {
+                rules.Append(" Only one subject has been recorded: name that subject, state that more subjects are needed before strengths and areas for improvement can be compared, ");
+                rules.Append("and do not present this single subject as the strongest subject, as proof of overall strength, or as weak.");
+                if (!entered[0].IsSubmitted)
+                    rules.Append(" Because this single mark is still a draft, do not praise it as confirmed.");
+            }
+            else if (submitted.Count == 0)
+            {
+                rules.Append(" Only unsubmitted draft marks exist so far: state that performance cannot be confirmed yet and recommend regular revision across all subjects while marks are finalized.");
+            }
+            else if (submitted.Count == 1)
+            {
+                rules.Append(" Only one finalized subject has been submitted so far: name that finalized subject, note that draft subjects remain subject to change, ");
+                rules.Append("and state that more finalized subjects are needed before strengths and areas for improvement can be compared without calling any subject strongest or weakest.");
+            }
+            else
+            {
+                double subBest = submitted.Max(FallbackReview.Pct);
+                double subWorst = submitted.Min(FallbackReview.Pct);
+
+                if (subWorst >= ConsistentlyStrong)
+                {
+                    if (inputs.IsComplete)
+                        rules.Append(" Every subject is strong (70% or above): note this consistent strength across subjects without manufacturing a weak subject.");
+                    else
+                        rules.Append(" Every finalized subject so far is strong (70% or above): note solid results among the finalized subjects without calling incomplete results \"consistently strong\" and without manufacturing a weak subject or naming any subject as an area for improvement.");
+                    if (subBest - subWorst >= ClearSpread)
+                        rules.Append(" Mention the highest-percentage finalized subject(s) as leading the finalized results.");
+                }
+                else if (subBest < LowCeiling)
+                {
+                    rules.Append(" Every finalized subject is below 50%: do not praise any subject as strong or give exaggerated praise; ");
+                    rules.Append("note constructively that finalized results are below the expected level");
+                    if (subBest > subWorst)
+                        rules.Append(", highlight the lowest-percentage finalized subject(s) for immediate focus,");
+                    rules.Append(" and recommend regular, structured revision without claiming why the marks are low.");
+                }
+                else if (subBest == subWorst)
+                {
+                    rules.Append(" All finalized subjects have the same percentage: note the even results across those finalized subjects without calling any subject strongest or weakest.");
+                }
+                else
+                {
+                    rules.Append(" Identify the genuine relative strength(s) from the highest finalized percentage and the main area(s) for improvement from the lowest finalized percentage, ");
+                    rules.Append("naming all tied finalized subjects when percentages tie, and end with a modest, practical next step.");
+                }
+            }
+
             return rules.ToString();
         }
 
-        // The ONLY student data that leaves the API: exam name + marks (+ total / percentage / grade)
+        // The ONLY student data that leaves the API: review status + subject marks/percentages (no exam name, no PII)
         public static string Prompt(ReviewInputs inputs)
         {
+            var entered = inputs.Entered;
+            var submitted = entered.Where(s => s.IsSubmitted).ToList();
+            var drafts = entered.Where(s => !s.IsSubmitted).ToList();
+            int missing = inputs.Subjects.Count - entered.Count;
+
             var text = new StringBuilder();
-            text.Append("Exam: ").Append(inputs.ExamName).Append('\n');
-            text.Append("Marks (obtained / maximum, percentage):\n");
-            foreach (var s in inputs.Entered)
-            {
-                text.Append("- ").Append(s.Name).Append(": ").Append(s.Obtained).Append(" / ").Append(s.MaxMarks)
-                    .Append(" (").Append(Percent(s.Percentage!.Value)).Append(")\n");
-            }
-            // worked out here, so the model does not have to compare (it once compared raw marks)
-            text.Append("Highest percentage: ").Append(string.Join(", ", TopSubjects(inputs))).Append('\n');
-            if (inputs.Entered.Count > 1)
-                text.Append("Lowest percentage: ").Append(string.Join(", ", LowSubjects(inputs))).Append('\n');
             if (inputs.IsComplete)
+                text.Append("Status: Complete (all ").Append(inputs.Subjects.Count).Append(" subjects submitted)\n");
+            else
+                text.Append("Status: Provisional (").Append(entered.Count).Append(" of ").Append(inputs.Subjects.Count)
+                    .Append(" subjects entered, ").Append(drafts.Count).Append(" in draft, ").Append(missing).Append(" pending)\n");
+
+            if (submitted.Count == 0)
             {
-                text.Append("Total: ").Append(inputs.TotalObtained).Append(" / ").Append(inputs.TotalMax).Append('\n');
-                text.Append("Percentage: ").Append(Percent(inputs.Percentage!.Value)).Append('\n');
-                text.Append("Grade: ").Append(inputs.Grade).Append('\n');
+                text.Append("Profile: Draft marks only (none finalized yet)\n");
+                text.Append("Draft subjects (unsubmitted — MUST note in the review that these draft marks can still change; do NOT praise or rank):\n");
+                foreach (var s in drafts)
+                    text.Append("- ").Append(s.Name).Append(": ").Append(Percent(s.Percentage!.Value))
+                        .Append(" (").Append(s.Obtained).Append(" / ").Append(s.MaxMarks).Append(", draft)\n");
+                return text.ToString();
+            }
+
+            double subBest = submitted.Max(FallbackReview.Pct);
+            double subWorst = submitted.Min(FallbackReview.Pct);
+
+            string profile = entered.Count == 1 ? "Single subject only"
+                : submitted.Count == 1 ? "Single finalized subject only (other subjects are drafts or pending)"
+                : subWorst >= ConsistentlyStrong ? "All finalized subjects high (70% or above)"
+                : subBest < LowCeiling ? "All finalized subjects low (below 50%)"
+                : subBest == subWorst ? "All finalized subjects tied"
+                : "Mixed finalized subjects";
+            text.Append("Profile: ").Append(profile).Append('\n');
+
+            text.Append("Finalized subjects (percentage context only; do not repeat scores or percentages in remarks):\n");
+            foreach (var s in submitted)
+                text.Append("- ").Append(s.Name).Append(": ").Append(Percent(s.Percentage!.Value))
+                    .Append(" (").Append(s.Obtained).Append(" / ").Append(s.MaxMarks).Append(")\n");
+
+            if (drafts.Count > 0)
+            {
+                text.Append("Draft subjects (unsubmitted — MUST note in the review that these draft marks can still change; do NOT rank as strongest or area for improvement):\n");
+                foreach (var s in drafts)
+                    text.Append("- ").Append(s.Name).Append(": ").Append(Percent(s.Percentage!.Value))
+                        .Append(" (").Append(s.Obtained).Append(" / ").Append(s.MaxMarks).Append(", draft)\n");
+            }
+
+            if (submitted.Count >= 2 && subBest > subWorst)
+            {
+                if (subBest >= LowCeiling)
+                    text.Append("Highest percentage: ").Append(string.Join(", ", TopSubjects(inputs))).Append('\n');
+                if (subWorst < ConsistentlyStrong)
+                    text.Append("Lowest percentage: ").Append(string.Join(", ", LowSubjects(inputs))).Append('\n');
             }
             return text.ToString();
         }
@@ -160,17 +241,21 @@ namespace SchoolGradingApi.helpers
         private static string Percent(double value) =>
             Math.Round(value, 1).ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
-        // The subject(s) with the highest / lowest percentage (ties: all of them, in subject order)
+        // The finalized subject(s) with the highest / lowest percentage (ties: all of them, in subject order)
         public static List<string> TopSubjects(ReviewInputs inputs)
         {
-            double best = inputs.Entered.Max(s => Math.Round(s.Percentage!.Value, 1));
-            return inputs.Entered.Where(s => Math.Round(s.Percentage!.Value, 1) == best).Select(s => s.Name).ToList();
+            var submitted = inputs.Entered.Where(s => s.IsSubmitted).ToList();
+            if (submitted.Count == 0) return new List<string>();
+            double best = submitted.Max(FallbackReview.Pct);
+            return submitted.Where(s => FallbackReview.Pct(s) == best).Select(s => s.Name).ToList();
         }
 
-        private static List<string> LowSubjects(ReviewInputs inputs)
+        public static List<string> LowSubjects(ReviewInputs inputs)
         {
-            double worst = inputs.Entered.Min(s => Math.Round(s.Percentage!.Value, 1));
-            return inputs.Entered.Where(s => Math.Round(s.Percentage!.Value, 1) == worst).Select(s => s.Name).ToList();
+            var submitted = inputs.Entered.Where(s => s.IsSubmitted).ToList();
+            if (submitted.Count == 0) return new List<string>();
+            double worst = submitted.Min(FallbackReview.Pct);
+            return submitted.Where(s => FallbackReview.Pct(s) == worst).Select(s => s.Name).ToList();
         }
 
         // ----------------------------------------------------------------- the call
@@ -231,21 +316,15 @@ namespace SchoolGradingApi.helpers
 
         // ----------------------------------------------------------------- checking the answer
 
-        // Sentence 2 must say the weaker subject needs work, in one of these ways
-        private const string ImprovementWords =
-            "improv|attention|focus|work on|strengthen|practi[cs]e|revis|support|develop|build|lift|raise|boost|weak|lower";
-        // Sentence 3 must sound like a teacher's encouragement
-        private const string EncouragingWords =
-            "\\b(keep|continu\\w*|well done|great|proud|confiden\\w*|potential|encourag\\w*|strive|aim|look(ing)? forward|" +
-            "bright|best|luck|succe\\w*|grow\\w*|progress\\w*|build|steady|steadily|motivat\\w*|reach|achieve\\w*|" +
-            "improve\\w*|practi[cs]e|revision|revise|commit\\w*|excellent|wonderful|forward|well)\\b";
-        private const int ClosingMaxWords = 30;   // the prompt asks for at most 25
-
-        // The AI text after the checks, with [STUDENT] replaced by the name; or (null, the problem)
+        // Verifiable checks only: structure, no repeated scores/totals/grades/marks-table prose,
+        // no pending subjects named, provisional/single/all-high/all-low/tied integrity, accurate
+        // subject comparisons, and no invented non-mark facts (attendance, behaviour, rank, future grades).
+        // Avoids broad subjective word or pronoun blacklists that reject natural teacher remarks.
         public static (string?, string) CheckAnswer(string raw, ReviewInputs inputs)
         {
-            // one paragraph, single spaces
             string text = Regex.Replace(raw, "\\s+", " ").Trim();
+            if (text.Length == 0)
+                return (null, "an empty answer");
 
             if (Regex.IsMatch(text, "[*#`_~|<>{}\"“”•]") || Regex.IsMatch(text, "(^|\\s)[-+] "))
                 return (null, "markdown, bullets or quotes");
@@ -253,66 +332,206 @@ namespace SchoolGradingApi.helpers
                 return (null, "an unknown placeholder");
 
             var sentences = Regex.Split(text, "(?<=[.!?])\\s+").Where(s => s.Length > 0).ToList();
-            if (sentences.Count != 3 || !".!?".Contains(text[^1]))
-                return (null, sentences.Count + " sentences instead of 3");
+            if (sentences.Count is < 2 or > 3 || !".!?".Contains(text[^1]))
+                return (null, sentences.Count + " sentences instead of 2-3");
 
-            // Sentence 1 must name the real strongest subject (by percentage, not by raw marks)
-            if (!TopSubjects(inputs).Any(name => sentences[0].Contains(name, StringComparison.OrdinalIgnoreCase)))
-                return (null, "a first sentence that does not name the strongest subject");
-
-            // One subject cannot be both the strongest and the weakest
-            // (a later sentence that names the subject again as weak / needing improvement or attention)
-            if (inputs.Entered.Count == 1 && sentences.Skip(1).Any(s =>
-                    s.Contains(inputs.Entered[0].Name, StringComparison.OrdinalIgnoreCase) &&
-                    Regex.IsMatch(s, "improv|weak|attention", RegexOptions.IgnoreCase)))
-                return (null, "a single subject called weak");
-
-            // Sentence 2: the area to improve (a lowest-percentage subject), the consistent strength,
-            // or - with one subject only - that more subjects need marks
-            string second = sentences[1];
-            bool secondOk;
-            if (inputs.Entered.Count == 1)
-                secondOk = Regex.IsMatch(second, "\\b(more|other|remaining|further)\\b.*\\bsubjects?\\b", RegexOptions.IgnoreCase);
-            else if (inputs.Entered.Min(s => s.Percentage!.Value) >= ConsistentlyStrong)
-                secondOk = Regex.IsMatch(second, "consisten|every (entered )?subject|all (entered |the )?subjects|each subject|across",
-                                         RegexOptions.IgnoreCase);
-            else
-                secondOk = LowSubjects(inputs).Any(name => second.Contains(name, StringComparison.OrdinalIgnoreCase)) &&
-                           Regex.IsMatch(second, ImprovementWords, RegexOptions.IgnoreCase);
-            if (!secondOk)
-                return (null, "a second sentence that does not give the area to improve or the consistent strength");
-
-            // Sentence 3: a short encouraging closing, not the results again
-            string third = sentences[2];
-            if (Regex.IsMatch(third, "\\d|%|\\b(grade|percent|percentage|total|scored|score|marks?|out of)\\b", RegexOptions.IgnoreCase))
-                return (null, "a closing that repeats the results");
-            if (third.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > ClosingMaxWords)
-                return (null, "a closing that is too long");
-            if (!Regex.IsMatch(third, EncouragingWords, RegexOptions.IgnoreCase))
-                return (null, "a closing that is not encouraging");
-
-            if (!inputs.IsComplete)
-            {
-                if (!text.Contains("provisional", StringComparison.OrdinalIgnoreCase))
-                    return (null, "a provisional review that does not say so");
-                if (Regex.IsMatch(text, "\\b[Gg]rade\\s*:?\\s*(A\\+|[A-F])\\b"))
-                    return (null, "a grade on a provisional card");
-            }
-
-            // Marks written in words would get past the number check below
+            // 1) No repeating the marks table, total, percentage, or grade in prose
+            if (Regex.IsMatch(text, "\\b\\d+\\s*(out\\s+of|/)\\s*\\d+\\b", RegexOptions.IgnoreCase))
+                return (null, "repeats raw marks");
+            if (Regex.IsMatch(text, "\\d+(?:\\.\\d+)?\\s*%") ||
+                Regex.IsMatch(text, "\\bpercent(age)?\\b.*\\d", RegexOptions.IgnoreCase))
+                return (null, "repeats a percentage");
+            if (Regex.IsMatch(text, "\\bgrade\\s*:?\\s*(A\\+|[A-F])\\b", RegexOptions.IgnoreCase))
+                return (null, "repeats the grade");
+            if (Regex.IsMatch(text, "\\b(total|scored|score)\\s*(of|is|was|:)?\\s*\\d", RegexOptions.IgnoreCase))
+                return (null, "repeats a score or total");
             if (Regex.IsMatch(text, "\\b(eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|hundred)\\b|" +
                                     "\\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(out\\s+of|percent|per\\s+cent|marks?|points?)\\b|" +
                                     "\\bpoint\\s+(zero|one|two|three|four|five|six|seven|eight|nine)\\b", RegexOptions.IgnoreCase))
                 return (null, "a number written in words");
-            // "58.3% out of 60" mixes a percentage with marks
-            if (Regex.IsMatch(text, "%\\s*out\\s+of", RegexOptions.IgnoreCase))
-                return (null, "a percentage written as marks");
 
-            // Every number must come from the data (no invented scores)
-            var allowed = AllowedNumbers(inputs);
+            var allowed = AllowedCounts(inputs);
             foreach (Match m in Regex.Matches(text, "\\d+(?:\\.\\d+)?"))
             {
-                if (!allowed.Contains(m.Value)) return (null, "a number that is not in the marks (" + m.Value + ")");
+                if (!allowed.Contains(m.Value))
+                    return (null, "a score or unverified number (" + m.Value + ")");
+            }
+
+            // 2) No invented non-mark facts (attendance, behaviour, rank, future grades) or unsupported causes / topic-level weaknesses
+            if (Regex.IsMatch(text,
+                    "\\b(attendance|absent(eeism)?|tardy|punctual(ity)?|behavio[u]?r|discipline|class\\s+rank|top\\s+of\\s+the\\s+class)\\b|" +
+                    "\\bwill\\s+(score|achieve|earn|get)\\s+(an?\\s+)?(A\\+|[A-F]|\\d+)\\b",
+                    RegexOptions.IgnoreCase))
+                return (null, "mentions non-mark facts or predicts future grades");
+            if (Regex.IsMatch(text,
+                    "\\b(lack(s|ing)?\\s+(of\\s+)?(core\\s+|basic\\s+|foundational\\s+)?(understanding|concepts|knowledge|grasp|effort|focus|motivation)|" +
+                    "(weak|poor|limited)\\s+(core\\s+|basic\\s+|foundational\\s+)?(understanding|grasp|foundation|concepts)|" +
+                    "struggl(es?|ing)\\s+with\\s+(core|basic|foundational)\\s+(concepts|understanding|skills)|" +
+                    "core\\s+(concepts|understanding))\\b",
+                    RegexOptions.IgnoreCase))
+                return (null, "claims unsupported causes or lack of core understanding from marks alone");
+            if (Regex.IsMatch(text,
+                    "\\b(problem[- ]solving(\\s+(skills?|techniques?|abilities|strategies))?|critical\\s+thinking|analytical\\s+skills?|" +
+                    "reading\\s+comprehension|writing\\s+skills?|calculation\\s+(errors?|skills?)|exam\\s+technique|time\\s+management|" +
+                    "memorization|rote\\s+learning|homework|class\\s+participation|study\\s+habits?|extension\\s+problems?)\\b",
+                    RegexOptions.IgnoreCase))
+                return (null, "invents topic-level skills, exercises, or study habits not shown in marks");
+
+            var entered = inputs.Entered;
+            var submitted = entered.Where(s => s.IsSubmitted).ToList();
+            var drafts = entered.Where(s => !s.IsSubmitted).ToList();
+            var top = TopSubjects(inputs);
+            var low = LowSubjects(inputs);
+
+            // 3) Unentered subjects must never be mentioned
+            foreach (var missingSubject in inputs.Subjects.Where(s => s.Obtained == null))
+            {
+                if (ContainsSubject(text, missingSubject.Name))
+                    return (null, "mentions an unentered subject (" + missingSubject.Name + ")");
+            }
+
+            // 4) Provisional / incomplete cards must say provisional and never claim "consistently strong" or overall scores
+            if (!inputs.IsComplete)
+            {
+                if (!text.Contains("provisional", StringComparison.OrdinalIgnoreCase))
+                    return (null, "a provisional review that does not say so");
+                if (Regex.IsMatch(text, "\\bconsisten\\w*\\s+strong\\b|\\bconsistent\\s+strength\\b", RegexOptions.IgnoreCase))
+                    return (null, "calls incomplete results consistently strong");
+                if (Regex.IsMatch(text, "\\boverall\\s+(scores?|marks?|total|grade|percentage)\\b", RegexOptions.IgnoreCase))
+                    return (null, "refers to overall scores or totals on a provisional review");
+            }
+
+            // 4b) Any provisional card with unsubmitted draft marks must explicitly state that draft marks can still change
+            if (drafts.Count > 0)
+            {
+                bool mentionsDraft = Regex.IsMatch(text,
+                    "\\b(drafts?|unsubmitted|not\\s+(yet\\s+)?(submitted|finalized))\\b", RegexOptions.IgnoreCase);
+                bool statesCanChange = Regex.IsMatch(text,
+                    "\\b(subject\\s+to\\s+change|(can|may|might|could)\\s+(still\\s+)?change|still\\s+change|" +
+                    "not\\s+(yet\\s+)?(final|finalized|confirmed)|cannot\\s+be\\s+confirmed|" +
+                    "remain(s|ing)?\\s+(tentative|unconfirmed|subject\\s+to\\s+change))\\b", RegexOptions.IgnoreCase);
+                if (!mentionsDraft || !statesCanChange)
+                    return (null, "does not note that unsubmitted draft marks can still change");
+            }
+
+            // 4c) Draft subjects must never be ranked or singled out for extra revision when finalized subjects exist
+            if (drafts.Count > 0 && submitted.Count > 0)
+            {
+                var clauses = Regex.Split(text, "(?:[.!?;,]|\\bwhile\\b|\\bthough\\b|\\balthough\\b)", RegexOptions.IgnoreCase);
+                foreach (var draft in drafts)
+                {
+                    foreach (var clause in clauses)
+                    {
+                        if (!ContainsSubject(clause, draft.Name)) continue;
+                        bool isDraftDisclaimer = Regex.IsMatch(clause,
+                            "\\b(draft|subject\\s+to\\s+change|unsubmitted|not\\s+yet\\s+submitted)\\b", RegexOptions.IgnoreCase);
+                        if (!isDraftDisclaimer && Regex.IsMatch(clause,
+                                "\\b(strongest|weakest|highest|lowest|leading|main\\s+area|area\\s+(for\\s+improvement|to\\s+strengthen)|" +
+                                "needs?\\s+(the\\s+most\\s+)?(improvement|attention)|needing\\s+(extra\\s+)?(revision|attention|improvement)|" +
+                                "extra\\s+(revision|practice|focus)|focus(ing)?\\s+(extra\\s+)?(revision|practice|time|attention)?\\s*(on|in))\\b",
+                                RegexOptions.IgnoreCase))
+                            return (null, "treats unsubmitted draft subject (" + draft.Name + ") as finalized for ranking or revision");
+                    }
+                }
+            }
+
+            // 5) Case-specific verifiable accuracy checks (over finalized subjects)
+            if (entered.Count == 1)
+            {
+                if (!ContainsSubject(text, entered[0].Name))
+                    return (null, "does not name the recorded subject");
+                if (Regex.IsMatch(text, "\\b(strongest|best\\s+subject|weakest|needs?\\s+the\\s+most\\s+(improvement|attention))\\b",
+                        RegexOptions.IgnoreCase))
+                    return (null, "compares or labels a single subject as strongest or weakest");
+                if (!inputs.IsComplete &&
+                    !Regex.IsMatch(text, "\\b(more|other|remaining|further|additional)\\b.*\\bsubjects?\\b|\\bone\\s+subject\\b",
+                        RegexOptions.IgnoreCase))
+                    return (null, "does not note that more subjects are needed before comparing");
+                if (!entered[0].IsSubmitted &&
+                    Regex.IsMatch(text, "\\b(strong|solid|excellent|impressive|encouraging)\\b", RegexOptions.IgnoreCase))
+                    return (null, "praises an unsubmitted draft mark as confirmed");
+            }
+            else if (submitted.Count == 0)
+            {
+                if (Regex.IsMatch(text,
+                        "\\b(strongest|weakest|leading|highest|lowest|main\\s+area|area\\s+(for\\s+improvement|to\\s+strengthen)|" +
+                        "needs?\\s+(the\\s+most\\s+)?(improvement|attention)|strong\\s+(performance|results?)|" +
+                        "solid\\s+(results?|marks?|performance)|excellent|impressive)\\b",
+                        RegexOptions.IgnoreCase))
+                    return (null, "praises or ranks unsubmitted draft marks");
+            }
+            else if (submitted.Count == 1)
+            {
+                if (!ContainsSubject(text, submitted[0].Name))
+                    return (null, "does not name the finalized subject");
+                if (Regex.IsMatch(text, "\\b(strongest|best\\s+subject|weakest|needs?\\s+the\\s+most\\s+(improvement|attention))\\b",
+                        RegexOptions.IgnoreCase))
+                    return (null, "compares or labels a single finalized subject as strongest or weakest");
+                if (!Regex.IsMatch(text, "\\b(more|other|remaining|further|additional)\\b.*\\bsubjects?\\b|\\bone\\s+(finalized\\s+)?subject\\b",
+                        RegexOptions.IgnoreCase))
+                    return (null, "does not note that more finalized subjects are needed before comparing");
+            }
+            else
+            {
+                double subBest = submitted.Max(FallbackReview.Pct);
+                double subWorst = submitted.Min(FallbackReview.Pct);
+
+                if (subWorst >= ConsistentlyStrong)
+                {
+                    if (Regex.IsMatch(text,
+                            "(?<!\\bno\\s)(?<!\\bwithout\\s)\\b(weakest|weak\\s+areas?|main\\s+area\\s+(for\\s+improvement|to\\s+strengthen)|" +
+                            "area\\s+(for\\s+improvement|to\\s+strengthen)|needs?\\s+(the\\s+most\\s+)?(improvement|attention)|falling\\s+behind|lagging)\\b",
+                            RegexOptions.IgnoreCase))
+                        return (null, "manufactures a weak area when all finalized subjects are strong");
+                    if (subBest - subWorst >= ClearSpread && !top.All(s => ContainsSubject(text, s)))
+                        return (null, "does not name the leading subject(s) accurately");
+                }
+                else if (subBest < LowCeiling)
+                {
+                    if (Regex.IsMatch(text,
+                            "\\b(strongest|excellent|outstanding|consistently\\s+strong|strong\\s+(performance|results?)|impressive|well\\s+done)\\b",
+                            RegexOptions.IgnoreCase))
+                        return (null, "gives exaggerated praise when every finalized subject is low");
+                    if (subBest > subWorst && !low.All(s => ContainsSubject(text, s)))
+                        return (null, "does not name all lowest-percentage subjects for focus");
+                }
+                else if (subBest == subWorst)
+                {
+                    if (Regex.IsMatch(text, "\\b(strongest|weakest|highest|lowest)\\b", RegexOptions.IgnoreCase))
+                        return (null, "claims a strongest or weakest subject when all finalized subjects are tied");
+                }
+                else
+                {
+                    // Mixed finalized case
+                    if (!top.All(s => ContainsSubject(text, s)))
+                        return (null, "does not name all strongest subjects by percentage");
+                    if (!low.All(s => ContainsSubject(text, s)))
+                        return (null, "does not name all lowest-percentage subjects for improvement");
+
+                    // Catch reversed comparison (e.g. calling raw-mark winner strongest when percentage winner differs)
+                    foreach (var sentence in sentences)
+                    {
+                        if (Regex.IsMatch(sentence, "\\b(strongest|highest|led\\s+by|excels?\\s+in)\\b", RegexOptions.IgnoreCase))
+                        {
+                            if (!top.Any(s => ContainsSubject(sentence, s)))
+                                return (null, "wrong strongest subject comparison");
+                            var target = Regex.Match(sentence,
+                                "\\b(?:strongest|highest)(?:\\s+subject|\\s+results?)?\\s+(?:is|in)\\s+([^.,;]+)", RegexOptions.IgnoreCase);
+                            if (target.Success && !top.Any(s => ContainsSubject(target.Groups[1].Value, s)))
+                                return (null, "wrong strongest subject comparison");
+                        }
+                        if (Regex.IsMatch(sentence, "\\b(weakest|lowest|needs?\\s+(the\\s+most\\s+)?(attention|improvement)|area\\s+(to\\s+improve|for\\s+improvement|to\\s+strengthen))\\b",
+                                RegexOptions.IgnoreCase))
+                        {
+                            if (!low.Any(s => ContainsSubject(sentence, s)))
+                                return (null, "wrong improvement subject comparison");
+                            var target = Regex.Match(sentence,
+                                "\\b(?:weakest|lowest)(?:\\s+subject)?\\s+(?:is|in)\\s+([^.,;]+)", RegexOptions.IgnoreCase);
+                            if (target.Success && !low.Any(s => ContainsSubject(target.Groups[1].Value, s)))
+                                return (null, "wrong improvement subject comparison");
+                        }
+                    }
+                }
             }
 
             text = text.Replace(Placeholder, inputs.StudentName);
@@ -321,36 +540,22 @@ namespace SchoolGradingApi.helpers
             return (text, "");
         }
 
-        private static HashSet<string> AllowedNumbers(ReviewInputs inputs)
+        private static bool ContainsSubject(string text, string subjectName) =>
+            Regex.IsMatch(text, "\\b" + Regex.Escape(subjectName) + "\\b", RegexOptions.IgnoreCase);
+
+        private static HashSet<string> AllowedCounts(ReviewInputs inputs)
         {
-            var allowed = new HashSet<string>();
-            void AddPercent(double value)
+            var allowed = new HashSet<string>
             {
-                allowed.Add(Math.Round(value, 1).ToString("0.0", CultureInfo.InvariantCulture));
-                allowed.Add(Math.Round(value, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture));
-            }
+                inputs.Entered.Count.ToString(CultureInfo.InvariantCulture),
+                inputs.Subjects.Count.ToString(CultureInfo.InvariantCulture),
+                inputs.Entered.Count(s => !s.IsSubmitted).ToString(CultureInfo.InvariantCulture),
+                (inputs.Subjects.Count - inputs.Entered.Count).ToString(CultureInfo.InvariantCulture),
+            };
             foreach (var s in inputs.Entered)
             {
-                allowed.Add(s.Obtained!.Value.ToString(CultureInfo.InvariantCulture));
-                allowed.Add(s.MaxMarks.ToString(CultureInfo.InvariantCulture));
-                AddPercent(s.Percentage!.Value);
+                foreach (Match m in Regex.Matches(s.Name, "\\d+(?:\\.\\d+)?")) allowed.Add(m.Value);
             }
-            if (inputs.IsComplete)
-            {
-                allowed.Add(inputs.TotalObtained!.Value.ToString(CultureInfo.InvariantCulture));
-                allowed.Add(inputs.TotalMax!.Value.ToString(CultureInfo.InvariantCulture));
-                AddPercent(inputs.Percentage!.Value);
-            }
-            // numbers that are part of the exam or subject names, e.g. "Test Series 2"
-            foreach (var name in inputs.Subjects.Select(s => s.Name).Append(inputs.ExamName))
-            {
-                foreach (Match m in Regex.Matches(name, "\\d+(?:\\.\\d+)?")) allowed.Add(m.Value);
-            }
-            allowed.Add(inputs.Entered.Count.ToString(CultureInfo.InvariantCulture));
-            allowed.Add(inputs.Subjects.Count.ToString(CultureInfo.InvariantCulture));
-            // the prompt's "every subject is at 70% or above" (a given fact, not an invented score)
-            if (inputs.Entered.Count > 1 && inputs.Entered.Min(s => s.Percentage!.Value) >= ConsistentlyStrong)
-                allowed.Add(ConsistentlyStrong.ToString(CultureInfo.InvariantCulture));
             return allowed;
         }
     }

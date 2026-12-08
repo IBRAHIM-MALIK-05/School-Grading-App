@@ -59,11 +59,13 @@ namespace SchoolGradingApi.Dtos
         // From school_settings (set by the VP): which exam this card is for, and the Result Date
         public string ExamName { get; set; } = "";
         public DateOnly? ResultDate { get; set; }      // null = not set yet
-        // The saved Performance Review (all three null = none yet, or cleared because an input changed).
+        // The saved Performance Review (all null = none yet, or cleared because an input changed).
         // Reading the card never asks the AI service: it only returns what was saved.
         public string? AiReview { get; set; }
         public string? AiReviewSource { get; set; }       // "ai" or "fallback"
         public DateTime? AiReviewUpdatedAt { get; set; }  // UTC
+        public int? AiReviewVersion { get; set; }         // null when no review; 1 for pre-v2 saved reviews, 2 for current
+        public bool AiReviewNeedsRefresh { get; set; }    // true when a saved review is older than CurrentReviewVersion
     }
 
     // POST /api/students/{id}/ai-review  -> the review that was written and saved
@@ -72,6 +74,7 @@ namespace SchoolGradingApi.Dtos
         public string AiReview { get; set; } = "";
         public string AiReviewSource { get; set; } = "";   // "ai" or "fallback"
         public DateTime AiReviewUpdatedAt { get; set; }    // UTC
+        public int AiReviewVersion { get; set; } = entities.Student.CurrentReviewVersion;
         // Why the automated summary was used instead of the AI service (null when source = "ai")
         public string? FallbackReason { get; set; }
     }

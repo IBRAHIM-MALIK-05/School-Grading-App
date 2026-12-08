@@ -1,0 +1,33 @@
+// lib/screens/auth/admin_login_screen.dart
+// Dedicated Admin Dashboard login (main_admin.dart): Admins only.
+
+import 'package:flutter/material.dart';
+
+import '../../app_portal.dart';
+import '../../widgets/app_theme.dart';
+import 'portal_login_form.dart';
+
+class AdminLoginScreen extends StatelessWidget {
+  final String? initialError;
+  const AdminLoginScreen({super.key, this.initialError});
+
+  @override
+  Widget build(BuildContext context) {
+    return PortalLoginForm(
+      portal: AppPortal.admin,
+      headerIcon: Icons.admin_panel_settings,
+      badgeIcon: Icons.shield_outlined,
+      badgeText: 'Admin Login',
+      accentColor: AppColors.danger,
+      idLabel: 'Admin Login ID',
+      idHint: 'e.g. admin@school.com',
+      buttonLabel: 'Login to Admin Dashboard',
+      buttonIcon: Icons.admin_panel_settings,
+      subtitle: 'School office administration only',
+      desktopCard: true,
+      showForgotPassword: false,
+      autofocusId: true,
+      initialError: initialError,
+    );
+  }
+}
