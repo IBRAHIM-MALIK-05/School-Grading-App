@@ -190,11 +190,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       child: IndexedStack(
                         index: _selectedIndex,
                         children: [
-                          _visited.contains(0) ? const UsersTab() : const SizedBox.shrink(),
-                          _visited.contains(1) ? const ClassesTab() : const SizedBox.shrink(),
-                          _visited.contains(2) ? const SubjectsTab() : const SizedBox.shrink(),
+                          _visited.contains(0)
+                              ? const ScaffoldMessenger(child: UsersTab())
+                              : const SizedBox.shrink(),
+                          _visited.contains(1)
+                              ? const ScaffoldMessenger(child: ClassesTab())
+                              : const SizedBox.shrink(),
+                          _visited.contains(2)
+                              ? const ScaffoldMessenger(child: SubjectsTab())
+                              : const SizedBox.shrink(),
                           _visited.contains(3)
-                              ? const ManageStudentsScreen(embedded: true)
+                              ? const ScaffoldMessenger(child: ManageStudentsScreen(embedded: true))
                               : const SizedBox.shrink(),
                         ],
                       ),
@@ -239,7 +245,9 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
     setState(() {
       _usersFuture = dataService.getUsers();
     });
-    await _usersFuture;
+    try {
+      await _usersFuture;
+    } catch (_) {} // FutureBuilder shows the error + Retry; do not rethrow into the caller
   }
 
   Future<void> _openForm({AppUser? existing}) async {
@@ -418,7 +426,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                     visualDensity: _tight,
                     padding: const EdgeInsets.all(4),
                     icon: const Icon(Icons.lock_reset),
-                    tooltip: 'Reset password',
+                    tooltip: 'Reset password of ${user.fullName}',
                     onPressed: () => _resetPassword(user),
                   ),
                   IconButton(

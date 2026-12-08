@@ -41,7 +41,9 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
     setState(() {
       _future = dataService.getOverview();
     });
-    await _future;
+    try {
+      await _future;
+    } catch (_) {} // FutureBuilder shows the error + Retry; do not rethrow into the caller
   }
 
   Future<void> _openEditor({SchoolClass? existing}) async {

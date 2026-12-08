@@ -18,6 +18,8 @@ import 'package:school_grading_app/models/class_tracker.dart';
 import 'package:school_grading_app/models/report_card.dart';
 import 'package:school_grading_app/models/school_class.dart';
 import 'package:school_grading_app/models/student.dart';
+import 'package:school_grading_app/screens/admin/class_editor_screen.dart';
+import 'package:school_grading_app/screens/admin/create_account_screen.dart';
 import 'package:school_grading_app/services/app_exception.dart';
 import 'package:school_grading_app/services/current_service.dart';
 import 'package:school_grading_app/services/data_service.dart';
@@ -239,6 +241,14 @@ class _FakePortalService implements DataService {
         examName: 'Final Term',
         items: [],
       );
+
+  String? deleteErrorMessage;
+
+  @override
+  Future<String> softDeleteUser(int userId) async {
+    if (deleteErrorMessage != null) throw AppException(409, deleteErrorMessage!);
+    return 'Deleted';
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -531,6 +541,64 @@ void main() {
       await t.tap(find.text('Save new password'));
       await t.pumpAndSettle();
       expect(find.text('Admin Panel — Users'), findsOneWidget);
+    });
+
+    testWidgets('ClassEditorScreen confirms before discarding unsaved typed changes on Back', (t) async {
+      await setSize(t, 1024, 768);
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ClassEditorScreen()),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+
+      await t.enterText(find.widgetWithText(TextFormField, 'Class name'), 'Class 11');
+      await t.pumpAndSettle();
+
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+
+      await t.tap(find.text('Stay'));
+      await t.pumpAndSettle();
+      expect(find.byType(ClassEditorScreen), findsOneWidget);
+      expect(find.text('Class 11'), findsOneWidget);
+
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.tap(find.text('Discard'));
+      await t.pumpAndSettle();
+      expect(find.byType(ClassEditorScreen), findsNothing);
+    });
+
+    testWidgets('Create account remains tappable when Users tab shows an error SnackBar', (t) async {
+      await setSize(t, 1024, 768);
+      fake.deleteErrorMessage = 'Teacher Maryam is the Class Teacher of Class 9 - A.';
+      await t.pumpWidget(const AdminApp());
+      await t.pumpAndSettle();
+
+      await enterCredentials(t, 'admin@school.com', '123');
+      await t.tap(find.byKey(const Key('loginSubmitButton')));
+      await t.pumpAndSettle();
+
+      await t.tap(find.byTooltip('Delete Teacher Maryam'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete'));
+      await t.pumpAndSettle();
+
+      expect(find.text('Teacher Maryam is the Class Teacher of Class 9 - A.'), findsOneWidget);
+      await t.tap(find.text('Create account'));
+      await t.pumpAndSettle();
+      expect(find.byType(CreateAccountScreen), findsOneWidget);
     });
   });
 }

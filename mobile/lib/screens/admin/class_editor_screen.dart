@@ -7,6 +7,7 @@
 // Saved in ONE request (POST /api/classes or PUT /api/classes/{id}).
 // Returns true when something was saved, so the list can reload.
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import '../../models/app_user.dart';
@@ -39,7 +40,26 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
   // The subjects taught in this class -> their teacher (null = not picked yet)
   final Map<int, int?> _subjectTeacher = {};
 
+  late final String _initialGrade = widget.existing?.gradeName ?? '';
+  late final String _initialSection = widget.existing?.section ?? '';
+  int? _initialClassTeacherId;
+  final Map<int, int?> _initialSubjectTeacher = {};
+  bool _wasDirty = false;
+
   bool get _isNew => widget.existing == null;
+
+  bool get _hasUnsavedChanges =>
+      _gradeController.text != _initialGrade ||
+      _sectionController.text != _initialSection ||
+      _classTeacherId != _initialClassTeacherId ||
+      !mapEquals(_subjectTeacher, _initialSubjectTeacher);
+
+  void _onTextChanged() {
+    final dirty = _hasUnsavedChanges;
+    if (dirty != _wasDirty) {
+      setState(() => _wasDirty = dirty);
+    }
+  }
 
   @override
   void initState() {
@@ -51,11 +71,17 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
         _subjectTeacher[s.subjectId] = s.teacherId;
       }
     }
+    _initialClassTeacherId = _classTeacherId;
+    _initialSubjectTeacher.addAll(_subjectTeacher);
+    _gradeController.addListener(_onTextChanged);
+    _sectionController.addListener(_onTextChanged);
     _load();
   }
 
   @override
   void dispose() {
+    _gradeController.removeListener(_onTextChanged);
+    _sectionController.removeListener(_onTextChanged);
     _gradeController.dispose();
     _sectionController.dispose();
     super.dispose();
@@ -182,29 +208,49 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
 
   // ---------------- UI ----------------
 
+  // Back with unsaved changes: Stay (default) or Discard
+  Future<void> _confirmLeave() async {
+    final discard = await confirmDialog(
+      context,
+      title: 'Leave without saving?',
+      message: 'You have unsaved changes to this class. '
+          'If you leave now, these changes will be lost.',
+      confirmText: 'Discard',
+      cancelText: 'Stay',
+      isDanger: true,
+    );
+    if (discard && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_isNew ? 'New class' : 'Edit ${widget.existing!.name}')),
-      body: _buildBody(),
-      bottomNavigationBar: _subjects == null
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: FilledButton.icon(
-                  onPressed: _isSaving ? null : _save,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.save),
-                  label: Text(_isNew ? 'Create class' : 'Save changes'),
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(_isNew ? 'New class' : 'Edit ${widget.existing!.name}')),
+        body: _buildBody(),
+        bottomNavigationBar: _subjects == null
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton.icon(
+                    onPressed: _isSaving ? null : _save,
+                    icon: _isSaving
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.save),
+                    label: Text(_isNew ? 'Create class' : 'Save changes'),
+                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 
