@@ -306,7 +306,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               keyboardType: TextInputType.emailAddress,
               maxLength: 150,
               decoration: const InputDecoration(
-                labelText: 'Gmail (to send login details)',
+                labelText: 'Contact email',
                 hintText: 'e.g. ali.raza@gmail.com',
                 prefixIcon: Icon(Icons.mail_outline),
               ),

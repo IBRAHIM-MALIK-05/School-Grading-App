@@ -19,6 +19,7 @@ class PortalLoginForm extends StatefulWidget {
   final String idHint;
   final String buttonLabel;
   final IconData buttonIcon;
+  final Widget? headerWidget;
   final String? subtitle;
   final bool desktopCard;
   final bool showForgotPassword;
@@ -36,6 +37,7 @@ class PortalLoginForm extends StatefulWidget {
     required this.idHint,
     required this.buttonLabel,
     required this.buttonIcon,
+    this.headerWidget,
     this.subtitle,
     this.desktopCard = false,
     this.showForgotPassword = true,
@@ -103,21 +105,9 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
   void _showForgotPassword() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.support_agent, size: 40),
-        title: const Text('Forgot your password?'),
-        content: const Text(
-          'Passwords can only be reset by the school Admin.\n\n'
-          'Please contact the Admin. They will reset it and send you a '
-          'temporary password on Gmail. You will then set a new password '
-          'the first time you log in.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
-          ),
-        ],
+      barrierDismissible: true,
+      builder: (_) => _ForgotPasswordDialog(
+        initialLoginId: _loginIdController.text.trim(),
       ),
     );
   }
@@ -130,7 +120,7 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(widget.headerIcon, size: 84, color: accent),
+        widget.headerWidget ?? Icon(widget.headerIcon, size: 84, color: accent),
         const SizedBox(height: 16),
         const Text(
           'School Grading System',
@@ -281,6 +271,137 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ForgotPasswordDialog extends StatefulWidget {
+  final String initialLoginId;
+  const _ForgotPasswordDialog({required this.initialLoginId});
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  late final TextEditingController _loginIdController;
+  bool _submitting = false;
+  String? _error;
+  String? _confirmation;
+
+  @override
+  void initState() {
+    super.initState();
+    _loginIdController = TextEditingController(text: widget.initialLoginId);
+  }
+
+  @override
+  void dispose() {
+    _loginIdController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final loginId = _loginIdController.text.trim();
+    if (loginId.isEmpty) {
+      setState(() => _error = 'Please enter your Login ID.');
+      return;
+    }
+    if (loginId.length > 100) {
+      setState(() => _error = 'Login ID is too long.');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final message = await dataService.requestPasswordReset(loginId);
+      if (!mounted) return;
+      setState(() => _confirmation = message);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_confirmation != null) {
+      return AlertDialog(
+        scrollable: true,
+        icon: const Icon(Icons.check_circle_outline, color: AppColors.success, size: 40),
+        title: const Text('Request submitted'),
+        content: Text(
+          _confirmation!,
+          key: const Key('forgotPasswordConfirmation'),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      );
+    }
+
+    return AlertDialog(
+      scrollable: true,
+      icon: const Icon(Icons.lock_reset, size: 36, color: AppColors.primary),
+      title: const Text('Reset password'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Enter your Login ID to send a password reset request to the school Admin. '
+            'After verifying your identity, the Admin will give you a temporary password '
+            'through a trusted school channel.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('forgotPasswordLoginId'),
+            controller: _loginIdController,
+            enabled: !_submitting,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submitting ? null : _submit(),
+            decoration: const InputDecoration(
+              labelText: 'Login ID',
+              hintText: 'e.g. ahmad.khan',
+              prefixIcon: Icon(Icons.badge_outlined),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              key: const Key('forgotPasswordError'),
+              style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('forgotPasswordSubmit'),
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text('Send request'),
+        ),
+      ],
     );
   }
 }

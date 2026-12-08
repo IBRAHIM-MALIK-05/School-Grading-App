@@ -1,12 +1,23 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseSigning = keystorePropertiesFile.exists()
+if (hasReleaseSigning) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
 android {
-    namespace = "com.example.school_grading_app"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.ibrahimmalik.schoolgradingstaff"
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -17,8 +28,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.school_grading_app"
+        applicationId = "com.ibrahimmalik.schoolgradingstaff"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -31,11 +41,43 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                    ?: error("Missing keyAlias in android/key.properties")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                    ?: error("Missing keyPassword in android/key.properties")
+                val storeFilePath = keystoreProperties.getProperty("storeFile")
+                    ?: error("Missing storeFile in android/key.properties")
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = keystoreProperties.getProperty("storePassword")
+                    ?: error("Missing storePassword in android/key.properties")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val isReleaseTask = allTasks.any {
+        it.name.contains("Release", ignoreCase = false) &&
+            (it.name.contains("bundle", ignoreCase = true) || it.name.contains("assemble", ignoreCase = true))
+    }
+    if (isReleaseTask) {
+        val appId = android.defaultConfig.applicationId ?: ""
+        if (appId.isBlank() || appId.startsWith("com.example.")) {
+            error("Cannot build release Android artifact with template applicationId '$appId'. Set a permanent Play Store package ID first.")
+        }
+        if (!hasReleaseSigning) {
+            error("Release signing is not configured. Add git-ignored android/key.properties (storeFile, storePassword, keyAlias, keyPassword) before building a release artifact.")
         }
     }
 }

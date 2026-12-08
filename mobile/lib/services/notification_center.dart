@@ -19,11 +19,14 @@ import 'package:flutter/foundation.dart';
 import '../models/app_notification.dart';
 import 'current_service.dart';
 import 'local_alerts.dart';
+import 'push_service.dart';
 
 class NotificationCenter extends ChangeNotifier {
   static const pollEvery = Duration(seconds: 30);
 
   Timer? _timer;
+  bool _started = false;
+  bool _paused = false;
   int _session = 0; // changes on start/stop, so an old answer after logout is ignored
   int _asked = 0; // number of the latest GET sent
   int _shown = 0; // the inbox shows the answer to this GET (or something newer: a confirmed read)
@@ -38,22 +41,69 @@ class NotificationCenter extends ChangeNotifier {
 
   void start() {
     stop();
+    _started = true;
+    _paused = false;
     _session++;
+    LocalAlerts.instance.onTap = pushService.handleAlertTap;
     LocalAlerts.instance.enableIfAlreadyAllowed();
+    pushService.onForegroundPush = (msg) => onPushReceived(
+          notificationId: msg.notificationId ?? 0,
+          title: msg.title,
+          body: msg.body,
+          urgent: msg.isUrgent,
+        );
+    pushService.syncForCurrentUser();
     refresh();
     _timer = Timer.periodic(pollEvery, (_) => refresh());
+  }
+
+  /// Pauses the 30-second foreground inbox poll while the app is backgrounded
+  /// so background push delivery relies solely on FCM without duplicate local alerts.
+  void pausePolling() {
+    _timer?.cancel();
+    _timer = null;
+    _paused = true;
+  }
+
+  /// Resumes foreground 30-second polling and immediately refreshes the inbox.
+  Future<void> resumePolling({bool suppressLocalPopup = false}) async {
+    if (!_started || dataService.currentUser == null) return;
+    _paused = false;
+    _timer ??= Timer.periodic(pollEvery, (_) => refresh());
+    await refresh(suppressLocalPopup: suppressLocalPopup);
   }
 
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _started = false;
+    _paused = false;
     _session++;
     _alerted.clear();
     inbox = NotificationInbox.empty;
     notifyListeners();
   }
 
-  Future<void> refresh() async {
+  /// Records that a notification ID was already displayed or opened via push
+  /// so the 30-second poll does not raise a duplicate local pop-up.
+  void markAlerted(int notificationId) {
+    if (notificationId > 0) _alerted.add(notificationId);
+  }
+
+  /// Handles a foreground push without trusting push text: refreshes the
+  /// authenticated inbox first so only notifications belonging to the currently
+  /// logged-in user trigger a local alert or banner.
+  Future<void> onPushReceived({
+    required int notificationId,
+    required String title,
+    required String body,
+    bool urgent = false,
+  }) async {
+    if (dataService.currentUser == null) return;
+    await refresh();
+  }
+
+  Future<void> refresh({bool suppressLocalPopup = false}) async {
     if (dataService.currentUser == null) return;
     final session = _session;
     final number = ++_asked;
@@ -65,11 +115,18 @@ class NotificationCenter extends ChangeNotifier {
       inbox = latest;
       notifyListeners();
 
+      final activeIds = await LocalAlerts.instance.getActiveNotificationIds();
+      if (session != _session) return;
+      _alerted.addAll(activeIds);
+
       final fresh = latest.items.where((n) => !n.isRead && !_alerted.contains(n.id)).toList();
       if (fresh.isEmpty) return;
       _alerted.addAll(fresh.map((n) => n.id));
-      for (final n in fresh.take(3)) {
-        await LocalAlerts.instance.show(id: n.id, title: n.title, body: n.message, urgent: n.isUrgent);
+      if (_paused) return;
+      if (!suppressLocalPopup) {
+        for (final n in fresh.take(3)) {
+          await LocalAlerts.instance.show(id: n.id, title: n.title, body: n.message, urgent: n.isUrgent);
+        }
       }
       onNew?.call(fresh);
     } catch (_) {

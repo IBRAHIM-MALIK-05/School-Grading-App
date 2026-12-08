@@ -20,7 +20,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_grading_app/app_portal.dart';
 import 'package:school_grading_app/models/app_notification.dart';
+import 'package:school_grading_app/screens/auth/staff_login_screen.dart';
 import 'package:school_grading_app/models/app_user.dart';
 import 'package:school_grading_app/models/assignment.dart';
 import 'package:school_grading_app/models/class_tracker.dart';
@@ -31,20 +33,61 @@ import 'package:school_grading_app/models/submission_state.dart';
 import 'package:school_grading_app/screens/shared/class_tracker_screen.dart';
 import 'package:school_grading_app/screens/teacher/marks_entry.dart';
 import 'package:school_grading_app/screens/teacher/notifications_screen.dart';
+import 'package:school_grading_app/screens/teacher/teacher_dashboard.dart';
 import 'package:school_grading_app/services/app_exception.dart';
 import 'package:school_grading_app/services/current_service.dart';
 import 'package:school_grading_app/services/data_service.dart';
 import 'package:school_grading_app/services/leave_page_warning.dart';
+import 'package:school_grading_app/services/local_alerts.dart';
 import 'package:school_grading_app/services/notification_center.dart';
+import 'package:school_grading_app/services/push_service.dart';
 import 'package:school_grading_app/widgets/app_theme.dart';
 import 'package:school_grading_app/widgets/notification_bell.dart';
 import 'package:school_grading_app/widgets/status_chip.dart';
 
+class _FakePushBridge implements PushBridge {
+  bool permissionGranted = true;
+  String? token = 'fake-fcm-token-123';
+  int? initialNotificationId;
+  int initialIdCalls = 0;
+  final tokenRefreshController = StreamController<String>.broadcast();
+  final foregroundController = StreamController<IncomingPushMessage>.broadcast();
+  final openedController = StreamController<int?>.broadcast();
+
+  @override
+  Future<bool> requestPermission() async => permissionGranted;
+
+  @override
+  Future<String?> getToken() async => token;
+
+  @override
+  Stream<String> get onTokenRefresh => tokenRefreshController.stream;
+
+  @override
+  Stream<IncomingPushMessage> get onForegroundMessage => foregroundController.stream;
+
+  @override
+  Stream<int?> get onMessageOpenedApp => openedController.stream;
+
+  @override
+  Future<int?> getInitialNotificationId() async {
+    initialIdCalls++;
+    return initialNotificationId;
+  }
+}
+
 // ---------------------------------------------------------------- fake data service
 class FakeData implements DataService {
-  @override
-  AppUser? get currentUser =>
+  AppUser? userOverride =
       const AppUser(id: 4, fullName: 'Teacher Usman', loginId: 'usman@school.com', role: 'teacher');
+
+  @override
+  AppUser? get currentUser => userOverride;
+
+  @override
+  void logout() {
+    userOverride = null;
+  }
 
   late AssignmentMarks marks; // what GET /assignments/{id}/marks returns
   Completer<AssignmentMarks>? holdNextLoad; // set = the next load waits until completed
@@ -114,6 +157,7 @@ class FakeData implements DataService {
   // holdGets = true: each GET waits in heldGets until the test answers it, in any order.
   bool holdGets = false;
   final heldGets = <Completer<NotificationInbox>>[];
+  int getNotificationsCalls = 0;
   Object? readError; // set = PUT /notifications/{id}/read fails
   Completer<void>? holdRead; // set = the next PUT /notifications/{id}/read waits until completed
   Object? readAllError; // set = PUT /notifications/read-all fails
@@ -123,6 +167,7 @@ class FakeData implements DataService {
 
   @override
   Future<NotificationInbox> getNotifications() async {
+    getNotificationsCalls++;
     if (!holdGets) return serverInbox;
     final answer = Completer<NotificationInbox>();
     heldGets.add(answer);
@@ -146,6 +191,43 @@ class FakeData implements DataService {
     readAllCalls++;
     if (readAllError != null) throw readAllError!;
     items = [for (final n in items) n.markedRead()];
+  }
+
+  final reminders = <(int, String?)>[];
+  Object? reminderError;
+  String reminderReply = 'Reminder sent to Teacher Usman for Physics.';
+  List<SentReminder> sentReminders = [];
+  int sentRemindersCalls = 0;
+  final registeredDevices = <(int?, String)>[];
+  final unregisteredDevices = <(int?, String)>[];
+  Object? unregisterError;
+
+  @override
+  Future<List<SentReminder>> getSentReminders({int? classId}) async {
+    sentRemindersCalls++;
+    return sentReminders;
+  }
+
+  @override
+  Future<void> registerDeviceToken(String token, {String platform = 'android'}) async {
+    registeredDevices.add((currentUser?.id, token));
+  }
+
+  @override
+  Future<void> unregisterDeviceToken(String token) async {
+    if (unregisterError != null) throw unregisterError!;
+    unregisteredDevices.add((currentUser?.id, token));
+  }
+
+  @override
+  Future<ResultDateInfo> getResultDate() async =>
+      ResultDateInfo(today: DateTime(2026, 12, 8), examName: 'Final Term');
+
+  @override
+  Future<String> sendReminder(int assignmentId, String? message) async {
+    if (reminderError != null) throw reminderError!;
+    reminders.add((assignmentId, message));
+    return reminderReply;
   }
 
   @override
@@ -234,7 +316,13 @@ void main() {
     fake = FakeData();
     dataService = fake;
   });
-  tearDown(() => notificationCenter.stop());
+  tearDown(() {
+    notificationCenter.stop();
+    pushService.resetForTest();
+    LocalAlerts.instance.onShowForTest = null;
+    LocalAlerts.instance.permissionOverrideForTest = null;
+    LocalAlerts.instance.activeIdsOverrideForTest = null;
+  });
 
   group('Marks Entry - unsaved changes and status', () {
     testWidgets('typing a mark shows "Unsaved changes"; typing the saved mark back clears it',
@@ -1036,6 +1124,429 @@ void main() {
       slow.complete(myClass(physicsSubmitted: false)); // what load 2 saw before Usman submitted
       await t.pumpAndSettle();
       expect(find.text('1 of 1 submitted'), findsOneWidget);
+    });
+
+    testWidgets('Notify Cancel with typed note sends no reminder and throws no error', (t) async {
+      await openMyClass(t);
+      await t.tap(find.text('Notify'));
+      await t.pumpAndSettle();
+
+      await t.enterText(find.byType(TextField), 'Draft note to cancel');
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(fake.reminders, isEmpty);
+    });
+
+    testWidgets('Notify Send with no note sends one reminder with null message', (t) async {
+      await openMyClass(t);
+      await t.tap(find.text('Notify'));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Send reminder'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(fake.reminders, [(8, null)]);
+      expect(find.text('Reminder sent to Teacher Usman for Physics.'), findsOneWidget);
+    });
+
+    testWidgets('Notify Send with a note sends one trimmed reminder without lifecycle error', (t) async {
+      await openMyClass(t);
+      await t.tap(find.text('Notify'));
+      await t.pumpAndSettle();
+
+      await t.enterText(find.byType(TextField), '  Please submit by Friday.  ');
+      await t.tap(find.text('Send reminder'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(fake.reminders, [(8, 'Please submit by Friday.')]);
+      expect(find.text('Reminder sent to Teacher Usman for Physics.'), findsOneWidget);
+    });
+
+    testWidgets('Notify server failure shows error without throwing lifecycle error', (t) async {
+      fake.reminderError = AppException(429, 'A reminder was already sent recently.');
+      await openMyClass(t);
+      await t.tap(find.text('Notify'));
+      await t.pumpAndSettle();
+
+      await t.enterText(find.byType(TextField), 'Follow up');
+      await t.tap(find.text('Send reminder'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(fake.reminders, isEmpty);
+      expect(find.text('A reminder was already sent recently.'), findsOneWidget);
+    });
+
+    testWidgets('My Class shows sender read receipt statuses for Class Teacher only', (t) async {
+      fake.sentReminders = [
+        SentReminder(
+          notificationId: 21,
+          assignmentId: 8,
+          classId: 2,
+          className: 'Class 8 - B',
+          subjectName: 'Physics',
+          recipientUserId: 6,
+          recipientName: 'Teacher Usman',
+          sentAt: DateTime.utc(2026, 12, 8, 9, 0),
+          readAt: null,
+          isRead: false,
+          status: 'waiting',
+        ),
+      ];
+      await openMyClass(t);
+      expect(find.text('Waiting to be marked read'), findsOneWidget);
+      expect(fake.sentRemindersCalls, 1);
+
+      fake.sentReminders = [
+        SentReminder(
+          notificationId: 21,
+          assignmentId: 8,
+          classId: 2,
+          className: 'Class 8 - B',
+          subjectName: 'Physics',
+          recipientUserId: 6,
+          recipientName: 'Teacher Usman',
+          sentAt: DateTime.utc(2026, 12, 8, 9, 0),
+          readAt: DateTime.utc(2026, 12, 8, 9, 15),
+          isRead: true,
+          status: 'marked_read',
+        ),
+      ];
+      await t.tap(find.byTooltip('Refresh'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Marked read '), findsOneWidget);
+
+      // VP / Admin read-only view never requests sender-only receipts
+      await t.pageBack();
+      await t.pumpAndSettle();
+      fake.sentRemindersCalls = 0;
+      await openFromHome(t, const ClassTrackerScreen(classId: 2, isClassTeacher: false));
+      await t.pumpAndSettle();
+      expect(fake.sentRemindersCalls, 0);
+      expect(find.textContaining('Marked read '), findsNothing);
+    });
+  });
+
+  group('Push registration, deduplication, tap-to-open, and denied permission', () {
+    testWidgets('foreground push and 30s poll deduplicate alerts and tap opens highlighted notification',
+        (t) async {
+      final bridge = _FakePushBridge();
+      pushService.setBridgeForTest(bridge);
+      final shownIds = <int>[];
+      LocalAlerts.instance.onShowForTest = ({required id, required title, required body, urgent = false}) {
+        shownIds.add(id);
+      };
+
+      fake.items = [
+        AppNotification(
+          id: 77,
+          type: 'class_teacher_reminder',
+          title: 'Marks Reminder — Class 8 - B (Physics)',
+          message: 'Please submit Physics.',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 8, 10),
+          senderName: 'Teacher Sania',
+          assignmentId: 8,
+        ),
+      ];
+
+      await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));
+      await t.pumpAndSettle();
+
+      // Polling on start alerted id 77 once, and registered device token
+      expect(shownIds, [77]);
+      expect(fake.registeredDevices, [(4, 'fake-fcm-token-123')]);
+
+      // Foreground FCM push for the same notification id 77 must NOT show a duplicate alert
+      bridge.foregroundController.add(const IncomingPushMessage(
+        notificationId: 77,
+        title: 'Marks Reminder — Class 8 - B (Physics)',
+        body: 'Please submit Physics.',
+      ));
+      await t.pumpAndSettle();
+      expect(shownIds, [77]);
+
+      // Tapping the notification opens NotificationsScreen and highlights notification 77
+      bridge.openedController.add(77);
+      await t.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.byKey(const Key('highlightedNotification_77')), findsOneWidget);
+
+      // Account switch re-registers token for new teacher; logout unregisters it
+      fake.userOverride = const AppUser(
+          id: 3, fullName: 'Teacher Sania', loginId: 'sania@school.com', role: 'teacher');
+      await pushService.syncForCurrentUser();
+      expect(fake.registeredDevices.last, (3, 'fake-fcm-token-123'));
+
+      await pushService.unregisterBeforeLogout();
+      expect(fake.unregisteredDevices, [(3, 'fake-fcm-token-123')]);
+    });
+
+    testWidgets('cold-start tap while logged out opens target notification after login without duplicate alert',
+        (t) async {
+      final bridge = _FakePushBridge()..initialNotificationId = 88;
+      pushService.setBridgeForTest(bridge);
+      final shownIds = <int>[];
+      LocalAlerts.instance.onShowForTest = ({required id, required title, required body, urgent = false}) {
+        shownIds.add(id);
+      };
+      fake.userOverride = null; // logged out at tap time
+      await pushService.initializeListeners();
+      expect(bridge.initialIdCalls, 1);
+
+      // Now teacher logs in and TeacherDashboard mounts
+      fake.userOverride = const AppUser(
+          id: 4, fullName: 'Teacher Usman', loginId: 'usman@school.com', role: 'teacher');
+      fake.items = [
+        AppNotification(
+          id: 88,
+          type: 'reminder_read_receipt',
+          title: 'Marked read — Class 8 - B (Physics)',
+          message: 'Teacher Usman marked your reminder read.',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 8, 11),
+          senderName: 'Teacher Usman',
+          assignmentId: 8,
+        ),
+      ];
+
+      await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));
+      await t.pumpAndSettle();
+      expect(bridge.initialIdCalls, 1);
+      expect(shownIds, isEmpty);
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.byKey(const Key('highlightedNotification_88')), findsOneWidget);
+
+      // Token rotation re-registers the new token for the logged-in teacher
+      bridge.tokenRefreshController.add('rotated-fcm-token-456');
+      await t.pumpAndSettle();
+      expect(fake.registeredDevices.last, (4, 'rotated-fcm-token-456'));
+    });
+
+    testWidgets('denied notification permission leaves in-app inbox functional', (t) async {
+      final bridge = _FakePushBridge()..permissionGranted = false;
+      pushService.setBridgeForTest(bridge);
+      LocalAlerts.instance.permissionOverrideForTest = false;
+      fake.items = [
+        AppNotification(
+          id: 91,
+          type: 'class_teacher_reminder',
+          title: 'Marks Reminder',
+          message: 'Still visible in inbox.',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 8, 12),
+          senderName: 'Teacher Sania',
+          assignmentId: 8,
+        ),
+      ];
+
+      await openFromHome(t, const NotificationsScreen());
+      await t.tap(find.text('Enable Pop-up Alerts'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(find.text('Still visible in inbox.'), findsOneWidget);
+      expect(find.textContaining('alerts are blocked'), findsOneWidget);
+    });
+
+    testWidgets(
+        'pausing pauses 30s polling and resuming refreshes without duplicate alert for Android FCM pushes',
+        variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}),
+        (t) async {
+      final bridge = _FakePushBridge();
+      pushService.setBridgeForTest(bridge);
+      final shownIds = <int>[];
+      LocalAlerts.instance.onShowForTest = ({required id, required title, required body, urgent = false}) {
+        shownIds.add(id);
+      };
+
+      await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));
+      await t.pumpAndSettle();
+      expect(fake.getNotificationsCalls, 1);
+      expect(shownIds, isEmpty);
+
+      // Background: pausing stops 30-second periodic polling so no background poll runs
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await t.pump(NotificationCenter.pollEvery * 3);
+      expect(fake.getNotificationsCalls, 1);
+      expect(shownIds, isEmpty);
+
+      // While backgrounded, server saves reminder 202 and FCM already displays notif_202 in shade
+      fake.items = [
+        AppNotification(
+          id: 202,
+          type: 'class_teacher_reminder',
+          title: 'Marks Reminder — Class 8 - B (Mathematics)',
+          message: 'Please submit Math marks.',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 9, 0, 10),
+          senderName: 'Teacher Sania',
+          assignmentId: 7,
+        ),
+      ];
+      LocalAlerts.instance.activeIdsOverrideForTest = () async => {202};
+
+      // Resuming refreshes inbox badge without creating a second local alert
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(fake.getNotificationsCalls, 2);
+      expect(notificationCenter.unreadCount, 1);
+      expect(shownIds, isEmpty);
+
+      // Even if user cleared the shade push before returning, resume suppresses duplicate local pop-up
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await t.pump();
+      fake.items = [
+        ...fake.items,
+        AppNotification(
+          id: 203,
+          type: 'class_teacher_reminder',
+          title: 'Marks Reminder — Class 8 - B (Physics)',
+          message: 'Please submit Physics marks.',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 9, 0, 11),
+          senderName: 'Teacher Sania',
+          assignmentId: 8,
+        ),
+      ];
+      LocalAlerts.instance.activeIdsOverrideForTest = () async => {};
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(fake.getNotificationsCalls, 3);
+      expect(notificationCenter.unreadCount, 2);
+      expect(shownIds, isEmpty);
+
+      // Periodic 30-second polling resumes once back in foreground
+      await t.pump(NotificationCenter.pollEvery);
+      await t.pumpAndSettle();
+      expect(fake.getNotificationsCalls, 4);
+    });
+
+    testWidgets('offline logout stays usable and account switch re-registers token without showing old account details',
+        (t) async {
+      final bridge = _FakePushBridge();
+      pushService.setBridgeForTest(bridge);
+      final shownIds = <int>[];
+      LocalAlerts.instance.onShowForTest = ({required id, required title, required body, urgent = false}) {
+        shownIds.add(id);
+      };
+
+      fake.items = [
+        AppNotification(
+          id: 770,
+          type: 'class_teacher_reminder',
+          title: 'Marks Reminder — Class 8 - B (English)',
+          message: 'Teacher Sania reminder',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 9, 0, 10),
+          senderName: 'Teacher Sania',
+          assignmentId: 6,
+        ),
+      ];
+
+      await t.pumpWidget(
+        AppPortalScope(
+          portal: AppPortal.staff,
+          loginBuilder: (_) => const StaffLoginScreen(),
+          homeBuilder: (_) => const TeacherDashboard(),
+          child: MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(fake.registeredDevices, [(4, 'fake-fcm-token-123')]);
+      expect(find.text('Marks Reminder — Class 8 - B (English)'), findsOneWidget);
+
+      // Simulate offline logout: DELETE /api/notifications/devices throws, logout still completes cleanly
+      fake.unregisterError = AppException(0, 'Cannot connect to the server.');
+      await t.tap(find.byTooltip('Open navigation menu'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Logout'));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(fake.currentUser, isNull);
+      expect(fake.unregisteredDevices, isEmpty);
+      expect(find.text('Teacher / Vice Principal Login'), findsOneWidget);
+      expect(find.text('Marks Reminder — Class 8 - B (English)'), findsNothing);
+      shownIds.clear();
+
+      // Account switch to Teacher Ahsan while phone still held old Usman token
+      fake.unregisterError = null;
+      fake.userOverride = const AppUser(
+          id: 7, fullName: 'Teacher Ahsan', loginId: 'ahsan@school.com', role: 'teacher');
+      fake.items = const []; // Ahsan has no notifications
+
+      // Unmount previous Navigator so goToPortalHome-style login mounts a fresh TeacherDashboard
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(
+        AppPortalScope(
+          portal: AppPortal.staff,
+          loginBuilder: (_) => const StaffLoginScreen(),
+          homeBuilder: (_) => const TeacherDashboard(),
+          child: MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      expect(fake.registeredDevices.last, (7, 'fake-fcm-token-123'));
+
+      // Stale foreground push for Usman's notification 777 is NOT in Ahsan's inbox -> no alert or leak
+      bridge.foregroundController.add(const IncomingPushMessage(
+        notificationId: 777,
+        title: 'School Grading Staff',
+        body: 'You have a new marks reminder. Open the app to view.',
+      ));
+      await t.pumpAndSettle();
+      expect(shownIds, isEmpty);
+      expect(find.text('Notifications'), findsNothing);
+    });
+
+    testWidgets('tap on a notification belonging to another account does not open or highlight it after login',
+        (t) async {
+      final bridge = _FakePushBridge()..initialNotificationId = 555;
+      pushService.setBridgeForTest(bridge);
+      final shownIds = <int>[];
+      LocalAlerts.instance.onShowForTest = ({required id, required title, required body, urgent = false}) {
+        shownIds.add(id);
+      };
+      fake.userOverride = null; // logged out at tap time
+      await pushService.initializeListeners();
+
+      // Another teacher (Ahsan) logs in; inbox has only Ahsan's notification 99 (NOT 555)
+      fake.userOverride = const AppUser(
+          id: 7, fullName: 'Teacher Ahsan', loginId: 'ahsan@school.com', role: 'teacher');
+      fake.items = [
+        AppNotification(
+          id: 99,
+          type: 'deadline_upcoming',
+          title: 'Result Date in 5 days',
+          message: 'Ahsan own reminder',
+          isUrgent: false,
+          isRead: false,
+          createdAt: DateTime(2026, 12, 9, 0, 15),
+          senderName: null,
+          assignmentId: null,
+        ),
+      ];
+
+      await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));
+      await t.pumpAndSettle();
+
+      expect(find.text('My teaching subjects'), findsOneWidget);
+      expect(find.text('Notifications'), findsNothing);
+      expect(find.byKey(const Key('highlightedNotification_555')), findsNothing);
+      expect(shownIds, [99]);
     });
   });
 }

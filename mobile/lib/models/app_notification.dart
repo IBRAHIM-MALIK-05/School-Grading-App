@@ -58,17 +58,20 @@ String resultDateBannerText(int days, {required bool allSubmitted}) {
 enum NotificationTarget {
   marksEntry, // the marks screen of the subject + class the Class Teacher asked about
   mySubjects, // the teacher home = the list of all my subjects (Result Date reminders)
+  myClass, // the Class Teacher's My Class tracker (read receipts)
 }
 
 class AppNotification {
   static const classTeacherReminder = 'class_teacher_reminder';
+  static const reminderReadReceipt = 'reminder_read_receipt';
 
   final int id;
-  final String type; // class_teacher_reminder / deadline_one_week / deadline_daily / deadline_urgent
+  final String type; // class_teacher_reminder / reminder_read_receipt / deadline_*
   final String title;
   final String message;
   final bool isUrgent;
   final bool isRead;
+  final DateTime? readAt;
   final DateTime createdAt;
   final String? senderName; // null = automatic reminder
   final int? assignmentId;
@@ -80,6 +83,7 @@ class AppNotification {
     required this.message,
     required this.isUrgent,
     required this.isRead,
+    this.readAt,
     required this.createdAt,
     this.senderName,
     this.assignmentId,
@@ -92,31 +96,98 @@ class AppNotification {
         message: json['message'],
         isUrgent: json['isUrgent'] ?? false,
         isRead: json['isRead'] ?? false,
+        readAt: dateFromJson(json['readAt']),
         createdAt: dateFromJson(json['createdAt'])!,
         senderName: json['senderName'],
         assignmentId: json['assignmentId'],
       );
 
   bool get isClassTeacherReminder => type == classTeacherReminder;
+  bool get isReadReceipt => type == reminderReadReceipt;
   bool get isDeadline => type.startsWith('deadline_');
 
-  // A Class Teacher reminder opens its marks screen; everything else (Result Date reminders,
-  // or a reminder whose subject + class was removed) opens the list of my subjects.
-  NotificationTarget get target => isClassTeacherReminder && assignmentId != null
-      ? NotificationTarget.marksEntry
-      : NotificationTarget.mySubjects;
+  // A Class Teacher reminder opens its marks screen; a read receipt opens My Class;
+  // everything else (Result Date reminders or removed subjects) opens My Subjects.
+  NotificationTarget get target {
+    if (isClassTeacherReminder && assignmentId != null) return NotificationTarget.marksEntry;
+    if (isReadReceipt) return NotificationTarget.myClass;
+    return NotificationTarget.mySubjects;
+  }
 
-  AppNotification markedRead() => AppNotification(
+  AppNotification markedRead({DateTime? readAt}) => AppNotification(
         id: id,
         type: type,
         title: title,
         message: message,
         isUrgent: isUrgent,
         isRead: true,
+        readAt: readAt ?? this.readAt,
         createdAt: createdAt,
         senderName: senderName,
         assignmentId: assignmentId,
       );
+}
+
+// Sender-only summary of the latest reminder sent for one assignment (GET /api/notifications/sent).
+class SentReminder {
+  final int notificationId;
+  final int? assignmentId;
+  final int? classId;
+  final String className;
+  final String subjectName;
+  final int recipientUserId;
+  final String recipientName;
+  final DateTime sentAt;
+  final DateTime? readAt;
+  final bool isRead;
+  final String status; // waiting | marked_read | marks_submitted | no_longer_relevant | unknown
+
+  const SentReminder({
+    required this.notificationId,
+    this.assignmentId,
+    this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.recipientUserId,
+    required this.recipientName,
+    required this.sentAt,
+    this.readAt,
+    required this.isRead,
+    required this.status,
+  });
+
+  factory SentReminder.fromJson(Map<String, dynamic> json) => SentReminder(
+        notificationId: json['notificationId'],
+        assignmentId: json['assignmentId'],
+        classId: json['classId'],
+        className: json['className'] ?? '',
+        subjectName: json['subjectName'] ?? '',
+        recipientUserId: json['recipientUserId'] ?? 0,
+        recipientName: json['recipientName'] ?? '',
+        sentAt: dateFromJson(json['sentAt'])!,
+        readAt: dateFromJson(json['readAt']),
+        isRead: json['isRead'] ?? false,
+        status: json['status'] ?? 'unknown',
+      );
+
+  bool get isMarkedRead => status == 'marked_read' && readAt != null;
+  bool get isWaiting => status == 'waiting';
+
+  String get statusText {
+    if (status == 'marked_read' && readAt != null) {
+      return 'Marked read ${formatTimestamp(readAt!.toLocal())}';
+    }
+    switch (status) {
+      case 'waiting':
+        return 'Waiting to be marked read';
+      case 'marks_submitted':
+        return 'Marks submitted — reminder no longer needed';
+      case 'no_longer_relevant':
+        return 'Reminder no longer relevant';
+      default:
+        return 'Cleared (read status unknown)';
+    }
+  }
 }
 
 class NotificationInbox {

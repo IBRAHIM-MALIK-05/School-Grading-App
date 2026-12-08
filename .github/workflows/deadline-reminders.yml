@@ -1,0 +1,33 @@
+# External daily trigger for automatic Result Date reminders.
+# Wakes Azure App Service (Free F1) even when no teacher has the app open, creates due
+# deadline notifications (deduplicated per teacher/day/type in MySQL), and pushes via FCM.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   AZURE_API_BASE_URL   e.g. https://school-grading-api-bcgi.azurewebsites.net/api
+#   CRON_DEADLINE_SECRET matching Cron__DeadlineCheckSecret in Azure App Service settings
+
+name: Daily Deadline Reminders
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # 08:00 Asia/Karachi (UTC+5)
+  workflow_dispatch:
+
+jobs:
+  trigger-deadline-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run deadline check on API (retries handle Azure Free F1 cold start)
+        env:
+          API_BASE_URL: ${{ secrets.AZURE_API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_DEADLINE_SECRET }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing AZURE_API_BASE_URL or CRON_DEADLINE_SECRET repository secret."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-delay 15 --max-time 60 \
+            -X POST "${API_BASE_URL%/}/notifications/run-deadline-check" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
+            -H "Content-Length: 0"

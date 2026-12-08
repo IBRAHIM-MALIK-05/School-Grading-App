@@ -6,26 +6,76 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SchoolGradingApi.entities;
 using SchoolGradingApi.helpers;
 
 namespace SchoolGradingApi.Tests
 {
+    public class FakeFcmPushSender : IFcmPushSender
+    {
+        public FcmPushOutcome NextOutcome { get; set; } = FcmPushOutcome.Sent;
+        public bool ReturnFirstTokenInvalid { get; set; }
+        public Exception? ThrowOnSend { get; set; }
+        public List<(List<string> TokenHashes, FcmPushPayload Payload)> SentCalls { get; } = new();
+
+        public Task<FcmBatchResult> SendAsync(
+            IReadOnlyList<DeviceToken> devices,
+            FcmPushPayload payload,
+            CancellationToken ct = default)
+        {
+            if (devices.Count == 0)
+            {
+                return Task.FromResult(new FcmBatchResult(FcmPushOutcome.NoDevices, 0, 0, new List<string>()));
+            }
+
+            SentCalls.Add((devices.Select(d => d.TokenHash).ToList(), payload));
+
+            if (ThrowOnSend != null)
+            {
+                throw ThrowOnSend;
+            }
+
+            if (NextOutcome == FcmPushOutcome.Failed)
+            {
+                var invalid = ReturnFirstTokenInvalid
+                    ? new List<string> { devices[0].TokenHash }
+                    : new List<string>();
+                return Task.FromResult(new FcmBatchResult(FcmPushOutcome.Failed, 0, devices.Count, invalid));
+            }
+
+            if (NextOutcome == FcmPushOutcome.Disabled)
+            {
+                return Task.FromResult(new FcmBatchResult(FcmPushOutcome.Disabled, 0, 0, new List<string>()));
+            }
+
+            return Task.FromResult(new FcmBatchResult(FcmPushOutcome.Sent, devices.Count, 0, new List<string>()));
+        }
+    }
+
     // The real API in memory, on the test database, with the AI settings a test needs and the
-    // fake Gemini handler instead of the internet.
+    // fake Gemini + fake FCM handlers instead of the internet.
     public class ApiFactory : WebApplicationFactory<Program>
     {
         public const string FakeKey = "test-key-not-a-real-key";
+        public const string DefaultCronSecret = "test-cron-secret-0123456789";
         public FakeGemini Gemini { get; } = new FakeGemini();
+        public FakeFcmPushSender PushSender { get; } = new FakeFcmPushSender();
 
         private readonly bool _externalEnabled;
         private readonly string? _apiKey;
         private readonly int _timeoutSeconds;
+        private readonly string? _cronSecret;
 
-        public ApiFactory(bool externalEnabled = false, string? apiKey = FakeKey, int timeoutSeconds = 15)
+        public ApiFactory(
+            bool externalEnabled = false,
+            string? apiKey = FakeKey,
+            int timeoutSeconds = 15,
+            string? cronSecret = DefaultCronSecret)
         {
             _externalEnabled = externalEnabled;
             _apiKey = apiKey;
             _timeoutSeconds = timeoutSeconds;
+            _cronSecret = cronSecret;
             // Read by Program.cs while the API starts (database + JWT signing key of this test run)
             Environment.SetEnvironmentVariable("ConnectionStrings__DefaultConnection", TestDatabase.ConnectionString);
             Environment.SetEnvironmentVariable("Jwt__Key", "api-tests-only-signing-key-0123456789-abcdefghijklmnop");
@@ -39,10 +89,14 @@ namespace SchoolGradingApi.Tests
                 ["Ai:ExternalEnabled"] = _externalEnabled ? "true" : "false",
                 ["Ai:ApiKey"] = _apiKey ?? "",
                 ["Ai:Model"] = "gemini-3.5-flash-lite",
-                ["Ai:TimeoutSeconds"] = _timeoutSeconds.ToString()
+                ["Ai:TimeoutSeconds"] = _timeoutSeconds.ToString(),
+                ["Cron:DeadlineCheckSecret"] = _cronSecret
             }));
             builder.ConfigureTestServices(services =>
-                services.AddHttpClient<AiReviewService>().ConfigurePrimaryHttpMessageHandler(() => Gemini));
+            {
+                services.AddHttpClient<AiReviewService>().ConfigurePrimaryHttpMessageHandler(() => Gemini);
+                services.AddSingleton<IFcmPushSender>(PushSender);
+            });
         }
 
         // A client logged in as one of the seed users (password 123)

@@ -19,6 +19,13 @@ builder.Services.AddHttpClient<AiReviewService>((services, client) =>
     client.Timeout = TimeSpan.FromSeconds(seconds);
 });
 
+builder.Services.AddHttpClient<IFcmPushSender, FcmPushService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+
+builder.Services.AddSingleton<PasswordResetRateLimiter>();
+
 // Swagger + an "Authorize" button where we paste the JWT token
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>

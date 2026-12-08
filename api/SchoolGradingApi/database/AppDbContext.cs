@@ -22,6 +22,8 @@ namespace SchoolGradingApi.database
         public DbSet<StudentRemoval> StudentRemovals => Set<StudentRemoval>();
         public DbSet<SchoolSettings> SchoolSettings => Set<SchoolSettings>();
         public DbSet<Notification> Notifications => Set<Notification>();
+        public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
+        public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
 
         // DateOnly (a date without a time, e.g. the Result Date) is saved in a MySQL DATE column.
         // Oracle's MySQL provider reads DATE values back as DateTime, so EF converts them here
@@ -305,6 +307,24 @@ namespace SchoolGradingApi.database
                 .Property(e => e.IsRead)
                 .HasDefaultValue(false);
 
+            modelBuilder.Entity<Notification>()
+                .Property(e => e.ReadAt)
+                .HasColumnName("read_at")
+                .HasColumnType("datetime");
+
+            modelBuilder.Entity<Notification>()
+                .Property(e => e.RelatedNotificationId)
+                .HasColumnName("related_notification_id");
+
+            modelBuilder.Entity<Notification>()
+                .Property(e => e.DedupKey)
+                .HasColumnName("dedup_key")
+                .HasMaxLength(120);
+
+            modelBuilder.Entity<Notification>()
+                .HasIndex(e => e.DedupKey)
+                .IsUnique();
+
             // notifications.RecipientUserId -> users.Id (a user removed for ever loses their inbox)
             modelBuilder.Entity<Notification>()
                 .HasOne(e => e.RecipientUser)
@@ -326,9 +346,105 @@ namespace SchoolGradingApi.database
                 .HasForeignKey(e => e.AssignmentId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // notifications.RelatedNotificationId -> notifications.Id (read receipt -> reminder)
+            modelBuilder.Entity<Notification>()
+                .HasOne(e => e.RelatedNotification)
+                .WithMany()
+                .HasForeignKey(e => e.RelatedNotificationId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             // Fast "do I already have today's reminder of this type?" check (deduplication)
             modelBuilder.Entity<Notification>()
                 .HasIndex(e => new { e.RecipientUserId, e.NotificationDate, e.Type });
+
+            // ---------------- device_tokens (FCM Android registration tokens) ----------------
+            modelBuilder.Entity<DeviceToken>().ToTable("device_tokens");
+
+            modelBuilder.Entity<DeviceToken>()
+                .Property(e => e.Token)
+                .HasColumnName("token")
+                .HasColumnType("text")
+                .IsRequired();
+
+            modelBuilder.Entity<DeviceToken>()
+                .Property(e => e.TokenHash)
+                .HasColumnName("token_hash")
+                .HasMaxLength(64)
+                .IsRequired();
+
+            modelBuilder.Entity<DeviceToken>()
+                .HasIndex(e => e.TokenHash)
+                .IsUnique();
+
+            modelBuilder.Entity<DeviceToken>()
+                .Property(e => e.Platform)
+                .HasColumnName("platform")
+                .HasMaxLength(20)
+                .IsRequired();
+
+            modelBuilder.Entity<DeviceToken>()
+                .Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("datetime");
+
+            modelBuilder.Entity<DeviceToken>()
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DeviceToken>()
+                .HasIndex(e => e.UserId);
+
+            // ---------------- password_reset_requests ----------------
+            modelBuilder.Entity<PasswordResetRequest>().ToTable("password_reset_requests");
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .Property(e => e.Status)
+                .HasColumnName("status")
+                .HasMaxLength(20)
+                .IsRequired();
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .Property(e => e.PendingKey)
+                .HasColumnName("pending_key")
+                .HasMaxLength(40);
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .HasIndex(e => e.PendingKey)
+                .IsUnique();
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .Property(e => e.RequestedAt)
+                .HasColumnName("requested_at")
+                .HasColumnType("datetime");
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .Property(e => e.HandledAt)
+                .HasColumnName("handled_at")
+                .HasColumnType("datetime");
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .Property(e => e.HandledByAdminId)
+                .HasColumnName("handled_by_admin_id");
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .HasOne(e => e.HandledByAdmin)
+                .WithMany()
+                .HasForeignKey(e => e.HandledByAdminId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .HasIndex(e => new { e.Status, e.RequestedAt });
+
+            modelBuilder.Entity<PasswordResetRequest>()
+                .HasIndex(e => new { e.UserId, e.RequestedAt });
 
             // ---------------- demo data ----------------
             SeedData.Add(modelBuilder);

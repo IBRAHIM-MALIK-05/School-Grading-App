@@ -38,9 +38,25 @@ try {
 }
 
 $webBuildDir = Join-Path $mobileDir 'build\web_admin'
+$adminIconDir = Join-Path $mobileDir 'assets\icon\admin'
 $packageDir = Join-Path $OutputRoot 'SchoolGradingAdmin-web'
 $packageWebDir = Join-Path $packageDir 'web'
 $zipPath = Join-Path $OutputRoot 'SchoolGradingAdmin-web.zip'
+
+$requiredAdminIcons = @(
+  'school_grading_admin.ico',
+  'school_grading_admin_favicon_32.png',
+  'school_grading_admin_192.png',
+  'school_grading_admin_512.png',
+  'school_grading_admin_maskable_192.png',
+  'school_grading_admin_maskable_512.png'
+)
+foreach ($iconFile in $requiredAdminIcons) {
+  $iconFull = Join-Path $adminIconDir $iconFile
+  if (-not (Test-Path $iconFull -PathType Leaf)) {
+    throw "Missing tracked Admin icon asset: $iconFull"
+  }
+}
 
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 if (Test-Path $packageDir) {
@@ -50,7 +66,22 @@ New-Item -ItemType Directory -Force -Path $packageWebDir | Out-Null
 
 Copy-Item -Path (Join-Path $webBuildDir '*') -Destination $packageWebDir -Recurse -Force
 
-# Update page title and web app manifest identity to School Grading Admin.
+# Install distinct School Grading Admin icon assets (shortcut .ico, browser favicons, PWA icons).
+$packageShortcutIco = Join-Path $packageDir 'SchoolGradingAdmin.ico'
+$packageFaviconIco = Join-Path $packageWebDir 'favicon.ico'
+$packageFaviconPng = Join-Path $packageWebDir 'favicon.png'
+$packageIconsDir = Join-Path $packageWebDir 'icons'
+New-Item -ItemType Directory -Force -Path $packageIconsDir | Out-Null
+
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin.ico') -Destination $packageShortcutIco -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin.ico') -Destination $packageFaviconIco -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin_favicon_32.png') -Destination $packageFaviconPng -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin_192.png') -Destination (Join-Path $packageIconsDir 'Icon-192.png') -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin_512.png') -Destination (Join-Path $packageIconsDir 'Icon-512.png') -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin_maskable_192.png') -Destination (Join-Path $packageIconsDir 'Icon-maskable-192.png') -Force
+Copy-Item -Path (Join-Path $adminIconDir 'school_grading_admin_maskable_512.png') -Destination (Join-Path $packageIconsDir 'Icon-maskable-512.png') -Force
+
+# Update page title, favicon links, and web app manifest identity to School Grading Admin.
 $indexHtmlPath = Join-Path $packageWebDir 'index.html'
 $indexHtml = [System.IO.File]::ReadAllText($indexHtmlPath, [System.Text.Encoding]::UTF8)
 $indexHtml = [regex]::Replace($indexHtml, '<title>.*?</title>', '<title>School Grading Admin</title>')
@@ -58,6 +89,11 @@ $indexHtml = [regex]::Replace(
   $indexHtml,
   '<meta name="apple-mobile-web-app-title" content="[^"]*">',
   '<meta name="apple-mobile-web-app-title" content="School Grading Admin">'
+)
+$indexHtml = [regex]::Replace(
+  $indexHtml,
+  '<link rel="icon"[^>]*>',
+  "<link rel=`"icon`" href=`"favicon.ico`" sizes=`"any`"/>`n  <link rel=`"icon`" type=`"image/png`" sizes=`"32x32`" href=`"favicon.png`"/>"
 )
 [System.IO.File]::WriteAllText($indexHtmlPath, $indexHtml, [System.Text.UTF8Encoding]::new($false))
 
@@ -67,6 +103,8 @@ if (Test-Path $manifestPath) {
   $manifestObj = $manifestRaw | ConvertFrom-Json
   $manifestObj.name = 'School Grading Admin'
   $manifestObj.short_name = 'School Grading Admin'
+  $manifestObj.background_color = '#142D4E'
+  $manifestObj.theme_color = '#142D4E'
   $manifestOut = $manifestObj | ConvertTo-Json -Depth 10
   [System.IO.File]::WriteAllText($manifestPath, $manifestOut, [System.Text.UTF8Encoding]::new($false))
 }
@@ -166,32 +204,36 @@ try {
     if (-not $task.IsCompleted) { break }
 
     $ctx = $task.GetAwaiter().GetResult()
-    $reqPath = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
-    $rel = $reqPath.Replace('/', '\')
-    $fullPath = if ([string]::IsNullOrEmpty($rel)) {
-      Join-Path $webRoot 'index.html'
-    } else {
-      [System.IO.Path]::GetFullPath((Join-Path $webRoot $rel))
-    }
-
-    if (-not $fullPath.StartsWith($webRoot, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $fullPath -PathType Leaf)) {
-      if ($rel -match '\.[^\\]+$') {
-        $ctx.Response.StatusCode = 404
-        $ctx.Response.Close()
-        continue
+    try {
+      $reqPath = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath.TrimStart('/'))
+      $rel = $reqPath.Replace('/', '\')
+      $fullPath = if ([string]::IsNullOrEmpty($rel)) {
+        Join-Path $webRoot 'index.html'
+      } else {
+        [System.IO.Path]::GetFullPath((Join-Path $webRoot $rel))
       }
-      $fullPath = Join-Path $webRoot 'index.html'
-    }
 
-    $ext = [System.IO.Path]::GetExtension($fullPath).ToLowerInvariant()
-    $ctx.Response.ContentType = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { 'application/octet-stream' }
-    $ctx.Response.Headers['Cache-Control'] = 'no-cache'
-    $bytes = [System.IO.File]::ReadAllBytes($fullPath)
-    $ctx.Response.ContentLength64 = $bytes.Length
-    if ($ctx.Request.HttpMethod -ne 'HEAD') {
-      $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+      if (-not $fullPath.StartsWith($webRoot, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path $fullPath -PathType Leaf)) {
+        if ($rel -match '\.[^\\]+$') {
+          $ctx.Response.StatusCode = 404
+          continue
+        }
+        $fullPath = Join-Path $webRoot 'index.html'
+      }
+
+      $ext = [System.IO.Path]::GetExtension($fullPath).ToLowerInvariant()
+      $ctx.Response.ContentType = if ($mimeTypes.ContainsKey($ext)) { $mimeTypes[$ext] } else { 'application/octet-stream' }
+      $ctx.Response.Headers['Cache-Control'] = 'no-cache'
+      $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+      $ctx.Response.ContentLength64 = $bytes.Length
+      if ($ctx.Request.HttpMethod -ne 'HEAD') {
+        $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+      }
+    } catch [System.Net.HttpListenerException], [System.IO.IOException], [System.ObjectDisposedException] {
+      # Browser canceled an in-flight request (e.g. favicon prefetch); keep server alive.
+    } finally {
+      try { $ctx.Response.Close() } catch {}
     }
-    $ctx.Response.OutputStream.Close()
   }
 } finally {
   if ($listener.IsListening) { $listener.Stop() }
@@ -220,15 +262,20 @@ $target = Join-Path $PSScriptRoot 'Launch-SchoolGradingAdmin.bat'
 if (-not (Test-Path $target)) {
   throw "Launcher not found: $target"
 }
+$iconPath = Join-Path $PSScriptRoot 'SchoolGradingAdmin.ico'
+if (-not (Test-Path $iconPath)) {
+  throw "Admin shortcut icon not found: $iconPath"
+}
 
 $wsh = New-Object -ComObject WScript.Shell
 $sc = $wsh.CreateShortcut($OutputPath)
 $sc.TargetPath = $target
 $sc.WorkingDirectory = $PSScriptRoot
+$sc.IconLocation = "$iconPath,0"
 $sc.Description = 'School Grading Admin Dashboard'
 $sc.WindowStyle = 7
 $sc.Save()
-Write-Output "Created shortcut: $OutputPath -> $target"
+Write-Output "Created shortcut: $OutputPath -> $target (icon: $iconPath)"
 '@
 
 $readmeTxt = @'
@@ -238,7 +285,7 @@ School Grading Admin Dashboard — School PC Setup
 1. Extract this entire ZIP folder to a permanent location on the school PC
    (for example: C:\SchoolGradingAdmin\).
    Do NOT copy only one file — keep web\, Launch-SchoolGradingAdmin.ps1,
-   and Launch-SchoolGradingAdmin.bat together in the same folder.
+   Launch-SchoolGradingAdmin.bat, and SchoolGradingAdmin.ico together in the same folder.
 
 2. Create the Desktop shortcut:
    Right-click Create-DesktopShortcut.ps1 -> "Run with PowerShell"
@@ -305,6 +352,18 @@ foreach ($staffMarker in @('Teacher Dashboard', 'Vice Principal Dashboard', 'Cla
   }
 }
 
+foreach ($requiredOut in @(
+  $packageShortcutIco,
+  $packageFaviconIco,
+  $packageFaviconPng,
+  (Join-Path $packageIconsDir 'Icon-192.png'),
+  (Join-Path $packageIconsDir 'Icon-512.png')
+)) {
+  if (-not (Test-Path $requiredOut -PathType Leaf) -or (Get-Item $requiredOut).Length -le 0) {
+    throw "Audit failed: missing or empty Admin icon asset in package: $requiredOut"
+  }
+}
+
 if (Test-Path $zipPath) {
   Remove-Item -Force $zipPath
 }
@@ -313,4 +372,4 @@ Compress-Archive -Path $packageDir -DestinationPath $zipPath -CompressionLevel O
 $zipInfo = Get-Item $zipPath
 Write-Host "Packaged Admin web folder: $packageDir"
 Write-Host ("Packaged Admin ZIP: {0} ({1:N2} MB)" -f $zipInfo.FullName, ($zipInfo.Length / 1MB))
-Write-Host "Bundle hygiene audit: PASS (API_BASE_URL=$ApiBaseUrl, 0 forbidden files, 0 staff dashboard markers)"
+Write-Host "Bundle hygiene audit: PASS (API_BASE_URL=$ApiBaseUrl, Admin icons packaged, 0 forbidden files, 0 staff dashboard markers)"

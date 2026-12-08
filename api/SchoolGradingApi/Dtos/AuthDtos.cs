@@ -78,4 +78,30 @@ namespace SchoolGradingApi.Dtos
         public string TemporaryPassword { get; set; } = "";
         public string? ContactEmail { get; set; }
     }
+
+    // POST /api/auth/password-reset-requests (Staff forgot password)
+    public class RequestPasswordResetDto
+    {
+        public string LoginId { get; set; } = "";
+    }
+
+    // POST /api/auth/password-reset-requests/{id}/reset (Admin confirms identity before reset)
+    public class ResolvePasswordResetDto
+    {
+        public bool VerifiedIdentity { get; set; }
+    }
+
+    // GET /api/auth/password-reset-requests (Admin dashboard list item)
+    public class PasswordResetRequestDto
+    {
+        public int Id { get; set; }
+        public int UserId { get; set; }
+        public string FullName { get; set; } = "";
+        public string LoginId { get; set; } = "";
+        public string Role { get; set; } = "";
+        public string? ClassTeacherOfClassName { get; set; }
+        public string? ContactEmail { get; set; }
+        public DateTime RequestedAt { get; set; }
+        public string Status { get; set; } = "pending";
+    }
 }

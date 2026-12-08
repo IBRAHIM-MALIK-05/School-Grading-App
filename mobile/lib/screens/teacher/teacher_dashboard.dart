@@ -3,12 +3,15 @@
 // this teacher must upload marks for, each with a live status chip.
 // Also the Notification Bell (checked every 30 s) and the Result Date banner.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/app_notification.dart';
 import '../../models/assignment.dart';
 import '../../services/current_service.dart';
+import '../../services/local_alerts.dart';
 import '../../services/notification_center.dart';
+import '../../services/push_service.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
@@ -27,6 +30,13 @@ class TeacherDashboard extends StatefulWidget {
 
 class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBindingObserver {
   late Future<List<TeacherAssignment>> _future;
+  ScaffoldMessengerState? _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
 
   @override
   void initState() {
@@ -34,8 +44,19 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
     _future = dataService.getMyAssignments();
     // Notification Bell: check now (login), then every 30 seconds
     notificationCenter.onNew = _showNewNotifications;
+    pushService.onOpenNotification = _openNotificationById;
     notificationCenter.start();
+    final pendingId = pushService.peekPendingNotificationId();
+    if (pendingId != null) {
+      notificationCenter.markAlerted(pendingId);
+    }
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pendingId = pushService.takePendingNotificationId();
+      if (pendingId != null && mounted) {
+        _openNotificationById(pendingId);
+      }
+    });
   }
 
   @override
@@ -43,14 +64,29 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
     // Leaving the teacher home (logout): stop the 30-second timer
     WidgetsBinding.instance.removeObserver(this);
     if (notificationCenter.onNew == _showNewNotifications) notificationCenter.onNew = null;
+    if (pushService.onOpenNotification == _openNotificationById) {
+      pushService.onOpenNotification = null;
+    }
     notificationCenter.stop();
+    _messenger?.clearSnackBars();
     super.dispose();
   }
 
-  // The app / browser tab is opened again -> check for notifications at once
+  // Pause 30-second inbox polling in background; resume & refresh without duplicate
+  // local pop-ups when returning to the app on Android.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) notificationCenter.refresh();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      notificationCenter.pausePolling();
+    } else if (state == AppLifecycleState.resumed) {
+      LocalAlerts.instance.enableIfAlreadyAllowed();
+      pushService.syncForCurrentUser();
+      notificationCenter.resumePolling(
+        suppressLocalPopup: !kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            pushService.isPushBridgeActive,
+      );
+    }
   }
 
   Future<void> _reload() async {
@@ -63,9 +99,28 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
 
   // Back from the Notifications screen (e.g. after "My subjects" or a marks screen opened
   // from a reminder): reload, because statuses may have changed
-  Future<void> _openNotifications() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+  Future<void> _openNotifications({int? highlightId}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NotificationsScreen(highlightNotificationId: highlightId)),
+    );
     if (mounted) _reload();
+  }
+
+  void _openNotificationById(int? notificationId) {
+    if (!mounted || notificationId == null) return;
+    _openNotificationIfOwned(notificationId);
+  }
+
+  /// Confirms [notificationId] belongs to the currently logged-in teacher via
+  /// the authenticated inbox before opening or highlighting it.
+  Future<void> _openNotificationIfOwned(int notificationId) async {
+    await notificationCenter.refresh();
+    if (!mounted) return;
+    final owned = notificationCenter.inbox.items.any((n) => n.id == notificationId);
+    if (!owned) return;
+    notificationCenter.markAlerted(notificationId);
+    await _openNotifications(highlightId: notificationId);
   }
 
   // In-app message for new notifications (works even if pop-up alerts are blocked)

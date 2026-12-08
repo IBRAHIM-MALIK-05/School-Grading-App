@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/main.dart';
 import 'package:school_grading_app/main_admin.dart';
+import 'package:school_grading_app/models/account.dart';
 import 'package:school_grading_app/models/app_notification.dart';
 import 'package:school_grading_app/models/app_user.dart';
 import 'package:school_grading_app/models/assignment.dart';
@@ -139,6 +140,9 @@ class _FakePortalService implements DataService {
 
   @override
   Future<List<AppUser>> getUsers() async => const [_adminUser, _vpUser, _teacherUser];
+
+  @override
+  Future<List<PasswordResetRequestItem>> getPasswordResetRequests() async => const [];
 
   @override
   Future<SchoolOverview> getOverview() async => const SchoolOverview(

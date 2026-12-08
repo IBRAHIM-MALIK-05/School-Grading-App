@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../models/app_notification.dart';
 import '../../models/class_tracker.dart';
 import '../../models/submission_state.dart';
 import '../../services/current_service.dart';
@@ -39,6 +40,8 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
   bool _loading = false; // the latest load has not answered yet
   int _asked = 0; // number of the latest load: an older answer that arrives late is ignored
   bool _isPublishing = false;
+  bool _isNotifying = false;
+  Map<int, SentReminder> _sentByAssignment = {};
 
   @override
   void initState() {
@@ -66,9 +69,20 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
     setState(() => _loading = true);
     try {
       final tracker = await dataService.getClassTracker(widget.classId);
+      final sent = <int, SentReminder>{};
+      if (widget.isClassTeacher) {
+        try {
+          for (final r in await dataService.getSentReminders(classId: widget.classId)) {
+            if (r.assignmentId != null) sent[r.assignmentId!] = r;
+          }
+        } catch (_) {
+          // Graceful fallback if talking to an older API or fake service without sent receipts
+        }
+      }
       if (!mounted || number != _asked) return;
       setState(() {
         _tracker = tracker;
+        _sentByAssignment = sent;
         _updatedAt = DateTime.now();
         _loadError = null;
         _refreshFailed = false;
@@ -263,10 +277,12 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
 
   // Class Teacher -> one subject teacher: "please submit your marks"
   Future<void> _notify(ClassTracker tracker, SubjectStatus s) async {
-    final noteController = TextEditingController();
+    if (_isNotifying) return;
+    var note = '';
+    var closed = false;
     final send = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('Notify ${s.teacherName}?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -277,9 +293,9 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
                 '(${s.enteredCount}/${s.studentCount} entered, not submitted).'),
             const SizedBox(height: 12),
             TextField(
-              controller: noteController,
               maxLength: 200,
               maxLines: 2,
+              onChanged: (v) => note = v,
               decoration: const InputDecoration(
                 labelText: 'Short note (optional)',
                 hintText: 'e.g. Please submit by Friday.',
@@ -289,24 +305,41 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              if (closed) return;
+              closed = true;
+              Navigator.pop(dialogContext, false);
+            },
+            child: const Text('Cancel'),
+          ),
           FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () {
+              if (closed) return;
+              closed = true;
+              Navigator.pop(dialogContext, true);
+            },
             icon: const Icon(Icons.send, size: 18),
             label: const Text('Send reminder'),
           ),
         ],
       ),
     );
-    final note = noteController.text.trim();
-    noteController.dispose();
+    final cleanNote = note.trim();
     if (send != true || !mounted) return;
 
+    setState(() => _isNotifying = true);
     try {
-      final message = await dataService.sendReminder(s.assignmentId, note.isEmpty ? null : note);
-      if (mounted) showMessage(context, message); // "Reminder sent to Teacher Usman for Physics."
+      final message =
+          await dataService.sendReminder(s.assignmentId, cleanNote.isEmpty ? null : cleanNote);
+      if (mounted) {
+        showMessage(context, message); // "Reminder sent to Teacher Usman for Physics."
+        _reload();
+      }
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _isNotifying = false);
     }
   }
 
@@ -314,6 +347,7 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
 
   // One compact line per subject
   Widget _subjectRow(ClassTracker tracker, SubjectStatus s) {
+    final receipt = widget.isClassTeacher ? _sentByAssignment[s.assignmentId] : null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
@@ -332,6 +366,34 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
                     Text('•  ${s.enteredCount}/${s.studentCount} marks entered', style: _muted),
                   ],
                 ),
+                if (receipt != null) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        receipt.isMarkedRead
+                            ? Icons.mark_email_read_outlined
+                            : receipt.isWaiting
+                                ? Icons.schedule_send_outlined
+                                : Icons.info_outline,
+                        size: 14,
+                        color: receipt.isMarkedRead ? AppColors.success : AppColors.muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          receipt.statusText,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: receipt.isMarkedRead ? FontWeight.w600 : FontWeight.normal,
+                            color: receipt.isMarkedRead ? AppColors.success : AppColors.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -341,7 +403,7 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
               StatusChip.classTeacherView(s.state),
               if (_canNotify(s))
                 TextButton.icon(
-                  onPressed: () => _notify(tracker, s),
+                  onPressed: _isNotifying ? null : () => _notify(tracker, s),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),

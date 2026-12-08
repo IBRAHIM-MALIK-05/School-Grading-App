@@ -23,9 +23,36 @@ class LocalAlerts {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   bool _enabled = false;
+  bool _denied = false;
+
+  /// Invoked when the user taps a local alert notification.
+  void Function(int? notificationId)? onTap;
+
+  @visibleForTesting
+  void Function({required int id, required String title, required String body, bool urgent})?
+      onShowForTest;
+
+  @visibleForTesting
+  bool? permissionOverrideForTest;
+
+  @visibleForTesting
+  Future<Set<int>> Function()? activeIdsOverrideForTest;
+
+  /// Matches the server FCM HTTP v1 Android notification tag (`FcmPushService.cs`).
+  static const String androidTagPrefix = 'notif_';
+
+  /// Returns the Android notification tag shared by FCM and local pop-ups for [notificationId].
+  static String androidTagFor(int notificationId) => '$androidTagPrefix$notificationId';
+
+  /// Extracts a positive notification ID from an FCM/local Android [tag].
+  static int? parseAndroidNotificationId(String? tag) {
+    if (tag == null || !tag.startsWith(androidTagPrefix)) return null;
+    final id = int.tryParse(tag.substring(androidTagPrefix.length).trim());
+    return (id != null && id > 0) ? id : null;
+  }
 
   static const _settings = InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    android: AndroidInitializationSettings('@drawable/ic_stat_notification'),
     // false = do not ask at start-up; we ask when the teacher presses "Enable"
     iOS: DarwinInitializationSettings(
         requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
@@ -51,6 +78,7 @@ class LocalAlerts {
   AlertStatus get status {
     if (!isSupported) return AlertStatus.unsupported;
     if (_enabled) return AlertStatus.on;
+    if (_denied) return AlertStatus.blocked;
     if (kIsWeb) {
       try {
         if (_web?.permissionStatus == WebNotificationPermission.denied) return AlertStatus.blocked;
@@ -63,23 +91,75 @@ class LocalAlerts {
 
   Future<bool> _initialize() async {
     if (_initialized) return true;
-    _initialized = await _plugin.initialize(settings: _settings) ?? false;
+    _initialized = await _plugin.initialize(
+          settings: _settings,
+          onDidReceiveNotificationResponse: (details) {
+            final id = int.tryParse(details.payload ?? '');
+            onTap?.call(id);
+          },
+        ) ??
+        false;
+    if (_initialized && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel(
+            'marks_reminders',
+            'Marks reminders',
+            description: 'Class Teacher reminders and Result Date alerts',
+            importance: Importance.high,
+          ));
+    }
     return _initialized;
+  }
+
+  // At startup on Android: create notification channel, sync OS permission state,
+  // and capture a launch tap from a local alert if the app started from one.
+  Future<void> ensureInitializedForAndroid() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _initialize();
+      await _syncAndroidPermissionState();
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        final id = int.tryParse(launch?.notificationResponse?.payload ?? '');
+        if (id != null) {
+          onTap?.call(id);
+        }
+      }
+    } catch (_) {
+      // Never block startup if notification initialization fails.
+    }
+  }
+
+  Future<void> _syncAndroidPermissionState() async {
+    final android =
+        _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final allowed = await android?.areNotificationsEnabled() ?? false;
+    _enabled = allowed && _initialized;
+    if (_enabled) _denied = false;
+  }
+
+  /// Marks pop-up alerts as blocked when the Android runtime permission prompt
+  /// is denied at login, leaving the in-app inbox functional.
+  void markBlockedFromPush() {
+    if (!_enabled) {
+      _denied = true;
+    }
   }
 
   // At login: switch alerts on WITHOUT asking, if the browser / phone already allowed them.
   Future<void> enableIfAlreadyAllowed() async {
-    if (!isSupported || _enabled) return;
+    if (!isSupported) return;
     try {
       if (kIsWeb) {
+        if (_enabled) return;
         if (_web?.permissionStatus == WebNotificationPermission.granted) {
           _enabled = await _initialize();
+          if (_enabled) _denied = false;
         }
       } else if (defaultTargetPlatform == TargetPlatform.android) {
         await _initialize();
-        final android =
-            _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-        _enabled = await android?.areNotificationsEnabled() ?? false;
+        await _syncAndroidPermissionState();
       }
     } catch (_) {
       _enabled = false; // the in-app bell still works
@@ -89,6 +169,12 @@ class LocalAlerts {
   // Called ONLY from the "Enable ... Alerts" button (a real user click).
   // Returns true when pop-ups are now allowed.
   Future<bool> enable() async {
+    if (permissionOverrideForTest != null) {
+      final allowed = permissionOverrideForTest!;
+      _enabled = allowed;
+      _denied = !allowed;
+      return allowed;
+    }
     if (!isSupported) return false;
     try {
       if (kIsWeb) {
@@ -115,6 +201,7 @@ class LocalAlerts {
               false;
         }
         _enabled = allowed && _initialized;
+        _denied = !allowed;
       }
     } catch (_) {
       _enabled = false;
@@ -122,14 +209,50 @@ class LocalAlerts {
     return _enabled;
   }
 
+  /// Returns notification IDs currently displayed by Android (via FCM or local alerts).
+  Future<Set<int>> getActiveNotificationIds() async {
+    if (activeIdsOverrideForTest != null) {
+      return await activeIdsOverrideForTest!();
+    }
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return const {};
+    try {
+      final active = await _plugin.getActiveNotifications();
+      final ids = <int>{};
+      for (final n in active) {
+        final fromTag = parseAndroidNotificationId(n.tag);
+        if (fromTag != null) {
+          ids.add(fromTag);
+        } else if (n.tag == null && (n.id ?? 0) > 0) {
+          ids.add(n.id!);
+        }
+      }
+      return ids;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Clears displayed local alerts for this app (best-effort on logout).
+  Future<void> cancelAll() async {
+    if (kIsWeb) return;
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {
+      // Never block logout if notifications cannot be cleared.
+    }
+  }
+
   // Shows ONE pop-up straight away (never scheduled). Does nothing if alerts are off.
   Future<void> show({required int id, required String title, required String body, bool urgent = false}) async {
+    onShowForTest?.call(id: id, title: title, body: body, urgent: urgent);
     if (!_enabled) return;
+    final useAndroidFcmSlot = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     try {
       await _plugin.show(
-        id: id,
+        id: useAndroidFcmSlot ? 0 : id,
         title: title,
         body: body,
+        payload: '$id',
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'marks_reminders',
@@ -137,6 +260,7 @@ class LocalAlerts {
             channelDescription: 'Class Teacher reminders and Result Date alerts',
             importance: urgent ? Importance.max : Importance.high,
             priority: Priority.high,
+            tag: useAndroidFcmSlot ? androidTagFor(id) : null,
           ),
           iOS: const DarwinNotificationDetails(),
           macOS: const DarwinNotificationDetails(),

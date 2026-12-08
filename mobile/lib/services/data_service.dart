@@ -24,7 +24,11 @@ abstract class DataService {
   Future<AppUser> login(String loginId, String password, {String? portal}); // POST /api/auth/login
   Future<void> changePassword(String currentPassword, String newPassword); // POST /api/auth/change-password
   Future<Credentials> register(NewAccountRequest request); // POST /api/auth/register (Admin)
-  Future<Credentials> resetPassword(int userId); // POST /api/auth/reset-password/{userId} (Admin)
+  Future<Credentials> resetPassword(int userId, {required bool verifiedIdentity}); // POST /api/auth/reset-password/{userId} (Admin)
+  Future<String> requestPasswordReset(String loginId); // POST /api/auth/password-reset-requests (Public)
+  Future<List<PasswordResetRequestItem>> getPasswordResetRequests(); // GET /api/auth/password-reset-requests (Admin)
+  Future<void> rejectPasswordResetRequest(int requestId); // POST /api/auth/password-reset-requests/{id}/reject (Admin)
+  Future<Credentials> resolvePasswordResetRequest(int requestId, {required bool verifiedIdentity}); // POST /api/auth/password-reset-requests/{id}/reset (Admin)
   void logout(); // forget the token (no API call needed)
 
   // ---------- Users ----------
@@ -77,8 +81,11 @@ abstract class DataService {
   // saw: if another session renamed it meanwhile, ExamChangedException (409) and nothing changes.
   Future<ResultDateInfo> setExamName(String examName, {required String expectedExamName});
   Future<NotificationInbox> getNotifications(); // GET /api/notifications (+ automatic deadline check)
+  Future<List<SentReminder>> getSentReminders({int? classId}); // GET /api/notifications/sent (Class Teacher)
   // Returns the server's message, e.g. "Reminder sent to Teacher Usman for Physics."
   Future<String> sendReminder(int assignmentId, String? note); // POST /api/notifications/remind (Class Teacher)
   Future<void> markNotificationRead(int notificationId); // PUT /api/notifications/{id}/read
   Future<void> markAllNotificationsRead(); // PUT /api/notifications/read-all
+  Future<void> registerDeviceToken(String token, {String platform = 'android'}); // POST /api/notifications/devices
+  Future<void> unregisterDeviceToken(String token); // DELETE /api/notifications/devices
 }

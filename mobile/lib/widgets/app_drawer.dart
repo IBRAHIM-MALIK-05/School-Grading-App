@@ -13,6 +13,7 @@ import '../screens/shared/class_tracker_screen.dart';
 import '../screens/shared/manage_students_screen.dart';
 import '../services/current_service.dart';
 import '../services/notification_center.dart';
+import '../services/push_service.dart';
 import 'app_theme.dart';
 
 class AppDrawer extends StatelessWidget {
@@ -29,10 +30,14 @@ class AppDrawer extends StatelessWidget {
     onReturn?.call();
   }
 
-  void _logout(BuildContext context) {
+  Future<void> _logout(BuildContext context) async {
+    await pushService.unregisterBeforeLogout();
     notificationCenter.stop(); // no more polling for notifications
     dataService.logout();
-    goToPortalLogin(context);
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+      goToPortalLogin(context);
+    }
   }
 
   @override

@@ -134,6 +134,46 @@ namespace SchoolGradingApi.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolGradingApi.entities.DeviceToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("device_tokens", (string)null);
+                });
+
             modelBuilder.Entity("SchoolGradingApi.entities.Mark", b =>
                 {
                     b.Property<int>("Id")
@@ -604,6 +644,11 @@ namespace SchoolGradingApi.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("DedupKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasColumnName("dedup_key");
+
                     b.Property<bool>("IsRead")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
@@ -620,8 +665,16 @@ namespace SchoolGradingApi.Migrations
                     b.Property<DateTime>("NotificationDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("read_at");
+
                     b.Property<int>("RecipientUserId")
                         .HasColumnType("int");
+
+                    b.Property<int?>("RelatedNotificationId")
+                        .HasColumnType("int")
+                        .HasColumnName("related_notification_id");
 
                     b.Property<int?>("SenderUserId")
                         .HasColumnType("int");
@@ -640,11 +693,62 @@ namespace SchoolGradingApi.Migrations
 
                     b.HasIndex("AssignmentId");
 
+                    b.HasIndex("DedupKey")
+                        .IsUnique();
+
+                    b.HasIndex("RelatedNotificationId");
+
                     b.HasIndex("SenderUserId");
 
                     b.HasIndex("RecipientUserId", "NotificationDate", "Type");
 
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolGradingApi.entities.PasswordResetRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("HandledAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("handled_at");
+
+                    b.Property<int?>("HandledByAdminId")
+                        .HasColumnType("int")
+                        .HasColumnName("handled_by_admin_id");
+
+                    b.Property<string>("PendingKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasColumnName("pending_key");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HandledByAdminId");
+
+                    b.HasIndex("PendingKey")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "RequestedAt");
+
+                    b.HasIndex("UserId", "RequestedAt");
+
+                    b.ToTable("password_reset_requests", (string)null);
                 });
 
             modelBuilder.Entity("SchoolGradingApi.entities.SchoolClass", b =>
@@ -1321,6 +1425,17 @@ namespace SchoolGradingApi.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolGradingApi.entities.DeviceToken", b =>
+                {
+                    b.HasOne("SchoolGradingApi.entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SchoolGradingApi.entities.Mark", b =>
                 {
                     b.HasOne("SchoolGradingApi.entities.AppUser", "EnteredBy")
@@ -1361,6 +1476,11 @@ namespace SchoolGradingApi.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SchoolGradingApi.entities.Notification", "RelatedNotification")
+                        .WithMany()
+                        .HasForeignKey("RelatedNotificationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SchoolGradingApi.entities.AppUser", "SenderUser")
                         .WithMany()
                         .HasForeignKey("SenderUserId")
@@ -1370,7 +1490,27 @@ namespace SchoolGradingApi.Migrations
 
                     b.Navigation("RecipientUser");
 
+                    b.Navigation("RelatedNotification");
+
                     b.Navigation("SenderUser");
+                });
+
+            modelBuilder.Entity("SchoolGradingApi.entities.PasswordResetRequest", b =>
+                {
+                    b.HasOne("SchoolGradingApi.entities.AppUser", "HandledByAdmin")
+                        .WithMany()
+                        .HasForeignKey("HandledByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolGradingApi.entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("HandledByAdmin");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SchoolGradingApi.entities.SchoolClass", b =>

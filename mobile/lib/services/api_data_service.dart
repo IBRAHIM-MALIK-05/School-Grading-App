@@ -132,8 +132,40 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Credentials> resetPassword(int userId) async {
-    final data = await _request('POST', '/auth/reset-password/$userId');
+  Future<Credentials> resetPassword(int userId, {required bool verifiedIdentity}) async {
+    final data = await _request('POST', '/auth/reset-password/$userId',
+        body: {'verifiedIdentity': verifiedIdentity});
+    return Credentials.fromJson(data);
+  }
+
+  @override
+  Future<String> requestPasswordReset(String loginId) async {
+    final data = await _request('POST', '/auth/password-reset-requests',
+        body: {'loginId': loginId});
+    return (data is Map && data['message'] is String)
+        ? data['message'] as String
+        : 'If this account exists, your request has been sent to the school Admin.';
+  }
+
+  @override
+  Future<List<PasswordResetRequestItem>> getPasswordResetRequests() async {
+    final data = await _request('GET', '/auth/password-reset-requests');
+    return listFromJson(data, PasswordResetRequestItem.fromJson);
+  }
+
+  @override
+  Future<void> rejectPasswordResetRequest(int requestId) async {
+    await _request('POST', '/auth/password-reset-requests/$requestId/reject');
+  }
+
+  @override
+  Future<Credentials> resolvePasswordResetRequest(int requestId,
+      {required bool verifiedIdentity}) async {
+    final data = await _request(
+      'POST',
+      '/auth/password-reset-requests/$requestId/reset',
+      body: {'verifiedIdentity': verifiedIdentity},
+    );
     return Credentials.fromJson(data);
   }
 
@@ -255,6 +287,13 @@ class ApiDataService implements DataService {
   }
 
   @override
+  Future<List<SentReminder>> getSentReminders({int? classId}) async {
+    final query = classId == null ? '' : '?classId=$classId';
+    final data = await _request('GET', '/notifications/sent$query');
+    return listFromJson(data, SentReminder.fromJson);
+  }
+
+  @override
   Future<String> sendReminder(int assignmentId, String? note) async {
     final data = await _request('POST', '/notifications/remind',
         body: {'assignmentId': assignmentId, 'message': ?note});
@@ -269,6 +308,16 @@ class ApiDataService implements DataService {
   @override
   Future<void> markAllNotificationsRead() async {
     await _request('PUT', '/notifications/read-all');
+  }
+
+  @override
+  Future<void> registerDeviceToken(String token, {String platform = 'android'}) async {
+    await _request('POST', '/notifications/devices', body: {'token': token, 'platform': platform});
+  }
+
+  @override
+  Future<void> unregisterDeviceToken(String token) async {
+    await _request('DELETE', '/notifications/devices', body: {'token': token, 'platform': 'android'});
   }
 
   @override

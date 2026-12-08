@@ -16,6 +16,15 @@ class AdminLoginScreen extends StatelessWidget {
     return PortalLoginForm(
       portal: AppPortal.admin,
       headerIcon: Icons.admin_panel_settings,
+      headerWidget: Center(
+        child: Image.asset(
+          'assets/icon/admin/school_grading_admin_192.png',
+          key: const Key('adminBrandLogo'),
+          width: 92,
+          height: 92,
+          fit: BoxFit.contain,
+        ),
+      ),
       badgeIcon: Icons.shield_outlined,
       badgeText: 'Admin Login',
       accentColor: AppColors.danger,

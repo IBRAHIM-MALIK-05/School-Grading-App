@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
 using SchoolGradingApi.database;
 using SchoolGradingApi.entities;
 
@@ -23,6 +24,7 @@ namespace SchoolGradingApi.helpers
         public const string Daily = "deadline_daily";
         public const string Urgent = "deadline_urgent";
         public const string ClassTeacherReminder = "class_teacher_reminder";
+        public const string ReminderReadReceipt = "reminder_read_receipt";
 
         // Two requests of the same teacher at the same moment (e.g. two open tabs) could both see
         // "not sent yet" and both add today's reminder. This lock lets only ONE request at a time
@@ -51,21 +53,22 @@ namespace SchoolGradingApi.helpers
             return string.Join(", ", parts);
         }
 
-        // Called by GET /api/notifications for a teacher. Adds today's reminder if one is due.
-        public static void CreateIfDue(AppDbContext db, AppUser teacher)
+        // Called by GET /api/notifications and POST /api/notifications/run-deadline-check.
+        // Adds today's reminder if one is due and returns it (or null if none / already sent).
+        public static Notification? CreateIfDue(AppDbContext db, AppUser teacher)
         {
-            if (teacher.Role != "teacher" || teacher.isDeleted) return;
+            if (teacher.Role != "teacher" || teacher.isDeleted) return null;
 
             var settings = db.SchoolSettings.AsNoTracking().FirstOrDefault(s => s.Id == 1);
             var resultDate = settings?.ResultDate;
-            if (resultDate == null) return;                         // the VP has not set a date
+            if (resultDate == null) return null;                    // the VP has not set a date
 
             int daysLeft = SchoolClock.DaysUntil(resultDate.Value);
-            if (daysLeft < 0 || daysLeft > 7) return;               // too early, or already passed
+            if (daysLeft < 0 || daysLeft > 7) return null;          // too early, or already passed
 
             // Strict suppression: everything submitted = never bother this teacher
             var pending = PendingAssignments(db, teacher.Id);
-            if (pending.Count == 0) return;
+            if (pending.Count == 0) return null;
 
             string date = SchoolClock.Format(resultDate.Value);
             string subjects = SubjectList(pending);
@@ -106,16 +109,18 @@ namespace SchoolGradingApi.helpers
                 }
             }
 
-            // Deduplication: one reminder per (teacher, day, type). Refreshing never adds another.
+            // Deduplication: one reminder per (teacher, day, type), enforced in DB via dedup_key UNIQUE index.
             // A different type on the same day IS allowed (the VP moved the date to another range).
             var today = SchoolClock.Today;
-            lock (CreateLock)   // "check + add" by one request at a time (see CreateLock above)
+            var dedupKey = $"deadline:{teacher.Id}:{today:yyyy-MM-dd}:{type}";
+            lock (CreateLock)   // "check + add" by one request at a time within this instance
             {
                 bool alreadySent = db.Notifications.Any(n =>
-                    n.RecipientUserId == teacher.Id && n.NotificationDate == today && n.Type == type);
-                if (alreadySent) return;
+                    n.DedupKey == dedupKey ||
+                    (n.DedupKey == null && n.RecipientUserId == teacher.Id && n.NotificationDate == today && n.Type == type));
+                if (alreadySent) return null;
 
-                db.Notifications.Add(new Notification
+                var created = new Notification
                 {
                     RecipientUserId = teacher.Id,
                     SenderUserId = null,                  // automatic = sent by the system
@@ -124,11 +129,24 @@ namespace SchoolGradingApi.helpers
                     Message = message,
                     IsUrgent = isUrgent,
                     IsRead = false,
+                    ReadAt = null,
                     CreatedAt = DateTime.UtcNow,
                     NotificationDate = today,
-                    AssignmentId = null
-                });
-                db.SaveChanges();
+                    AssignmentId = null,
+                    DedupKey = dedupKey
+                };
+                db.Notifications.Add(created);
+                try
+                {
+                    db.SaveChanges();
+                    return created;
+                }
+                catch (DbUpdateException ex) when (ex.InnerException is MySqlException mysql && mysql.Number == 1062)
+                {
+                    // Another instance inserted the same dedup_key concurrently.
+                    db.Entry(created).State = EntityState.Detached;
+                    return null;
+                }
             }
         }
 

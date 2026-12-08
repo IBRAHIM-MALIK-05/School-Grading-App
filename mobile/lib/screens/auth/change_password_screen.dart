@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../app_portal.dart';
 import '../../services/current_service.dart';
 import '../../services/notification_center.dart';
+import '../../services/push_service.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 
@@ -56,10 +57,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
   }
 
-  void _logout() {
+  Future<void> _logout() async {
+    await pushService.unregisterBeforeLogout();
     notificationCenter.stop();
     dataService.logout();
-    goToPortalLogin(context);
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+      goToPortalLogin(context);
+    }
   }
 
   @override

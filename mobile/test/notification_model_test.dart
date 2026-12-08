@@ -4,6 +4,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/models/app_notification.dart';
+import 'package:school_grading_app/services/firebase_push_bridge.dart';
+import 'package:school_grading_app/services/local_alerts.dart';
 
 void main() {
   test('notification inbox is read from the API JSON', () {
@@ -65,5 +67,107 @@ void main() {
     expect(resultDateBannerText(5, allSubmitted: false), '5 days left - set by the Principal / VP.');
     expect(resultDateBannerText(2, allSubmitted: true), '2 days left - all your marks are submitted.');
     expect(resultDateBannerText(0, allSubmitted: true), 'Today - all your marks are submitted.');
+  });
+
+  test('SentReminder and read receipt use Marked read wording, never Seen', () {
+    final waiting = SentReminder.fromJson({
+      'notificationId': 1,
+      'assignmentId': 8,
+      'classId': 2,
+      'className': 'Class 8 - B',
+      'subjectName': 'Physics',
+      'recipientUserId': 6,
+      'recipientName': 'Teacher Usman',
+      'sentAt': '2026-12-08T10:00:00Z',
+      'readAt': null,
+      'isRead': false,
+      'status': 'waiting',
+    });
+    expect(waiting.statusText, 'Waiting to be marked read');
+
+    final read = SentReminder.fromJson({
+      'notificationId': 2,
+      'assignmentId': 8,
+      'classId': 2,
+      'className': 'Class 8 - B',
+      'subjectName': 'Physics',
+      'recipientUserId': 6,
+      'recipientName': 'Teacher Usman',
+      'sentAt': '2026-12-08T10:00:00Z',
+      'readAt': '2026-12-08T10:05:00Z',
+      'isRead': true,
+      'status': 'marked_read',
+    });
+    expect(read.statusText, startsWith('Marked read '));
+    expect(read.statusText.toLowerCase(), isNot(contains('seen')));
+
+    final submitted = SentReminder.fromJson({
+      'notificationId': 3,
+      'assignmentId': 8,
+      'recipientUserId': 6,
+      'recipientName': 'Teacher Usman',
+      'sentAt': '2026-12-08T10:00:00Z',
+      'isRead': true,
+      'status': 'marks_submitted',
+    });
+    expect(submitted.statusText, 'Marks submitted — reminder no longer needed');
+
+    final unknown = SentReminder.fromJson({
+      'notificationId': 4,
+      'assignmentId': 8,
+      'recipientUserId': 6,
+      'recipientName': 'Teacher Usman',
+      'sentAt': '2026-12-08T10:00:00Z',
+      'isRead': true,
+      'status': 'unknown',
+    });
+    expect(unknown.statusText, 'Cleared (read status unknown)');
+  });
+
+  test('firebase push payload parsing helpers handle valid, urgent, and fallback data', () {
+    expect(parsePushNotificationId({'notificationId': '42'}), 42);
+    expect(parsePushNotificationId({'notificationId': ' 7 '}), 7);
+    expect(parsePushNotificationId({'notificationId': '0'}), isNull);
+    expect(parsePushNotificationId({'notificationId': '-3'}), isNull);
+    expect(parsePushNotificationId({'notificationId': 'abc'}), isNull);
+    expect(parsePushNotificationId({}), isNull);
+
+    final urgent = incomingMessageFromData({
+      'notificationId': '15',
+      'title': 'URGENT Reminder',
+      'body': 'Submit marks today',
+      'urgent': 'true',
+    });
+    expect(urgent.notificationId, 15);
+    expect(urgent.title, 'URGENT Reminder');
+    expect(urgent.body, 'Submit marks today');
+    expect(urgent.isUrgent, isTrue);
+
+    final fallback = incomingMessageFromData({'body': 'Plain body'});
+    expect(fallback.notificationId, isNull);
+    expect(fallback.title, 'School Grading Staff');
+    expect(fallback.body, 'Plain body');
+    expect(fallback.isUrgent, isFalse);
+
+    final overridden = incomingMessageFromData(
+      {'notificationId': '9', 'title': 'Data title', 'body': 'Data body'},
+      notificationTitle: 'Notification title',
+      notificationBody: 'Notification body',
+    );
+    expect(overridden.notificationId, 9);
+    expect(overridden.title, 'Notification title');
+    expect(overridden.body, 'Notification body');
+  });
+
+  test('LocalAlerts tag helpers match FCM notif_<id> convention', () {
+    expect(LocalAlerts.androidTagFor(42), 'notif_42');
+    expect(LocalAlerts.parseAndroidNotificationId('notif_42'), 42);
+    expect(LocalAlerts.parseAndroidNotificationId('notif_7'), 7);
+    expect(LocalAlerts.parseAndroidNotificationId(null), isNull);
+    expect(LocalAlerts.parseAndroidNotificationId(''), isNull);
+    expect(LocalAlerts.parseAndroidNotificationId('other_42'), isNull);
+    expect(LocalAlerts.parseAndroidNotificationId('notif_0'), isNull);
+    expect(LocalAlerts.parseAndroidNotificationId('notif_-1'), isNull);
+    expect(LocalAlerts.parseAndroidNotificationId('notif_abc'), isNull);
   });
 }

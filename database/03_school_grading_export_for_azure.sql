@@ -316,8 +316,8 @@ CREATE TABLE IF NOT EXISTS `student_removals` (
 
 --
 -- Table structure for table `notifications`
--- (added later with the EF migration AddNotifications - the Notification Bell,
---  see database/06_add_notifications_generated_by_ef.sql. Starts empty.)
+-- (added with AddNotifications and extended by AddPushTokensAndReadReceipts -
+--  see database/06_... and 10_add_push_tokens_and_read_receipts_generated_by_ef.sql. Starts empty.)
 --
 
 DROP TABLE IF EXISTS `notifications`;
@@ -333,10 +333,60 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   `CreatedAt` datetime(6) NOT NULL,
   `NotificationDate` date NOT NULL,
   `AssignmentId` int(11) DEFAULT NULL,
+  `dedup_key` varchar(120) DEFAULT NULL,
+  `read_at` datetime DEFAULT NULL,
+  `related_notification_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`Id`),
+  UNIQUE KEY `IX_notifications_dedup_key` (`dedup_key`),
   KEY `IX_notifications_AssignmentId` (`AssignmentId`),
   KEY `IX_notifications_RecipientUserId_NotificationDate_Type` (`RecipientUserId`,`NotificationDate`,`Type`),
+  KEY `IX_notifications_related_notification_id` (`related_notification_id`),
   KEY `IX_notifications_SenderUserId` (`SenderUserId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `device_tokens`
+-- (added with AddPushTokensAndReadReceipts -
+--  see database/10_add_push_tokens_and_read_receipts_generated_by_ef.sql. Starts empty.)
+--
+
+DROP TABLE IF EXISTS `device_tokens`;
+CREATE TABLE IF NOT EXISTS `device_tokens` (
+  `Id` int(11) NOT NULL AUTO_INCREMENT,
+  `UserId` int(11) NOT NULL,
+  `token` text NOT NULL,
+  `token_hash` varchar(64) NOT NULL,
+  `platform` varchar(20) NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`Id`),
+  UNIQUE KEY `IX_device_tokens_token_hash` (`token_hash`),
+  KEY `IX_device_tokens_UserId` (`UserId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `password_reset_requests`
+-- (added with AddPasswordResetRequests -
+--  see database/11_add_password_reset_requests_generated_by_ef.sql. Starts empty.)
+--
+
+DROP TABLE IF EXISTS `password_reset_requests`;
+CREATE TABLE IF NOT EXISTS `password_reset_requests` (
+  `Id` int(11) NOT NULL AUTO_INCREMENT,
+  `UserId` int(11) NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `pending_key` varchar(40) DEFAULT NULL,
+  `requested_at` datetime NOT NULL,
+  `handled_at` datetime DEFAULT NULL,
+  `handled_by_admin_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`Id`),
+  KEY `IX_password_reset_requests_handled_by_admin_id` (`handled_by_admin_id`),
+  UNIQUE KEY `IX_password_reset_requests_pending_key` (`pending_key`),
+  KEY `IX_password_reset_requests_status_requested_at` (`status`,`requested_at`),
+  KEY `IX_password_reset_requests_UserId_requested_at` (`UserId`,`requested_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- --------------------------------------------------------
@@ -389,7 +439,9 @@ INSERT INTO `__efmigrationshistory` (`MigrationId`, `ProductVersion`) VALUES
 ('20261126065741_AddNotifications', '10.0.12'),
 ('20261206193132_AddExamName', '10.0.12'),
 ('20261206223410_AddAiReview', '10.0.12'),
-('20261207203005_AddAiReviewVersion', '10.0.12');
+('20261207203005_AddAiReviewVersion', '10.0.12'),
+('20261208171912_AddPushTokensAndReadReceipts', '10.0.12'),
+('20261208202422_AddPasswordResetRequests', '10.0.12');
 
 --
 -- Constraints for dumped tables
@@ -400,6 +452,12 @@ INSERT INTO `__efmigrationshistory` (`MigrationId`, `ProductVersion`) VALUES
 --
 ALTER TABLE `classes`
   ADD CONSTRAINT `FK_classes_users_ClassTeacherId` FOREIGN KEY (`ClassTeacherId`) REFERENCES `users` (`Id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `device_tokens`
+--
+ALTER TABLE `device_tokens`
+  ADD CONSTRAINT `FK_device_tokens_users_UserId` FOREIGN KEY (`UserId`) REFERENCES `users` (`Id`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `marks`
@@ -413,9 +471,17 @@ ALTER TABLE `marks`
 -- Constraints for table `notifications`
 --
 ALTER TABLE `notifications`
+  ADD CONSTRAINT `FK_notifications_notifications_related_notification_id` FOREIGN KEY (`related_notification_id`) REFERENCES `notifications` (`Id`) ON DELETE SET NULL,
   ADD CONSTRAINT `FK_notifications_teaching_assignments_AssignmentId` FOREIGN KEY (`AssignmentId`) REFERENCES `teaching_assignments` (`Id`) ON DELETE SET NULL,
   ADD CONSTRAINT `FK_notifications_users_RecipientUserId` FOREIGN KEY (`RecipientUserId`) REFERENCES `users` (`Id`) ON DELETE CASCADE,
   ADD CONSTRAINT `FK_notifications_users_SenderUserId` FOREIGN KEY (`SenderUserId`) REFERENCES `users` (`Id`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `password_reset_requests`
+--
+ALTER TABLE `password_reset_requests`
+  ADD CONSTRAINT `FK_password_reset_requests_users_UserId` FOREIGN KEY (`UserId`) REFERENCES `users` (`Id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `FK_password_reset_requests_users_handled_by_admin_id` FOREIGN KEY (`handled_by_admin_id`) REFERENCES `users` (`Id`) ON DELETE SET NULL;
 
 --
 -- Constraints for table `school_settings`

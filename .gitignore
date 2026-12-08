@@ -17,13 +17,21 @@ Thumbs.db
 **/.vs/
 *.user
 *.suo
-# Never commit real secrets (DB passwords, JWT keys)
+# Never commit real secrets (DB passwords, JWT keys, Firebase / FCM keys, Android keystore)
 **/appsettings.*.local.json
 *.local.json
 *.local.xml
 *.env
 .env
 .env.*
+*firebase*adminsdk*.json
+*service-account*.json
+fcm*.local.json
+mobile/android/app/google-services.json
+*.jks
+*.keystore
+*.p12
+mobile/android/key.properties
 
 # ---- Flutter (mobile/) ----
 mobile/build/

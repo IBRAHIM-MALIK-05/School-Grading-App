@@ -57,6 +57,7 @@ namespace SchoolGradingApi.Dtos
         public string Message { get; set; } = "";
         public bool IsUrgent { get; set; }
         public bool IsRead { get; set; }
+        public DateTime? ReadAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateOnly NotificationDate { get; set; }
         public string? SenderName { get; set; }        // null = automatic reminder
@@ -71,5 +72,28 @@ namespace SchoolGradingApi.Dtos
         public int? DaysRemaining { get; set; }
         public string ExamName { get; set; } = "";     // the active exam (Result Date banner)
         public List<NotificationDto> Items { get; set; } = new List<NotificationDto>();
+    }
+
+    // POST / DELETE /api/notifications/devices
+    public class DeviceTokenDto
+    {
+        public string? Token { get; set; }
+        public string? Platform { get; set; }
+    }
+
+    // GET /api/notifications/sent  (sender-only reminder status)
+    public class SentReminderDto
+    {
+        public int NotificationId { get; set; }
+        public int? AssignmentId { get; set; }
+        public int? ClassId { get; set; }
+        public string ClassName { get; set; } = "";
+        public string SubjectName { get; set; } = "";
+        public int RecipientUserId { get; set; }
+        public string RecipientName { get; set; } = "";
+        public DateTime SentAt { get; set; }
+        public DateTime? ReadAt { get; set; }
+        public bool IsRead { get; set; }
+        public string Status { get; set; } = "";       // waiting | marked_read | marks_submitted | no_longer_relevant | unknown
     }
 }

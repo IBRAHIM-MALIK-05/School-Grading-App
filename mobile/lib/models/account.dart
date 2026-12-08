@@ -1,11 +1,13 @@
 // lib/models/account.dart
 // Used by the Admin when creating accounts and resetting passwords.
 
+import 'json_helpers.dart';
+
 // What the Admin fills in on the "Create Account" form.
 class NewAccountRequest {
   final String fullName;
   final String role; // 'teacher' or 'vp'
-  final String contactEmail; // the user's Gmail
+  final String contactEmail; // staff contact email
   final int? classTeacherOfClassId; // optional: make them Class Teacher
   final List<SubjectClassPair> assignments; // e.g. Mathematics -> Class 8 - A
 
@@ -86,5 +88,51 @@ class Credentials {
         loginId: json['loginId'],
         temporaryPassword: json['temporaryPassword'],
         contactEmail: json['contactEmail'],
+      );
+}
+
+// Pending password reset request shown to the Admin (GET /api/auth/password-reset-requests).
+class PasswordResetRequestItem {
+  final int id;
+  final int userId;
+  final String fullName;
+  final String loginId;
+  final String role; // 'teacher' or 'vp'
+  final String? classTeacherOfClassName;
+  final String? contactEmail;
+  final DateTime requestedAt;
+  final String status;
+
+  const PasswordResetRequestItem({
+    required this.id,
+    required this.userId,
+    required this.fullName,
+    required this.loginId,
+    required this.role,
+    this.classTeacherOfClassName,
+    this.contactEmail,
+    required this.requestedAt,
+    this.status = 'pending',
+  });
+
+  String get roleLabel {
+    if (role == 'vp') return 'Principal / VP';
+    if (classTeacherOfClassName != null) {
+      return 'Class Teacher • $classTeacherOfClassName';
+    }
+    return 'Teacher';
+  }
+
+  factory PasswordResetRequestItem.fromJson(Map<String, dynamic> json) =>
+      PasswordResetRequestItem(
+        id: json['id'] as int,
+        userId: json['userId'] as int,
+        fullName: json['fullName'] as String,
+        loginId: json['loginId'] as String,
+        role: json['role'] as String,
+        classTeacherOfClassName: json['classTeacherOfClassName'] as String?,
+        contactEmail: json['contactEmail'] as String?,
+        requestedAt: dateFromJson(json['requestedAt']) ?? DateTime.now(),
+        status: (json['status'] as String?) ?? 'pending',
       );
 }

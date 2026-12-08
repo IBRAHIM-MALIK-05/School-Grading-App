@@ -7,6 +7,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app_portal.dart';
+import '../../models/account.dart';
+import '../../models/app_notification.dart';
 import '../../models/app_user.dart';
 import '../../services/current_service.dart';
 import '../../services/notification_center.dart';
@@ -104,9 +106,27 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'School Grading',
-                        style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      Row(
+                        children: [
+                          Image.asset(
+                            'assets/icon/admin/school_grading_admin_192.png',
+                            key: const Key('adminSidebarLogo'),
+                            width: 34,
+                            height: 34,
+                            fit: BoxFit.contain,
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'School Grading',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Container(
@@ -226,6 +246,8 @@ class UsersTab extends StatefulWidget {
 
 class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin {
   late Future<List<AppUser>> _usersFuture;
+  late Future<List<PasswordResetRequestItem>> _requestsFuture;
+  final Set<int> _busyRequestIds = <int>{};
   String _query = '';
   String _roleFilter = 'all'; // all / teacher / vp
 
@@ -239,15 +261,26 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   void initState() {
     super.initState();
     _usersFuture = dataService.getUsers();
+    _requestsFuture = dataService.getPasswordResetRequests();
   }
 
   Future<void> _reload() async {
     setState(() {
       _usersFuture = dataService.getUsers();
+      _requestsFuture = dataService.getPasswordResetRequests();
     });
     try {
-      await _usersFuture;
+      await Future.wait([_usersFuture, _requestsFuture]);
     } catch (_) {} // FutureBuilder shows the error + Retry; do not rethrow into the caller
+  }
+
+  Future<void> _reloadRequests() async {
+    setState(() {
+      _requestsFuture = dataService.getPasswordResetRequests();
+    });
+    try {
+      await _requestsFuture;
+    } catch (_) {}
   }
 
   Future<void> _openForm({AppUser? existing}) async {
@@ -257,23 +290,81 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   }
 
   Future<void> _resetPassword(AppUser user) async {
-    final ok = await confirmDialog(
-      context,
-      title: 'Reset password?',
-      message: 'A new temporary password will be created for '
-          '${user.fullName} (${user.loginId}). Their old password stops working.',
-      confirmText: 'Reset',
-      isDanger: true,
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _VerifyIdentityResetDialog(
+        fullName: user.fullName,
+        loginId: user.loginId,
+      ),
     );
-    if (!ok || !mounted) return;
+    if (ok != true || !mounted) return;
 
     try {
-      final credentials = await dataService.resetPassword(user.id);
+      final credentials = await dataService.resetPassword(user.id, verifiedIdentity: true);
       if (!mounted) return;
       await showCredentialsDialog(context, credentials, isReset: true);
       _reload();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), isError: true);
+    }
+  }
+
+  Future<void> _resolveResetRequest(PasswordResetRequestItem req) async {
+    if (_busyRequestIds.contains(req.id)) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _VerifyIdentityResetDialog(
+        fullName: req.fullName,
+        loginId: req.loginId,
+        requestedAt: req.requestedAt,
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busyRequestIds.add(req.id));
+    try {
+      final credentials = await dataService.resolvePasswordResetRequest(
+        req.id,
+        verifiedIdentity: true,
+      );
+      if (!mounted) return;
+      await showCredentialsDialog(context, credentials, isReset: true);
+      if (mounted) _reload();
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, errorText(e), isError: true);
+        _reload();
+      }
+    } finally {
+      if (mounted) setState(() => _busyRequestIds.remove(req.id));
+    }
+  }
+
+  Future<void> _rejectResetRequest(PasswordResetRequestItem req) async {
+    if (_busyRequestIds.contains(req.id)) return;
+    final ok = await confirmDialog(
+      context,
+      title: 'Reject reset request?',
+      message: 'Reject password reset request for ${req.fullName} (${req.loginId})?\n\n'
+          'Their current password will keep working.',
+      confirmText: 'Reject',
+      isDanger: true,
+    );
+    if (!ok || !mounted) return;
+
+    setState(() => _busyRequestIds.add(req.id));
+    try {
+      await dataService.rejectPasswordResetRequest(req.id);
+      if (!mounted) return;
+      showMessage(context, 'Password reset request rejected.');
+      _reload();
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, errorText(e), isError: true);
+        _reload();
+      }
+    } finally {
+      if (mounted) setState(() => _busyRequestIds.remove(req.id));
     }
   }
 
@@ -371,6 +462,8 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     children: [
+                      _resetRequestsPanel(),
+                      const SizedBox(height: 12),
                       Text('Welcome ${me.fullName}  •  showing ${users.length} of ${all.length} accounts',
                           style: const TextStyle(color: AppColors.muted)),
                       const SizedBox(height: 8),
@@ -439,6 +532,238 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                 ],
               ),
       ),
+    );
+  }
+
+  Widget _resetRequestsPanel() {
+    return FutureBuilder<List<PasswordResetRequestItem>>(
+      future: _requestsFuture,
+      builder: (context, snapshot) {
+        final requests = snapshot.hasData ? snapshot.data! : const <PasswordResetRequestItem>[];
+        final isLoading = snapshot.connectionState != ConnectionState.done;
+        final hasPending = requests.isNotEmpty;
+
+        return Card(
+          key: const Key('passwordResetRequestsCard'),
+          color: hasPending ? Colors.amber.shade50 : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: hasPending ? AppColors.warning : Colors.grey.shade300,
+              width: hasPending ? 1.5 : 1,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lock_reset,
+                          color: hasPending ? AppColors.warning : AppColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Password reset requests',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      key: const Key('pendingResetCountBadge'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: hasPending
+                            ? AppColors.warning.withValues(alpha: 0.18)
+                            : Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        isLoading && !snapshot.hasData
+                            ? 'Loading...'
+                            : '${requests.length} pending',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                          color: hasPending ? AppColors.warning : AppColors.muted,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const Key('refreshResetRequests'),
+                      onPressed: _reloadRequests,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Refresh'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (snapshot.hasError)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          errorText(snapshot.error!),
+                          style: const TextStyle(color: AppColors.danger),
+                        ),
+                      ),
+                      TextButton(onPressed: _reloadRequests, child: const Text('Retry')),
+                    ],
+                  )
+                else if (isLoading && !snapshot.hasData)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: LinearProgressIndicator(),
+                  )
+                else if (requests.isEmpty)
+                  const Text(
+                    'No pending password reset requests.',
+                    style: TextStyle(color: AppColors.muted),
+                  )
+                else
+                  for (final req in requests) _resetRequestRow(req),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _resetRequestRow(PasswordResetRequestItem req) {
+    final busy = _busyRequestIds.contains(req.id);
+    return Container(
+      key: Key('resetRequestRow_${req.id}'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${req.fullName} (${req.loginId})',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${req.roleLabel}  •  Requested ${formatTimestamp(req.requestedAt)}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 13),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: Key('rejectReset_${req.id}'),
+                onPressed: busy ? null : () => _rejectResetRequest(req),
+                child: const Text('Reject'),
+              ),
+              FilledButton.icon(
+                key: Key('resolveReset_${req.id}'),
+                onPressed: busy ? null : () => _resolveResetRequest(req),
+                icon: const Icon(Icons.lock_reset, size: 18),
+                label: const Text('Reset password'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VerifyIdentityResetDialog extends StatefulWidget {
+  final String fullName;
+  final String loginId;
+  final DateTime? requestedAt;
+
+  const _VerifyIdentityResetDialog({
+    required this.fullName,
+    required this.loginId,
+    this.requestedAt,
+  });
+
+  @override
+  State<_VerifyIdentityResetDialog> createState() => _VerifyIdentityResetDialogState();
+}
+
+class _VerifyIdentityResetDialogState extends State<_VerifyIdentityResetDialog> {
+  bool _verified = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      icon: const Icon(Icons.verified_user_outlined, color: AppColors.warning, size: 36),
+      title: const Text('Verify identity & reset password'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Account: ${widget.fullName} (${widget.loginId})',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          if (widget.requestedAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Requested ${formatTimestamp(widget.requestedAt!)}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 12),
+          const Text(
+            'Confirm that you verified this person through school records or in person '
+            'before generating a new temporary password. Their old password will stop working '
+            'and the temporary password will be shown only once.',
+          ),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            key: const Key('verifyIdentityCheckbox'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _verified,
+            onChanged: (v) => setState(() => _verified = v ?? false),
+            title: Text(
+              'I verified ${widget.fullName} through school records or in person.',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('confirmVerifiedReset'),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: _verified ? () => Navigator.pop(context, true) : null,
+          child: const Text('Reset password'),
+        ),
+      ],
     );
   }
 }

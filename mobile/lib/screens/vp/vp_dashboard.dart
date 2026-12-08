@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/school_class.dart';
 import '../../services/current_service.dart';
+import '../../services/push_service.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
@@ -27,6 +28,8 @@ class _VpDashboardState extends State<VpDashboard> {
   void initState() {
     super.initState();
     _future = dataService.getOverview();
+    pushService.clearPendingNotificationId();
+    pushService.syncForCurrentUser();
   }
 
   Future<void> _reload() async {

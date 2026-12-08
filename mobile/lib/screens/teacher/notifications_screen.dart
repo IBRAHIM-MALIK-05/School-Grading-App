@@ -17,12 +17,15 @@ import '../../models/assignment.dart';
 import '../../services/current_service.dart';
 import '../../services/local_alerts.dart';
 import '../../services/notification_center.dart';
+import '../../services/push_service.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
+import '../shared/class_tracker_screen.dart';
 import 'marks_entry.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final int? highlightNotificationId;
+  const NotificationsScreen({super.key, this.highlightNotificationId});
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -67,6 +70,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return;
     }
 
+    if (n.target == NotificationTarget.myClass) {
+      final classId = dataService.currentUser?.classTeacherOfClassId;
+      if (classId == null) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+        return;
+      }
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ClassTrackerScreen(classId: classId, isClassTeacher: true)),
+      );
+      notificationCenter.refresh();
+      return;
+    }
+
     setState(() => _opening = n.id);
     try {
       // Only MY subjects: the Admin may have given this subject + class to another teacher
@@ -94,6 +111,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _enableAlerts() async {
     setState(() => _enabling = true);
     final on = await LocalAlerts.instance.enable();
+    if (on) {
+      await pushService.requestPermissionAndSync();
+    }
     if (!mounted) return;
     setState(() => _enabling = false);
     showMessage(
@@ -182,8 +202,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       case AlertStatus.on:
         return _note(Icons.notifications_active, AppColors.success, '$where alerts are on.');
       case AlertStatus.blocked:
-        return _note(Icons.notifications_off_outlined, AppColors.warning,
-            '$where alerts are blocked in the browser settings. The bell still shows everything.');
+        return _note(
+            Icons.notifications_off_outlined,
+            AppColors.warning,
+            kIsWeb
+                ? 'Browser alerts are blocked in browser settings. The bell still shows everything.'
+                : 'Pop-up alerts are blocked in phone settings. The bell still shows everything.');
       case AlertStatus.unsupported:
         return _note(Icons.info_outline, AppColors.muted,
             'Pop-up alerts are not available here. The bell still shows everything.');
@@ -241,6 +265,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     const compact = VisualDensity.compact;
     final opening = _opening == n.id;
     final toMarks = n.target == NotificationTarget.marksEntry;
+    final toClass = n.target == NotificationTarget.myClass;
     return Wrap(
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -266,14 +291,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           onPressed: _opening != null ? null : () => _goTo(n),
           icon: opening
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(toMarks ? Icons.edit_note : Icons.list_alt, size: 18),
-          label: Text(toMarks ? 'Open marks' : 'My subjects'),
+              : Icon(
+                  toMarks
+                      ? Icons.edit_note
+                      : toClass
+                          ? Icons.groups_outlined
+                          : Icons.list_alt,
+                  size: 18,
+                ),
+          label: Text(toMarks
+              ? 'Open marks'
+              : toClass
+                  ? 'My class'
+                  : 'My subjects'),
         ),
       ],
     );
   }
 
   Widget _card(AppNotification n) {
+    final highlighted = widget.highlightNotificationId == n.id;
     final Color color;
     final IconData icon;
     final String badge;
@@ -281,6 +318,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       color = AppColors.danger;
       icon = Icons.warning_amber_rounded;
       badge = 'URGENT';
+    } else if (n.isReadReceipt) {
+      color = AppColors.success;
+      icon = Icons.mark_email_read_outlined;
+      badge = 'Marked read';
     } else if (n.isClassTeacherReminder) {
       color = AppColors.primary;
       icon = Icons.campaign_outlined;
@@ -292,10 +333,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     return Card(
-      color: n.isUrgent && !n.isRead ? const Color(0xFFFFEBEE) : null,
+      key: highlighted ? Key('highlightedNotification_${n.id}') : null,
+      color: highlighted
+          ? color.withValues(alpha: 0.08)
+          : (n.isUrgent && !n.isRead ? const Color(0xFFFFEBEE) : null),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: n.isRead ? Colors.black12 : color.withValues(alpha: 0.6)),
+        side: BorderSide(
+          width: highlighted ? 2 : 1,
+          color: highlighted ? color : (n.isRead ? Colors.black12 : color.withValues(alpha: 0.6)),
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

@@ -1,4 +1,4 @@
-package com.example.school_grading_app
+package com.ibrahimmalik.schoolgradingstaff
 
 import io.flutter.embedding.android.FlutterActivity
 
