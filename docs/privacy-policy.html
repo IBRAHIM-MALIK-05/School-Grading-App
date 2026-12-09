@@ -126,8 +126,8 @@
       <li>
         <strong>Platform &amp; SDK-Managed Local Data:</strong> Firebase Cloud Messaging / Google Play services
         maintain device push registration and installation identifiers on the device, Android stores local notification
-        channel state for pop-up alerts, and printing or saving a result card PDF invokes Android's OS print/PDF
-        framework on the device.
+        channel state for pop-up alerts, and when a Class Teacher prints or saves a complete result card PDF, Android's
+        OS print/PDF framework handles the generated PDF output on the device.
       </li>
     </ul>
 
@@ -178,7 +178,7 @@
     <h2>5. Android Permissions Used</h2>
     <ul>
       <li><code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> — communicate securely with the school grading API and FCM.</li>
-      <li><code>POST_NOTIFICATIONS</code> (Android 13+, requested only when you opt into pop-up alerts in Notifications) — display marks and deadline alert pop-ups.</li>
+      <li><code>POST_NOTIFICATIONS</code> (Android 13+, requested after teacher login on Android or when enabling pop-up alerts in Notifications; optional — declining it still leaves the in-app Notifications inbox working) — display marks and deadline alert pop-ups.</li>
       <li>Standard FCM delivery permissions merged by Firebase/Android libraries (<code>WAKE_LOCK</code>, <code>VIBRATE</code>, <code>com.google.android.c2dm.permission.RECEIVE</code>).</li>
     </ul>
     <p>The app does not request access to your camera, microphone, contacts, SMS, call logs, or precise/approximate location.</p>
