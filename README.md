@@ -30,10 +30,16 @@ Admin web dashboard┘           │
 | [`api/`](api/) | ASP.NET Core API, EF Core migrations, and API tests |
 | [`database/`](database/) | SQL exports and migration scripts |
 | [`postman/`](postman/) | API collection, environments, and Newman runner |
-| [`docs/`](docs/) | Database guide, privacy policy, and project assets |
+| [`docs/`](docs/) | User manuals, semester project report, diagrams, database guide, and privacy policy |
 | [`tools/package_admin_web.ps1`](tools/package_admin_web.ps1) | Builds the school-PC Admin package |
 
 The Staff and Admin interfaces have separate login screens and builds. The API also checks roles on protected endpoints; hiding a screen is not the access control.
+
+## Documentation
+
+- [Staff User Manual](docs/STAFF_USER_MANUAL.md) — guide for Teachers, Class Teachers, and the Principal or Vice Principal using the Android app.
+- [Admin User Manual](docs/ADMIN_USER_MANUAL.md) — setup and daily operations guide for the school office PC dashboard.
+- [Semester Project Report](docs/SEMESTER_PROJECT_REPORT.md) — architecture, database design, security decisions, testing evidence, and release status.
 
 ## Run from source
 
