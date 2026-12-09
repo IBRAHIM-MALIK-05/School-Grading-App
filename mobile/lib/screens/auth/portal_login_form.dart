@@ -9,6 +9,7 @@ import '../../services/current_service.dart';
 import '../../services/theme_controller.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
+import '../../widgets/privacy_policy_dialog.dart';
 
 class PortalLoginForm extends StatefulWidget {
   final AppPortal portal;
@@ -206,6 +207,17 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
               : Icon(widget.buttonIcon),
           label: Text(widget.buttonLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         ),
+        if (widget.portal == AppPortal.staff) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton.icon(
+              key: const Key('loginPrivacyPolicyButton'),
+              onPressed: () => showPrivacyPolicyDialog(context),
+              icon: Icon(Icons.privacy_tip_outlined, size: 18, color: semantic.muted),
+              label: Text('Privacy Policy', style: TextStyle(color: semantic.muted)),
+            ),
+          ),
+        ],
       ],
     );
 

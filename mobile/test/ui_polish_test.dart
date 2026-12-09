@@ -620,4 +620,51 @@ void main() {
       expect(find.text('Principal / VP Overview'), findsOneWidget);
     });
   });
+
+  group('In-app Privacy Policy access', () {
+    testWidgets('Staff login shows Privacy Policy and opens dialog cleanly at 320 px / 1.35x', (t) async {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        await pumpThemed(t, const StaffLoginScreen(), mode: mode, size: const Size(320, 640), textScale: 1.35);
+        expect(t.takeException(), isNull);
+
+        final btn = find.byKey(const Key('loginPrivacyPolicyButton'));
+        expect(btn, findsOneWidget);
+        await t.ensureVisible(btn);
+        await t.tap(btn);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        expect(find.byKey(const Key('privacyPolicyDialog')), findsOneWidget);
+        expect(
+          find.text('https://ibrahim-malik-05.github.io/School-Grading-App/privacy-policy.html'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('ibrahimmalik5605@gmail.com'), findsOneWidget);
+        expect(find.textContaining('Real student records never leave'), findsOneWidget);
+        expect(find.byKey(const Key('openPrivacyPolicyUrlButton')), findsOneWidget);
+
+        await t.tap(find.text('Close'));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('privacyPolicyDialog')), findsNothing);
+      }
+    });
+
+    testWidgets('Staff AppDrawer exposes Privacy Policy tile and opens dialog', (t) async {
+      await pumpThemed(t, const TeacherDashboard(), size: const Size(320, 844), textScale: 1.35);
+      await t.tap(find.byTooltip('Open navigation menu'));
+      await t.pumpAndSettle();
+
+      final tile = find.byKey(const Key('drawerPrivacyPolicyTile'));
+      expect(tile, findsOneWidget);
+      await t.ensureVisible(tile);
+      await t.tap(tile);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+
+      expect(find.byKey(const Key('privacyPolicyDialog')), findsOneWidget);
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('privacyPolicyDialog')), findsNothing);
+    });
+  });
 }

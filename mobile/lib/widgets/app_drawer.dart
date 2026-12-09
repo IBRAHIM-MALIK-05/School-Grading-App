@@ -16,6 +16,7 @@ import '../services/notification_center.dart';
 import '../services/push_service.dart';
 import '../services/theme_controller.dart';
 import 'app_theme.dart';
+import 'privacy_policy_dialog.dart';
 
 class AppDrawer extends StatelessWidget {
   // Called when the user comes back from a screen opened in the menu,
@@ -176,6 +177,17 @@ class AppDrawer extends StatelessWidget {
             onTap: () =>
                 _open(context, const ChangePasswordScreen(forced: false)),
           ),
+          if (!showAdminMenu)
+            ListTile(
+              key: const Key('drawerPrivacyPolicyTile'),
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy Policy'),
+              onTap: () {
+                final parentContext = Navigator.of(context).context;
+                Navigator.pop(context);
+                showPrivacyPolicyDialog(parentContext);
+              },
+            ),
           ListTile(
             leading: Icon(Icons.logout, color: semantic.danger),
             title: Text('Logout', style: TextStyle(color: semantic.danger)),

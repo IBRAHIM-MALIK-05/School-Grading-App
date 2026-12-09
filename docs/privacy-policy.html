@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — School Grading Staff</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #182230;
+      --muted: #526072;
+      --accent: #142d4e;
+      --border: #dce3ec;
+      --highlight: #eef5ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1722;
+        --card: #16202e;
+        --text: #e9eff7;
+        --muted: #9eb0c4;
+        --accent: #7cb3ff;
+        --border: #2a3a4e;
+        --highlight: #1a293d;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px 24px 36px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      color: var(--accent);
+    }
+    .meta {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    h2 {
+      margin: 26px 0 8px;
+      font-size: 1.15rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+    p, li { font-size: 0.98rem; }
+    ul { padding-left: 20px; margin: 8px 0 14px; }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: var(--highlight);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin: 14px 0;
+      font-size: 0.95rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy — School Grading Staff</h1>
+    <p class="meta">
+      Package ID: <code>com.ibrahimmalik.schoolgradingstaff</code> · Effective Date: December 9, 2026
+    </p>
+
+    <div class="callout">
+      <strong>Institutional Use Only:</strong> School Grading Staff is built for authorized school
+      <strong>Teachers</strong>, <strong>Class Teachers</strong>, and <strong>Principals / Vice Principals</strong>.
+      There is no public self-registration; staff accounts are provisioned and managed by the school's Grading System Administrator.
+    </div>
+
+    <h2>1. Information We Collect and Process</h2>
+    <ul>
+      <li>
+        <strong>Staff Account &amp; Authentication Information:</strong> Full name, institutional Login ID,
+        role (<code>teacher</code> or <code>vp</code>), optional Admin-entered contact email address, BCrypt-hashed
+        password (plaintext passwords are never stored), password-change status, and any password reset request
+        submitted from the login screen (linked user, request status, timestamps, and handling Admin ID).
+      </li>
+      <li>
+        <strong>School &amp; Academic Records:</strong> Classes, subjects, teaching assignments, student full names
+        and roll numbers, subject marks entered by teachers, submission state, active exam name and Result Date settings,
+        generated Performance Review text for result cards, and student removal notices
+        (student name, roll number, class, remover role/ID, and timestamp).
+      </li>
+      <li>
+        <strong>In-App Notifications &amp; Push Delivery Tokens:</strong> Marks reminders (including Class Teacher notes),
+        deadline alerts, read timestamps, and sender read receipts stored in the school database. On Android, the app
+        registers the device's Firebase Cloud Messaging (FCM) token alongside its SHA-256 hash, platform label
+        (<code>android</code>), and update timestamp so alerts can reach the user's device.
+      </li>
+    </ul>
+
+    <h2>2. On-Device Storage</h2>
+    <ul>
+      <li>
+        <strong>App Code Preference:</strong> The app stores only your selected appearance preference
+        (System, Light, or Dark theme) in Android <code>SharedPreferences</code>.
+      </li>
+      <li>
+        <strong>Active Login Token:</strong> Your signed JWT session token (default 8-hour server expiry) is kept
+        in memory only for the active session and cleared on logout or when the app process closes; app code does not
+        persist credentials or JWT tokens to disk.
+      </li>
+      <li>
+        <strong>Platform &amp; SDK-Managed Local Data:</strong> Firebase Cloud Messaging / Google Play services
+        maintain device push registration and installation identifiers on the device, Android stores local notification
+        channel state for pop-up alerts, and printing or saving a result card PDF invokes Android's OS print/PDF
+        framework on the device.
+      </li>
+    </ul>
+
+    <h2>3. How Information Is Used and Protected</h2>
+    <ul>
+      <li>
+        Data is used strictly for academic grading workflows: marks entry, class readiness tracking,
+        report card generation and PDF printing, password-reset coordination, and marks/deadline notifications.
+      </li>
+      <li>
+        All network communication between the Android app and the school's backend API runs over encrypted HTTPS/TLS
+        (<code>https://school-grading-api-bcgi.azurewebsites.net/api</code>), with server-side JWT verification,
+        role checks, and Staff/Admin portal separation.
+      </li>
+      <li>
+        <strong>Push Notification Privacy:</strong> FCM push payloads sent by the backend contain generic text
+        (for example, <em>"You have a new marks reminder. Open the app to view."</em>) plus notification ID, type,
+        and urgency metadata only. Student names, teacher names, class/subject names, and reminder notes are never
+        placed in FCM push payloads.
+      </li>
+    </ul>
+
+    <h2>4. Third-Party Services</h2>
+    <ul>
+      <li>
+        <strong>Microsoft Azure (App Service &amp; Azure Database for MySQL):</strong> Hosts the school's REST API
+        and relational grading database.
+      </li>
+      <li>
+        <strong>Google Firebase Cloud Messaging (FCM):</strong> Delivers Android push notifications using the
+        device registration token when enabled on the server.
+      </li>
+      <li>
+        <strong>Google Gemini API (Strictly Gated to Synthetic Demo Records Only):</strong> Real student records
+        (<code>is_demo = 0</code>) are <strong>never</strong> sent to Gemini or any external AI service; every real
+        student's Performance Review is generated strictly on the school backend using its built-in deterministic
+        summary logic. Only synthetic demo student records (<code>is_demo = 1</code>) may optionally be sent to the
+        Google Gemini API when explicitly enabled in server configuration, and even then only anonymized
+        marks/percentages with the placeholder <code>[STUDENT]</code> are transmitted (never names, IDs, roll numbers,
+        exam names, or class names).
+      </li>
+      <li>
+        <strong>No Advertising or Analytics SDKs:</strong> The app contains no ads, no Advertising ID usage, no
+        Firebase Analytics or Crashlytics tracking, and does not sell or rent user or student data.
+      </li>
+    </ul>
+
+    <h2>5. Android Permissions Used</h2>
+    <ul>
+      <li><code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> — communicate securely with the school grading API and FCM.</li>
+      <li><code>POST_NOTIFICATIONS</code> (Android 13+, requested only when you opt into pop-up alerts in Notifications) — display marks and deadline alert pop-ups.</li>
+      <li>Standard FCM delivery permissions merged by Firebase/Android libraries (<code>WAKE_LOCK</code>, <code>VIBRATE</code>, <code>com.google.android.c2dm.permission.RECEIVE</code>).</li>
+    </ul>
+    <p>The app does not request access to your camera, microphone, contacts, SMS, call logs, or precise/approximate location.</p>
+
+    <h2>6. Data Retention and Deletion</h2>
+    <ul>
+      <li>
+        <strong>Academic &amp; Notification Records:</strong> Classes, student marks, notifications, and password reset
+        records stay in the school database until modified or removed by authorized school staff or the school
+        Administrator (there is no automatic time-based purge of academic records).
+      </li>
+      <li>
+        <strong>Students &amp; Classes:</strong> Deleting a student permanently deletes the student and all of their
+        marks from the database while keeping a brief removal notice (name, roll number, class, remover role/ID,
+        and timestamp) for class subject teachers. Soft-deleted classes and staff accounts are hidden from active use
+        while preserving audit/referential integrity unless permanently removed by an Admin when permitted.
+      </li>
+      <li>
+        <strong>Push Device Tokens:</strong> Logging out unregisters the device's FCM token from the school backend,
+        and the backend automatically deletes tokens reported by FCM as unregistered or invalid.
+      </li>
+    </ul>
+
+    <h2>7. Account Requests and Contact</h2>
+    <ul>
+      <li>
+        <strong>Account, Password Reset, Student Record, or Deletion Requests:</strong> Contact your
+        <strong>school's Grading System Administrator</strong> directly (Staff passwords and Admin accounts are managed
+        only by the institution).
+      </li>
+      <li>
+        <strong>Developer Privacy Contact:</strong> For technical privacy questions about the app, email
+        <a href="mailto:ibrahimmalik5605@gmail.com">ibrahimmalik5605@gmail.com</a>.
+      </li>
+    </ul>
+  </main>
+</body>
+</html>
