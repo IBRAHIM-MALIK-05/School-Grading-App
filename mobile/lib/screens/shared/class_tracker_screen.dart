@@ -1,15 +1,10 @@
 // lib/screens/shared/class_tracker_screen.dart
-// "MY CLASS" for the Class Teacher (and a read-only "Class Status" for Principal/VP, Admin).
-// Two simple sections:
-//  1. Subjects  - one compact row each: subject, teacher, "5/5 marks entered", Submitted / Pending
-//  2. Result cards - one row per student: Ready (+ View / Print) or Waiting, and EXACTLY
-//     which subject + teacher the card is still waiting for. No cross-checking tables.
-// The Class Teacher can also Publish (lock) / Unpublish the results at the bottom,
-// and press "Notify" on a pending subject to remind that subject teacher.
-// Fresh status without polling: the list is loaded again when this screen becomes active
-// again (back to this browser tab / window / app, or back from a result card), and also with
-// Refresh / pull down. "Last updated 14:32:05" shows how old the list is; while it reloads
-// the old list stays on screen, and a failed reload says the list may be out of date.
+// "My Class" for the Class Teacher (and read-only "Class Status" for Principal/VP & Admin).
+// Hierarchy:
+//  1. Summary card first (class status, subjects & cards counts, progress bar, freshness)
+//  2. Subjects: "Needs action" first (with Notify + reminder status), then "Submitted"
+//  3. Students: grouped by "Waiting" and "Ready"
+//  4. Publish / Unpublish section (Class Teacher only)
 
 import 'package:flutter/material.dart';
 
@@ -25,8 +20,11 @@ import 'report_card_view.dart';
 class ClassTrackerScreen extends StatefulWidget {
   final int classId;
   final bool isClassTeacher; // true = can publish / unpublish and print result cards
-  const ClassTrackerScreen(
-      {super.key, required this.classId, required this.isClassTeacher});
+  const ClassTrackerScreen({
+    super.key,
+    required this.classId,
+    required this.isClassTeacher,
+  });
 
   @override
   State<ClassTrackerScreen> createState() => _ClassTrackerScreenState();
@@ -57,7 +55,6 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
   }
 
   // Back to this browser tab / window / app: load again, if this screen is the one on top
-  // (one load on each return, no timer)
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || _loading) return;
@@ -131,18 +128,24 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
 
   Future<void> _openCard(int studentId) async {
     await Navigator.push(
-        context, MaterialPageRoute(builder: (_) => ReportCardView(studentId: studentId)));
+      context,
+      MaterialPageRoute(builder: (_) => ReportCardView(studentId: studentId)),
+    );
     if (mounted) _reload(); // back on this screen: marks may have changed meanwhile
   }
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isClassTeacher ? 'My Class' : 'Class Status'),
         actions: [
           IconButton(
-              icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _reload,
+          ),
         ],
       ),
       body: Builder(
@@ -151,118 +154,279 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
           if (tracker == null) {
             return _loadError != null && !_loading
                 ? ErrorView(error: _loadError!, onRetry: _reload)
-                : const LoadingView(message: 'Checking submissions...');
+                : const LoadingView(message: 'Loading class status...');
           }
           return RefreshIndicator(
             onRefresh: _reload,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _headerCard(tracker),
-                _freshness(),
-                const SizedBox(height: 12),
-                _sectionTitle('1. Subjects',
-                    '${tracker.submittedCount} of ${tracker.subjects.length} submitted'),
-                if (tracker.subjects.isEmpty)
-                  const EmptyView(message: 'No subjects are assigned to this class yet.'),
-                Card(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < tracker.subjects.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _subjectRow(tracker, tracker.subjects[i]),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _sectionTitle('2. Result cards',
-                    '${tracker.readyCount} of ${tracker.readiness.length} ready'),
-                if (tracker.readiness.isEmpty)
-                  const EmptyView(message: 'No students in this class.'),
-                for (final r in tracker.readiness) _studentCard(r),
-                if (widget.isClassTeacher) ...[
-                  const SizedBox(height: 16),
-                  _publishSection(tracker),
-                ],
-                const SizedBox(height: 24),
-              ],
-            ),
+            child: _buildList(tracker, semantic),
           );
         },
       ),
     );
   }
 
-  // "Last updated 14:32:05" (+ "Updating..." / "Could not update...")
-  Widget _freshness() {
+  Widget _buildList(ClassTracker tracker, AppSemanticColors semantic) {
+    final pendingSubjects =
+        tracker.subjects.where((s) => s.state != SubmissionState.submitted).toList();
+    final submittedSubjects =
+        tracker.subjects.where((s) => s.state == SubmissionState.submitted).toList();
+    final waitingStudents = tracker.readiness.where((r) => !r.isReady).toList();
+    final readyStudents = tracker.readiness.where((r) => r.isReady).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        _summaryCard(tracker, semantic),
+        if (_refreshFailed && !_loading) _refreshWarningBanner(semantic),
+        const SizedBox(height: 12),
+        _sectionHeader('Subjects', '${tracker.subjects.length}', semantic),
+        if (tracker.subjects.isEmpty)
+          const EmptyView(message: 'No subjects assigned to this class yet.')
+        else ...[
+          if (pendingSubjects.isNotEmpty) ...[
+            _groupLabel(
+              'Needs action (${pendingSubjects.length})',
+              semantic.warning,
+              key: const Key('subjectsNeedsActionHeading'),
+            ),
+            for (final s in pendingSubjects) _pendingSubjectCard(tracker, s, semantic),
+          ],
+          if (submittedSubjects.isNotEmpty) ...[
+            _groupLabel(
+              'Submitted (${submittedSubjects.length})',
+              semantic.success,
+              key: const Key('subjectsSubmittedHeading'),
+            ),
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < submittedSubjects.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _submittedSubjectRow(submittedSubjects[i], semantic),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+        const SizedBox(height: 12),
+        _sectionHeader('Students', '${tracker.readiness.length}', semantic),
+        if (tracker.readiness.isEmpty)
+          const EmptyView(message: 'No students in this class.')
+        else ...[
+          if (waitingStudents.isNotEmpty) ...[
+            _groupLabel(
+              'Waiting (${waitingStudents.length})',
+              semantic.warning,
+              key: const Key('studentsWaitingHeading'),
+            ),
+            for (final r in waitingStudents) _waitingStudentCard(r, semantic),
+          ],
+          if (readyStudents.isNotEmpty) ...[
+            _groupLabel(
+              'Ready (${readyStudents.length})',
+              semantic.success,
+              key: const Key('studentsReadyHeading'),
+            ),
+            for (final r in readyStudents) _readyStudentCard(r, semantic),
+          ],
+        ],
+        if (widget.isClassTeacher) ...[
+          const SizedBox(height: 12),
+          _publishSection(tracker, semantic),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  String _formatUpdatedTime() {
     final t = _updatedAt!;
     String two(int n) => n.toString().padLeft(2, '0');
-    final time = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
-    final failed = _refreshFailed && !_loading;
-    final color = failed ? AppColors.warning : AppColors.muted;
-    final text = _loading
-        ? 'Last updated $time  •  Updating...'
-        : failed
-            ? 'Could not update. Showing the list from $time. Tap Refresh to try again.'
-            : 'Last updated $time';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-      child: Row(
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+  }
+
+  Widget _summaryCard(ClassTracker tracker, AppSemanticColors semantic) {
+    final c = tracker.schoolClass;
+    final progress =
+        tracker.subjects.isEmpty ? 0.0 : tracker.submittedCount / tracker.subjects.length;
+    final time = _formatUpdatedTime();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        c.name,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Class Teacher: ${c.classTeacherName ?? 'not assigned'}',
+                        style: TextStyle(fontSize: 13, color: semantic.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(child: StatusChip.classStatus(c.statusLabel)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 290;
+                final subjectsBox = _statBox(
+                  'Subjects',
+                  '${tracker.submittedCount} of ${tracker.subjects.length} submitted',
+                  semantic,
+                );
+                final cardsBox = _statBox(
+                  'Result cards',
+                  '${tracker.readyCount} of ${tracker.readiness.length} ready',
+                  semantic,
+                );
+                if (narrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      subjectsBox,
+                      const SizedBox(height: 8),
+                      cardsBox,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: subjectsBox),
+                    const SizedBox(width: 8),
+                    Expanded(child: cardsBox),
+                  ],
+                );
+              },
+            ),
+            if (tracker.subjects.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 5,
+                  backgroundColor: semantic.surfaceSubtle,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    progress >= 1 ? semantic.success : semantic.accent,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.update, size: 14, color: semantic.muted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _loading ? 'Last updated $time  •  Updating...' : 'Last updated $time',
+                    style: TextStyle(fontSize: 12, color: semantic.muted),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statBox(String label, String value, AppSemanticColors semantic) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: semantic.surfaceSubtle,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: semantic.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(failed ? Icons.sync_problem : Icons.update, size: 16, color: color),
-          const SizedBox(width: 6),
-          Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: color))),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, color: semantic.muted, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
         ],
       ),
     );
   }
 
-  Widget _sectionTitle(String title, String summary) {
+  Widget _refreshWarningBanner(AppSemanticColors semantic) {
+    final time = _formatUpdatedTime();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: semantic.warningSurface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: semantic.warning.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.sync_problem, size: 18, color: semantic.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Could not update. Showing the list from $time. Tap Refresh to try again.',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, String count, AppSemanticColors semantic) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Expanded(
-            child: Text(title,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
           ),
-          const SizedBox(width: 8),
-          // Flexible: with large accessibility text the summary wraps instead of overflowing
-          Flexible(
-            child: Text(summary,
-                textAlign: TextAlign.end, style: const TextStyle(color: AppColors.muted)),
+          Text(
+            count,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: semantic.muted),
           ),
         ],
       ),
     );
   }
 
-  Widget _headerCard(ClassTracker tracker) {
-    final c = tracker.schoolClass;
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.name,
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text('Class Teacher: ${c.classTeacherName ?? 'not assigned'}'),
-                  Text('${c.studentCount} students',
-                      style: const TextStyle(color: AppColors.muted)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(child: StatusChip.classStatus(c.statusLabel)), // shrinks (wraps) with large text
-          ],
-        ),
+  Widget _groupLabel(String text, Color color, {Key? key}) {
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color),
       ),
     );
   }
@@ -275,7 +439,6 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
       s.assignmentId > 0 &&
       s.teacherId != dataService.currentUser?.id;
 
-  // Class Teacher -> one subject teacher: "please submit your marks"
   Future<void> _notify(ClassTracker tracker, SubjectStatus s) async {
     if (_isNotifying) return;
     var note = '';
@@ -288,9 +451,10 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${s.teacherName} will get a reminder in the app that you are waiting for '
-                'the ${s.subjectName} marks of ${tracker.schoolClass.name} '
-                '(${s.enteredCount}/${s.studentCount} entered, not submitted).'),
+            Text(
+              'Send a reminder to ${s.teacherName} for ${s.subjectName} '
+              '(${tracker.schoolClass.name}: ${s.enteredCount}/${s.studentCount} entered).',
+            ),
             const SizedBox(height: 12),
             TextField(
               maxLength: 200,
@@ -299,7 +463,6 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
               decoration: const InputDecoration(
                 labelText: 'Short note (optional)',
                 hintText: 'e.g. Please submit by Friday.',
-                border: OutlineInputBorder(),
               ),
             ),
           ],
@@ -333,7 +496,7 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
       final message =
           await dataService.sendReminder(s.assignmentId, cleanNote.isEmpty ? null : cleanNote);
       if (mounted) {
-        showMessage(context, message); // "Reminder sent to Teacher Usman for Physics."
+        showMessage(context, message);
         _reload();
       }
     } catch (e) {
@@ -343,133 +506,87 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
     }
   }
 
-  static const _muted = TextStyle(fontSize: 13, color: AppColors.muted);
-
-  // One compact line per subject
-  Widget _subjectRow(ClassTracker tracker, SubjectStatus s) {
+  Widget _pendingSubjectCard(
+    ClassTracker tracker,
+    SubjectStatus s,
+    AppSemanticColors semantic,
+  ) {
     final receipt = widget.isClassTeacher ? _sentByAssignment[s.assignmentId] : null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                // Wrap = on a narrow phone "5/30 marks entered" moves to the next line
-                // as a whole instead of breaking in the middle
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    Text(s.teacherName, style: _muted),
-                    Text('•  ${s.enteredCount}/${s.studentCount} marks entered', style: _muted),
-                  ],
-                ),
-                if (receipt != null) ...[
-                  const SizedBox(height: 3),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        receipt.isMarkedRead
-                            ? Icons.mark_email_read_outlined
-                            : receipt.isWaiting
-                                ? Icons.schedule_send_outlined
-                                : Icons.info_outline,
-                        size: 14,
-                        color: receipt.isMarkedRead ? AppColors.success : AppColors.muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          receipt.statusText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: receipt.isMarkedRead ? FontWeight.w600 : FontWeight.normal,
-                            color: receipt.isMarkedRead ? AppColors.success : AppColors.muted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              StatusChip.classTeacherView(s.state),
-              if (_canNotify(s))
-                TextButton.icon(
-                  onPressed: _isNotifying ? null : () => _notify(tracker, s),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                  label: const Text('Notify'),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    final isDraft = s.enteredCount > 0;
+    final statusColor = isDraft ? semantic.warning : semantic.danger;
+    final progressLabel = isDraft
+        ? '${s.enteredCount}/${s.studentCount} marks entered (draft)'
+        : 'Not started';
 
-  // One student: Ready (with View / Print) or Waiting (with the exact subjects + teachers)
-  Widget _studentCard(StudentReadiness r) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(radius: 18, child: Text(r.rollNo, style: const TextStyle(fontSize: 13))),
-                const SizedBox(width: 12),
+                Icon(
+                  isDraft ? Icons.edit_note : Icons.hourglass_bottom,
+                  size: 20,
+                  color: statusColor,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(r.fullName,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                ),
-                StatusChip.cardReady(r.isReady),
-              ],
-            ),
-            if (r.isReady)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _openCard(r.studentId),
-                  icon: Icon(widget.isClassTeacher ? Icons.print_outlined : Icons.visibility_outlined,
-                      size: 18),
-                  label: Text(widget.isClassTeacher ? 'View / Print Result Card' : 'View Result Card'),
-                ),
-              )
-            else ...[
-              const SizedBox(height: 6),
-              for (final w in r.waitingOn)
-                Padding(
-                  padding: const EdgeInsets.only(left: 48, top: 2),
-                  child: Row(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.hourglass_bottom, size: 14, color: AppColors.warning),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text('Waiting on: ${w.sentence}',
-                            style: const TextStyle(fontSize: 13)),
+                      Text(
+                        s.subjectName,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${s.teacherName}  •  $progressLabel',
+                        style: TextStyle(fontSize: 13, color: semantic.muted),
                       ),
                     ],
                   ),
                 ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => _openCard(r.studentId),
-                  child: const Text('View incomplete card'),
-                ),
+                if (_canNotify(s)) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: _isNotifying ? null : () => _notify(tracker, s),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ),
+                    icon: const Icon(Icons.notifications_active_outlined, size: 16),
+                    label: const Text('Notify'),
+                  ),
+                ],
+              ],
+            ),
+            if (receipt != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    receipt.isMarkedRead
+                        ? Icons.mark_email_read_outlined
+                        : Icons.schedule_send_outlined,
+                    size: 14,
+                    color: receipt.isMarkedRead ? semantic.success : semantic.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      receipt.statusText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: receipt.isMarkedRead ? FontWeight.w600 : FontWeight.normal,
+                        color: receipt.isMarkedRead ? semantic.success : semantic.muted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
@@ -478,49 +595,206 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
     );
   }
 
-  Widget _publishSection(ClassTracker tracker) {
+  Widget _submittedSubjectRow(SubjectStatus s, AppSemanticColors semantic) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle, size: 18, color: semantic.success),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.subjectName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  '${s.teacherName}  •  ${s.enteredCount}/${s.studentCount}',
+                  style: TextStyle(fontSize: 12, color: semantic.muted),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'Submitted',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: semantic.success),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _waitingStudentCard(StudentReadiness r, AppSemanticColors semantic) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: semantic.warningSurface,
+                  foregroundColor: semantic.warning,
+                  child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    r.fullName,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final w in r.waitingOn)
+              Padding(
+                padding: const EdgeInsets.only(left: 46, bottom: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.hourglass_bottom, size: 14, color: semantic.warning),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        w.sentence,
+                        style: TextStyle(fontSize: 13, color: semantic.muted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _openCard(r.studentId),
+                child: const Text('View incomplete card'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _readyStudentCard(StudentReadiness r, AppSemanticColors semantic) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: semantic.successSurface,
+                  foregroundColor: semantic.success,
+                  child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    r.fullName,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _openCard(r.studentId),
+                icon: Icon(
+                  widget.isClassTeacher ? Icons.print_outlined : Icons.visibility_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  widget.isClassTeacher ? 'View / Print Result Card' : 'View Result Card',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _publishSection(ClassTracker tracker, AppSemanticColors semantic) {
     final c = tracker.schoolClass;
-    final spinner = const SizedBox(
-        height: 18,
-        width: 18,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white));
+    const spinner = SizedBox(
+      height: 18,
+      width: 18,
+      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+    );
 
     if (c.isPublished) {
-      return FilledButton.icon(
-        onPressed: _isPublishing ? null : () => _setPublished(tracker, false),
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.warning,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+      return Card(
+        color: semantic.successSurface,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lock, size: 18, color: semantic.success),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Results are published and marks are locked.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _isPublishing ? null : () => _setPublished(tracker, false),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.warning,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: _isPublishing ? spinner : const Icon(Icons.lock_open),
+                label: const Text('Unpublish results (unlock marks)'),
+              ),
+            ],
+          ),
         ),
-        icon: _isPublishing ? spinner : const Icon(Icons.lock_open),
-        label: const Text('Unpublish results (unlock marks)'),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FilledButton.icon(
-          onPressed: (tracker.canPublish && !_isPublishing)
-              ? () => _setPublished(tracker, true)
-              : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.success,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          icon: _isPublishing ? spinner : const Icon(Icons.publish),
-          label: const Text('Publish results'),
-        ),
-        if (!tracker.canPublish)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              tracker.publishHint,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.muted),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              onPressed:
+                  (tracker.canPublish && !_isPublishing) ? () => _setPublished(tracker, true) : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.success,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: _isPublishing ? spinner : const Icon(Icons.publish),
+              label: const Text('Publish results'),
             ),
-          ),
-      ],
+            if (!tracker.canPublish)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  tracker.publishHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: semantic.muted),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

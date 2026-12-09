@@ -55,16 +55,18 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
 | `PUT /api/users/RestoreById?id=` | undo a soft delete |
 | `DELETE /api/users/HardDeleteById?id=` | remove the row for ever – refused (409) while marks or other rows still point to it |
 
-**Notifications (own backend + `flutter_local_notifications`, no Firebase).** Two new tables
-(`school_settings`, `notifications`, migration `AddNotifications`):
+**Notifications (own backend + Android FCM push + `flutter_local_notifications`).** Tables
+(`school_settings`, `notifications`, `device_tokens`):
 - The **Principal / VP** sets the *Result Date* on the dashboard (calendar; a past date = 400).
 - Every teacher sees it as a banner and has a **Notification Bell** with a red unread badge.
-  The app asks `GET /api/notifications` at login and every 30 seconds.
-- **Automatic reminders need no cron job** (the free Azure F1 sleeps). Each time a teacher's
-  app asks, the server counts the days left and adds a reminder if one is due:
-  - 7 days → `deadline_one_week`;
-  - 6–3 days → `deadline_daily`;
+  The app asks `GET /api/notifications` at login and every 30 seconds while active.
+- **Automatic Result Date reminders** are checked on `GET /api/notifications` and by the
+  scheduled workflow `.github/workflows/deadline-reminders.yml` (`POST /api/notifications/run-deadline-check`,
+  which wakes Azure F1 and pushes via FCM when due):
+  - 7 days → `deadline_one_week` (single 1-week heads-up);
   - 2–0 days → red `deadline_urgent`.
+  *(The older 6–3-day `deadline_daily` reminders are retired; historical rows remain in MySQL
+  untouched but hidden from the inbox and unread count.)*
 
   A teacher gets at most one reminder per type per day, and only while they still have
   unsubmitted marks. Their last *Submit* marks the unread reminders as read, and their
@@ -72,7 +74,10 @@ The backend maintainer has extra Admin-only endpoints in **Swagger only** – th
 - On **My Class** the Class Teacher presses **Notify** next to a pending subject. That
   subject teacher gets a *"Marks Reminder — Class 8 - B (Physics)"* with an optional note.
   The same subject cannot be nudged again while the last reminder is unread (429, 60 min).
-  When that teacher submits the subject, the reminder is marked as read by itself.
+  When that teacher marks the reminder read, the Class Teacher sees a sender read receipt;
+  when that teacher submits the subject, the reminder is marked as read automatically.
+- **Staff Appearance:** Teachers and the VP can switch **System / Light / Dark** on the
+  Staff login menu or navigation drawer (persisted locally).
 - New unread notifications pop up as a real phone / Windows / browser alert. On the web,
   permission is asked only after a click on *Enable Desktop/Browser Alerts*; `zonedSchedule`
   is never used. If alerts are blocked, the bell and the in-app message still work.
@@ -188,6 +193,16 @@ flutter run -d chrome
 The server address is one line in `mobile/lib/services/api_config.dart`:
 Azure `https://school-grading-api-bcgi.azurewebsites.net/api` (current),
 local `http://localhost:5080/api`, Android emulator + local API `http://10.0.2.2:5080/api`.
+
+### School-PC Admin Web Package
+Build the standalone Admin web bundle (`mobile/lib/main_admin.dart`) with:
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/package_admin_web.ps1
+```
+This outputs `mobile/build/release_packages/SchoolGradingAdmin-web/` and `SchoolGradingAdmin-web.zip`.
+Extract the entire folder on the school PC, run `Create-DesktopShortcut.ps1` to place **School Grading Admin**
+on the Desktop, and double-click it to serve the local bundle in Microsoft Edge connected to Azure
+(no Flutter SDK, Visual Studio, or local database required on the school PC).
 
 Only the API is deployed automatically (GitHub Actions on a push to `api/**`). The app is not
 published anywhere: it runs from this source, so every Chrome tab, web build or APK must be

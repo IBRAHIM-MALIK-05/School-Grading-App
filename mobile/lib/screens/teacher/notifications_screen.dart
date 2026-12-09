@@ -1,13 +1,7 @@
 // lib/screens/teacher/notifications_screen.dart
-// The Teacher's Notifications: unread first, then earlier ones.
-//  - URGENT (2 days or less before the Result Date): red card
-//  - Class Teacher reminders: "From Class Teacher" badge + "Open marks" (that subject's
-//    marks screen, only if the subject + class is still assigned to this teacher)
-//  - Result Date reminders: "My subjects" (back to the teacher home with all subjects)
-//  - "Mark as read" button (or tap the card), "Mark all read" in the AppBar.
-//    A card turns "Read" only when the server confirms it; if not, a red message says why.
-//    Opening a reminder also marks it as read.
-//  - "Enable Browser Alerts": asks for pop-up permission only after a real click (web safe)
+// Teacher Notifications inbox: unread first, then earlier ones.
+// Keeps real notifications, push alerts opt-in (when off), Mark as read,
+// Mark all read, navigation, and read receipts working without header clutter.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +16,19 @@ import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 import '../shared/class_tracker_screen.dart';
 import 'marks_entry.dart';
+
+final _notePattern = RegExp(r'\s*\bNote:\s*(.+)$', dotAll: true);
+
+/// Splits a trailing `"Note: ..."` portion out of a notification message
+/// so teacher notes can be displayed with clear visual hierarchy.
+({String body, String? note}) splitNotificationNote(String message) {
+  final match = _notePattern.firstMatch(message);
+  if (match == null) return (body: message, note: null);
+  final note = match.group(1)?.trim() ?? '';
+  if (note.isEmpty) return (body: message, note: null);
+  final body = message.substring(0, match.start).trim();
+  return (body: body, note: note);
+}
 
 class NotificationsScreen extends StatefulWidget {
   final int? highlightNotificationId;
@@ -58,14 +65,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  // "Open marks" / "My subjects"
+  // "Open marks" / "My class" / "My subjects"
   Future<void> _goTo(AppNotification n) async {
-    // Opening a reminder counts as reading it (a failure here must not block the way there;
-    // the card and the bell then simply stay unread)
+    // Opening a reminder counts as reading it (a failure here must not block navigation)
     notificationCenter.markRead(n).catchError((_) {});
 
     if (n.target == NotificationTarget.mySubjects) {
-      // The teacher home (first screen after login) is the list of all my subjects
       Navigator.popUntil(context, (route) => route.isFirst);
       return;
     }
@@ -86,20 +91,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     setState(() => _opening = n.id);
     try {
-      // Only MY subjects: the Admin may have given this subject + class to another teacher
-      // (the API would refuse it too, with 403)
       final mine = await dataService.getMyAssignments();
       if (!mounted) return;
       final assignment = assignmentById(mine, n.assignmentId);
       if (assignment == null) {
-        showMessage(context,
-            'This subject and class are no longer assigned to you, so their marks cannot be opened.',
-            isError: true);
+        showMessage(
+          context,
+          'This subject and class are no longer assigned to you, so their marks cannot be opened.',
+          isError: true,
+        );
         return;
       }
       setState(() => _opening = null);
-      await Navigator.push(context,
-          MaterialPageRoute(builder: (_) => MarksEntryScreen(assignmentId: assignment.id)));
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => MarksEntryScreen(assignmentId: assignment.id)),
+      );
       notificationCenter.refresh();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), isError: true);
@@ -119,32 +126,52 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     showMessage(
       context,
       on
-          ? 'Pop-up alerts are on. New notifications will pop up even in another tab.'
-          : 'Pop-up alerts were not allowed. The bell in the app still shows every notification.',
+          ? 'Pop-up alerts turned on.'
+          : 'Pop-up alerts were not allowed. Notifications still appear here.',
       isError: !on,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
+    final appBarFg = Theme.of(context).appBarTheme.foregroundColor ?? Colors.white;
+
     return ListenableBuilder(
       listenable: notificationCenter,
       builder: (context, _) {
         final inbox = notificationCenter.inbox;
         final unread = inbox.items.where((n) => !n.isRead).toList();
         final earlier = inbox.items.where((n) => n.isRead).toList();
+        final alertsWidget = _alertsCard(semantic);
+        final width = MediaQuery.sizeOf(context).width;
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        final compactMarkAll = width < 360 || (width / textScale) < 285;
 
         return Scaffold(
           appBar: AppBar(
             title: const Text('Notifications'),
             actions: [
-              TextButton.icon(
-                onPressed: inbox.unreadCount > 0 ? _markAllRead : null,
-                style: TextButton.styleFrom(
-                    foregroundColor: Colors.white, disabledForegroundColor: Colors.white38),
-                icon: const Icon(Icons.done_all, size: 18),
-                label: const Text('Mark all read'),
-              ),
+              if (compactMarkAll)
+                IconButton(
+                  key: const Key('markAllReadButton'),
+                  onPressed: inbox.unreadCount > 0 ? _markAllRead : null,
+                  tooltip: 'Mark all read',
+                  icon: const Icon(Icons.done_all),
+                  color: appBarFg,
+                  disabledColor: appBarFg.withValues(alpha: 0.38),
+                )
+              else
+                TextButton.icon(
+                  key: const Key('markAllReadButton'),
+                  onPressed: inbox.unreadCount > 0 ? _markAllRead : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: appBarFg,
+                    disabledForegroundColor: appBarFg.withValues(alpha: 0.38),
+                  ),
+                  icon: const Icon(Icons.done_all, size: 18),
+                  label: const Text('Mark all read'),
+                ),
             ],
           ),
           body: RefreshIndicator(
@@ -152,15 +179,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                _alertsCard(),
-                if (inbox.resultDate != null && (inbox.daysRemaining ?? -1) >= 0) _resultDateLine(inbox),
-                const SizedBox(height: 8),
+                if (alertsWidget != null) ...[
+                  alertsWidget,
+                  const SizedBox(height: 8),
+                ],
                 if (inbox.items.isEmpty)
-                  const EmptyView(message: 'No notifications yet.\nReminders about your marks will appear here.'),
-                if (unread.isNotEmpty) _heading('Unread (${unread.length})'),
-                for (final n in unread) _card(n),
-                if (earlier.isNotEmpty) _heading('Earlier'),
-                for (final n in earlier) _card(n),
+                  const EmptyView(
+                    message: 'No notifications yet.\nReminders about your marks appear here.',
+                  ),
+                if (unread.isNotEmpty) _heading('Unread (${unread.length})', semantic),
+                for (final n in unread) _card(n, semantic),
+                if (earlier.isNotEmpty) _heading('Earlier', semantic),
+                for (final n in earlier) _card(n, semantic),
               ],
             ),
           ),
@@ -169,60 +199,62 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _heading(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+  Widget _heading(String text, AppSemanticColors semantic) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: semantic.muted,
+          ),
+        ),
       );
 
-  Widget _resultDateLine(NotificationInbox inbox) {
-    final urgent = (inbox.daysRemaining ?? 99) <= 2;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          Icon(Icons.event, size: 18, color: urgent ? AppColors.danger : AppColors.primary),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Result Date: ${formatDay(inbox.resultDate!)}  •  ${daysLeftText(inbox.daysRemaining)}',
-              style: TextStyle(
-                  fontWeight: FontWeight.w600, color: urgent ? AppColors.danger : AppColors.primary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // "Enable Browser Alerts" (or a short note if pop-ups are on / blocked / not available)
-  Widget _alertsCard() {
-    final status = LocalAlerts.instance.status;
-    final where = kIsWeb ? 'Browser' : 'Pop-up';
-    switch (status) {
+  // Only shown when pop-up alerts are off or blocked — never clutters the inbox when alerts are on/unsupported.
+  Widget? _alertsCard(AppSemanticColors semantic) {
+    switch (LocalAlerts.instance.status) {
       case AlertStatus.on:
-        return _note(Icons.notifications_active, AppColors.success, '$where alerts are on.');
-      case AlertStatus.blocked:
-        return _note(
-            Icons.notifications_off_outlined,
-            AppColors.warning,
-            kIsWeb
-                ? 'Browser alerts are blocked in browser settings. The bell still shows everything.'
-                : 'Pop-up alerts are blocked in phone settings. The bell still shows everything.');
       case AlertStatus.unsupported:
-        return _note(Icons.info_outline, AppColors.muted,
-            'Pop-up alerts are not available here. The bell still shows everything.');
+        return null;
+      case AlertStatus.blocked:
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: semantic.warningSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: semantic.warning.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.notifications_off_outlined, size: 18, color: semantic.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Pop-up alerts are blocked in settings. Notifications still appear here.',
+                  style: TextStyle(fontSize: 13, color: semantic.warning),
+                ),
+              ),
+            ],
+          ),
+        );
       case AlertStatus.off:
         return Card(
+          margin: const EdgeInsets.only(bottom: 4),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Get a pop-up when a reminder arrives',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                const Text('Optional. Without it, new reminders still show on the bell.',
-                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                const Text(
+                  'Turn on pop-up alerts',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Optional — reminders always appear here.',
+                  style: TextStyle(fontSize: 13, color: semantic.muted),
+                ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
@@ -238,46 +270,41 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  Widget _note(IconData icon, Color color, String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-            Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: color))),
-          ],
-        ),
-      );
-
   Widget _badge(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
         ),
-        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
+        ),
       );
 
-  // Bottom of a card: "Mark as read" (or "Read") + where the reminder leads.
-  // Wrap = on a narrow phone the second button moves to its own line.
-  Widget _actions(AppNotification n) {
+  Widget _actions(AppNotification n, AppSemanticColors semantic) {
     const compact = VisualDensity.compact;
     final opening = _opening == n.id;
     final toMarks = n.target == NotificationTarget.marksEntry;
     final toClass = n.target == NotificationTarget.myClass;
+
     return Wrap(
       spacing: 8,
+      runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (n.isRead)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.done, size: 16, color: AppColors.muted),
-              SizedBox(width: 4),
-              Text('Read', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-            ]),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.done, size: 16, color: semantic.muted),
+                const SizedBox(width: 4),
+                Text('Read', style: TextStyle(fontSize: 12, color: semantic.muted)),
+              ],
+            ),
           )
         else
           TextButton.icon(
@@ -290,7 +317,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           style: OutlinedButton.styleFrom(visualDensity: compact),
           onPressed: _opening != null ? null : () => _goTo(n),
           icon: opening
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : Icon(
                   toMarks
                       ? Icons.edit_note
@@ -299,89 +330,148 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           : Icons.list_alt,
                   size: 18,
                 ),
-          label: Text(toMarks
-              ? 'Open marks'
-              : toClass
-                  ? 'My class'
-                  : 'My subjects'),
+          label: Text(
+            toMarks
+                ? 'Open marks'
+                : toClass
+                    ? 'My class'
+                    : 'My subjects',
+          ),
         ),
       ],
     );
   }
 
-  Widget _card(AppNotification n) {
+  Widget _card(AppNotification n, AppSemanticColors semantic) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     final highlighted = widget.highlightNotificationId == n.id;
     final Color color;
     final IconData icon;
     final String badge;
     if (n.isUrgent) {
-      color = AppColors.danger;
+      color = semantic.danger;
       icon = Icons.warning_amber_rounded;
       badge = 'URGENT';
     } else if (n.isReadReceipt) {
-      color = AppColors.success;
+      color = semantic.success;
       icon = Icons.mark_email_read_outlined;
       badge = 'Marked read';
     } else if (n.isClassTeacherReminder) {
-      color = AppColors.primary;
+      color = semantic.accent;
       icon = Icons.campaign_outlined;
-      badge = 'From Class Teacher';
+      badge = 'Class Teacher';
     } else {
-      color = AppColors.warning;
+      color = semantic.warning;
       icon = Icons.event_note;
       badge = 'Result Date';
     }
 
+    final split = splitNotificationNote(n.message);
+    final cardColor = highlighted
+        ? color.withValues(alpha: 0.10)
+        : (n.isUrgent && !n.isRead ? semantic.dangerSurface : null);
+
     return Card(
       key: highlighted ? Key('highlightedNotification_${n.id}') : null,
-      color: highlighted
-          ? color.withValues(alpha: 0.08)
-          : (n.isUrgent && !n.isRead ? const Color(0xFFFFEBEE) : null),
+      color: cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
           width: highlighted ? 2 : 1,
-          color: highlighted ? color : (n.isRead ? Colors.black12 : color.withValues(alpha: 0.6)),
+          color: highlighted
+              ? color
+              : (n.isRead ? semantic.border : color.withValues(alpha: 0.55)),
         ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => _open(n),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: n.isRead ? AppColors.muted : color),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Wrap = with a narrow phone or large text the time moves under the badge
-                    Wrap(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: n.isRead ? semantic.muted : color),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        _badge(badge, color),
-                        Text(formatTimestamp(n.createdAt),
-                            style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                        _badge(badge, n.isRead ? semantic.muted : color),
+                        Text(
+                          formatTimestamp(n.createdAt),
+                          style: TextStyle(fontSize: 12, color: semantic.muted),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(n.title,
-                        style: TextStyle(
-                            fontWeight: n.isRead ? FontWeight.w500 : FontWeight.bold,
-                            color: n.isRead ? Colors.black87 : color)),
-                    const SizedBox(height: 2),
-                    Text(n.message, style: const TextStyle(fontSize: 13)),
-                    const SizedBox(height: 4),
-                    _actions(n),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                n.title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: n.isRead ? FontWeight.w600 : FontWeight.bold,
+                  color: (n.isUrgent && !n.isRead) ? semantic.danger : onSurface,
                 ),
               ),
+              if (split.body.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  split.body,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.45,
+                    color: onSurface,
+                  ),
+                ),
+              ],
+              if (split.note != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  decoration: BoxDecoration(
+                    color: semantic.noteSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border(
+                      left: BorderSide(color: color, width: 3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Note',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: semantic.muted,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        split.note!,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.45,
+                          color: onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              _actions(n, semantic),
             ],
           ),
         ),

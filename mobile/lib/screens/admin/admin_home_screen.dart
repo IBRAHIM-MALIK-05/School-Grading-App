@@ -86,17 +86,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget _desktopLayout(BuildContext context) {
     final user = dataService.currentUser;
     final sectionTitle = _sections[_selectedIndex].label;
+    final semantic = AppSemanticColors.of(context);
 
     return Scaffold(
       body: Row(
         children: [
           Container(
             width: 244,
-            decoration: const BoxDecoration(
-              border: Border(right: BorderSide(color: Colors.black12)),
+            decoration: BoxDecoration(
+              border: Border(right: BorderSide(color: semantic.border)),
             ),
             child: Material(
-              color: Colors.white,
+              color: semantic.surfaceCard,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -464,8 +465,10 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                     children: [
                       _resetRequestsPanel(),
                       const SizedBox(height: 12),
-                      Text('Welcome ${me.fullName}  •  showing ${users.length} of ${all.length} accounts',
-                          style: const TextStyle(color: AppColors.muted)),
+                      Text(
+                        'Showing ${users.length} of ${all.length} accounts',
+                        style: TextStyle(color: AppSemanticColors.of(context).muted),
+                      ),
                       const SizedBox(height: 8),
                       if (users.isEmpty) const EmptyView(message: 'No user matches your search.'),
                       for (final user in users) _userCard(user, me),
@@ -536,6 +539,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   }
 
   Widget _resetRequestsPanel() {
+    final semantic = AppSemanticColors.of(context);
     return FutureBuilder<List<PasswordResetRequestItem>>(
       future: _requestsFuture,
       builder: (context, snapshot) {
@@ -545,11 +549,11 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
 
         return Card(
           key: const Key('passwordResetRequestsCard'),
-          color: hasPending ? Colors.amber.shade50 : null,
+          color: hasPending ? semantic.warningSurface : null,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: hasPending ? AppColors.warning : Colors.grey.shade300,
+              color: hasPending ? semantic.warning : semantic.border,
               width: hasPending ? 1.5 : 1,
             ),
           ),
@@ -568,7 +572,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                       children: [
                         Icon(
                           Icons.lock_reset,
-                          color: hasPending ? AppColors.warning : AppColors.primary,
+                          color: hasPending ? semantic.warning : semantic.accent,
                         ),
                         const SizedBox(width: 8),
                         const Text(
@@ -582,8 +586,8 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                       decoration: BoxDecoration(
                         color: hasPending
-                            ? AppColors.warning.withValues(alpha: 0.18)
-                            : Colors.grey.shade200,
+                            ? semantic.warning.withValues(alpha: 0.18)
+                            : semantic.surfaceSubtle,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -593,7 +597,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
-                          color: hasPending ? AppColors.warning : AppColors.muted,
+                          color: hasPending ? semantic.warning : semantic.muted,
                         ),
                       ),
                     ),
@@ -612,7 +616,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                       Expanded(
                         child: Text(
                           errorText(snapshot.error!),
-                          style: const TextStyle(color: AppColors.danger),
+                          style: TextStyle(color: semantic.danger),
                         ),
                       ),
                       TextButton(onPressed: _reloadRequests, child: const Text('Retry')),
@@ -624,9 +628,9 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                     child: LinearProgressIndicator(),
                   )
                 else if (requests.isEmpty)
-                  const Text(
+                  Text(
                     'No pending password reset requests.',
-                    style: TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: semantic.muted),
                   )
                 else
                   for (final req in requests) _resetRequestRow(req),
@@ -639,6 +643,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   }
 
   Widget _resetRequestRow(PasswordResetRequestItem req) {
+    final semantic = AppSemanticColors.of(context);
     final busy = _busyRequestIds.contains(req.id);
     return Container(
       key: Key('resetRequestRow_${req.id}'),
@@ -646,9 +651,9 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: semantic.surfaceCard,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: semantic.border),
       ),
       child: Wrap(
         spacing: 12,
@@ -667,7 +672,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
               const SizedBox(height: 2),
               Text(
                 '${req.roleLabel}  •  Requested ${formatTimestamp(req.requestedAt)}',
-                style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                style: TextStyle(color: semantic.muted, fontSize: 13),
               ),
             ],
           ),

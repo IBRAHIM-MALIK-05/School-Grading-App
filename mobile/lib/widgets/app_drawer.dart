@@ -14,6 +14,7 @@ import '../screens/shared/manage_students_screen.dart';
 import '../services/current_service.dart';
 import '../services/notification_center.dart';
 import '../services/push_service.dart';
+import '../services/theme_controller.dart';
 import 'app_theme.dart';
 
 class AppDrawer extends StatelessWidget {
@@ -46,6 +47,7 @@ class AppDrawer extends StatelessWidget {
     if (user == null) return const Drawer();
     final portal = AppPortalScope.maybeOf(context)?.portal;
     final showAdminMenu = user.isAdmin && portal != AppPortal.staff && adminHomeTitle != null;
+    final semantic = AppSemanticColors.of(context);
 
     return Drawer(
       child: ListView(
@@ -108,6 +110,65 @@ class AppDrawer extends StatelessWidget {
               title: const Text('Manage Students'),
               onTap: () => _open(context, const ManageStudentsScreen()),
             ),
+          if (!showAdminMenu) ...[
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Appearance',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: semantic.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ValueListenableBuilder<ThemeMode>(
+                    valueListenable: themeController,
+                    builder: (context, mode, _) => SegmentedButton<ThemeMode>(
+                      key: const Key('themeModeSelector'),
+                      showSelectedIcon: false,
+                      style: ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: WidgetStateProperty.all(
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        ),
+                      ),
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('System', maxLines: 1),
+                          ),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Light', maxLines: 1),
+                          ),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Dark', maxLines: 1),
+                          ),
+                        ),
+                      ],
+                      selected: {mode},
+                      onSelectionChanged: (values) => themeController.setMode(values.first),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const Divider(),
           ListTile(
             leading: const Icon(Icons.password),
@@ -116,8 +177,8 @@ class AppDrawer extends StatelessWidget {
                 _open(context, const ChangePasswordScreen(forced: false)),
           ),
           ListTile(
-            leading: const Icon(Icons.logout, color: AppColors.danger),
-            title: const Text('Logout', style: TextStyle(color: AppColors.danger)),
+            leading: Icon(Icons.logout, color: semantic.danger),
+            title: Text('Logout', style: TextStyle(color: semantic.danger)),
             onTap: () => _logout(context),
           ),
         ],

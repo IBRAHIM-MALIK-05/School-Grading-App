@@ -128,9 +128,9 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
             const SizedBox(height: 8),
             Expanded(
               child: visible.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text('Nothing matches your search.',
-                          style: TextStyle(color: AppColors.muted)))
+                          style: TextStyle(color: AppSemanticColors.of(context).muted)))
                   : ListView.separated(
                       itemCount: visible.length,
                       separatorBuilder: (_, _) => const Divider(height: 1, indent: 16),
@@ -174,13 +174,14 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
       );
     }
     final isSelected = _ticked.contains(item.value);
+    final accent = AppSemanticColors.of(context).accent;
     return ListTile(
       enabled: item.enabled,
       leading: item.icon == null ? null : Icon(item.icon),
       title: Text(item.title,
           style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
       subtitle: subtitle,
-      trailing: isSelected ? const Icon(Icons.check, color: AppColors.primary) : null,
+      trailing: isSelected ? Icon(Icons.check, color: accent) : null,
       onTap: () => Navigator.pop(context, item),
     );
   }
@@ -230,7 +231,7 @@ class PickerField extends StatelessWidget {
           child: Text(
             valueText,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: isEmpty ? AppColors.muted : null),
+            style: TextStyle(color: isEmpty ? AppSemanticColors.of(context).muted : null),
           ),
         ),
       ),
@@ -274,7 +275,7 @@ class _SearchBoxState extends State<SearchBox> {
         prefixIcon: const Icon(Icons.search),
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppSemanticColors.of(context).surfaceCard,
         suffixIcon: _controller.text.isEmpty
             ? null
             : IconButton(

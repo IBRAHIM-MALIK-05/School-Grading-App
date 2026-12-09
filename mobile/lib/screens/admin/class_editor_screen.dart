@@ -365,12 +365,14 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
   // One subject: name, its teacher (searchable picker) and a remove button
   Widget _subjectRow(SubjectInfo s) {
     final teacher = _teacher(_subjectTeacher[s.id]);
+    final semantic = AppSemanticColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 12),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: semantic.surfaceSubtle,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: semantic.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

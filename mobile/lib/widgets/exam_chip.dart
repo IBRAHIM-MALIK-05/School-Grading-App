@@ -17,27 +17,28 @@ class ExamChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = examName;
     if (name == null) return const SizedBox.shrink();
+    final accent = AppSemanticColors.of(context).accent;
     return Container(
       key: const Key('examChip'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
+        color: accent.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Icon(Icons.assignment_outlined, size: 16, color: AppColors.primary),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(Icons.assignment_outlined, size: 16, color: accent),
           ),
           const SizedBox(width: 6),
           Flexible(
             child: Text('Exam: $name',
                 softWrap: true,
-                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: accent, fontWeight: FontWeight.w600)),
           ),
         ],
       ),

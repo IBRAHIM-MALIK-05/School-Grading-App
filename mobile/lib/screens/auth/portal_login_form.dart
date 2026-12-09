@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_portal.dart';
 import '../../services/current_service.dart';
+import '../../services/theme_controller.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
 
@@ -68,7 +69,7 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
     final password = _passwordController.text;
 
     if (loginId.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Please fill in all fields.');
+      setState(() => _errorMessage = 'Please enter your Login ID and password.');
       return;
     }
 
@@ -114,7 +115,16 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.accentColor;
+    final theme = Theme.of(context);
+    final semantic = AppSemanticColors.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = semantic.resolveStatus(widget.accentColor);
+    final buttonBg = isDark && widget.portal == AppPortal.staff
+        ? theme.colorScheme.primary
+        : widget.accentColor;
+    final buttonFg = isDark && widget.portal == AppPortal.staff
+        ? theme.colorScheme.onPrimary
+        : Colors.white;
 
     final formBody = Column(
       mainAxisSize: MainAxisSize.min,
@@ -132,7 +142,7 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
           Text(
             widget.subtitle!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted),
+            style: TextStyle(color: semantic.muted),
           ),
         ],
         const SizedBox(height: 12),
@@ -177,23 +187,24 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
           )
         else
           const SizedBox(height: 20),
-        if (_errorMessage.isNotEmpty) _errorBox(),
+        if (_errorMessage.isNotEmpty) _errorBox(semantic),
         ElevatedButton.icon(
           key: const Key('loginSubmitButton'),
           onPressed: _isLoading ? null : _handleLogin,
           style: ElevatedButton.styleFrom(
-            backgroundColor: accent,
-            foregroundColor: Colors.white,
+            backgroundColor: buttonBg,
+            foregroundColor: buttonFg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           icon: _isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: buttonFg),
                 )
               : Icon(widget.buttonIcon),
-          label: Text(widget.buttonLabel, style: const TextStyle(fontSize: 16)),
+          label: Text(widget.buttonLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -201,25 +212,35 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
     final useCard = widget.desktopCard && MediaQuery.sizeOf(context).width >= 600;
 
     return Scaffold(
-      backgroundColor: useCard ? AppColors.background : Colors.white,
+      backgroundColor: useCard ? theme.scaffoldBackgroundColor : semantic.surfaceCard,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: useCard ? 460 : 420),
-              child: useCard
-                  ? Card(
-                      elevation: 3,
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(32.0),
-                        child: formBody,
-                      ),
-                    )
-                  : formBody,
+        child: Stack(
+          children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: useCard ? 460 : 420),
+                  child: useCard
+                      ? Card(
+                          elevation: 2,
+                          color: semantic.surfaceCard,
+                          child: Padding(
+                            padding: const EdgeInsets.all(32.0),
+                            child: formBody,
+                          ),
+                        )
+                      : formBody,
+                ),
+              ),
             ),
-          ),
+            if (widget.portal == AppPortal.staff)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: _LoginThemeMenu(semantic: semantic),
+              ),
+          ],
         ),
       ),
     );
@@ -229,9 +250,9 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
+        color: accent.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.5)),
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -249,28 +270,73 @@ class _PortalLoginFormState extends State<PortalLoginForm> {
     );
   }
 
-  Widget _errorBox() {
+  Widget _errorBox(AppSemanticColors semantic) {
     return Container(
       key: const Key('loginErrorBox'),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: 0.07),
+        color: semantic.dangerSurface,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: semantic.danger.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
+          Icon(Icons.error_outline, color: semantic.danger, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               _errorMessage,
-              style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold),
+              style: TextStyle(color: semantic.danger, fontWeight: FontWeight.w600),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LoginThemeMenu extends StatelessWidget {
+  final AppSemanticColors semantic;
+  const _LoginThemeMenu({required this.semantic});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeController,
+      builder: (context, currentMode, _) {
+        final icon = switch (currentMode) {
+          ThemeMode.light => Icons.light_mode_outlined,
+          ThemeMode.dark => Icons.dark_mode_outlined,
+          ThemeMode.system => Icons.brightness_auto_outlined,
+        };
+        return PopupMenuButton<ThemeMode>(
+          key: const Key('loginThemeButton'),
+          tooltip: 'Appearance',
+          initialValue: currentMode,
+          icon: Icon(icon, color: semantic.muted),
+          onSelected: themeController.setMode,
+          itemBuilder: (context) => [
+            for (final item in const [
+              (ThemeMode.system, 'System', Icons.brightness_auto_outlined),
+              (ThemeMode.light, 'Light', Icons.light_mode_outlined),
+              (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
+            ])
+              PopupMenuItem<ThemeMode>(
+                value: item.$1,
+                child: Row(
+                  children: [
+                    Icon(item.$3, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(item.$2)),
+                    if (currentMode == item.$1) Icon(Icons.check, size: 18, color: semantic.accent),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -331,10 +397,12 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
+
     if (_confirmation != null) {
       return AlertDialog(
         scrollable: true,
-        icon: const Icon(Icons.check_circle_outline, color: AppColors.success, size: 40),
+        icon: Icon(Icons.check_circle_outline, color: semantic.success, size: 40),
         title: const Text('Request submitted'),
         content: Text(
           _confirmation!,
@@ -351,15 +419,15 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
     return AlertDialog(
       scrollable: true,
-      icon: const Icon(Icons.lock_reset, size: 36, color: AppColors.primary),
+      icon: Icon(Icons.lock_reset, size: 36, color: semantic.accent),
       title: const Text('Reset password'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Enter your Login ID to send a password reset request to the school Admin. '
-            'After verifying your identity, the Admin will give you a temporary password '
+            'Enter your Login ID to send a reset request to the school Admin. '
+            'After verifying your identity, they will share a temporary password '
             'through a trusted school channel.',
           ),
           const SizedBox(height: 12),
@@ -380,7 +448,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             Text(
               _error!,
               key: const Key('forgotPasswordError'),
-              style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600),
+              style: TextStyle(color: semantic.danger, fontWeight: FontWeight.w600),
             ),
           ],
         ],

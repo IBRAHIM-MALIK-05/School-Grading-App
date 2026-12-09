@@ -1,12 +1,13 @@
-# External daily trigger for automatic Result Date reminders.
+# External scheduled trigger for automatic Result Date reminders.
 # Wakes Azure App Service (Free F1) even when no teacher has the app open, creates due
-# deadline notifications (deduplicated per teacher/day/type in MySQL), and pushes via FCM.
+# 1-week and urgent Result Date notifications (deduplicated per teacher/day/type in MySQL;
+# daily 6..3 day reminders are retired), and pushes via FCM.
 #
 # Required repository secrets (Settings -> Secrets and variables -> Actions):
 #   AZURE_API_BASE_URL   e.g. https://school-grading-api-bcgi.azurewebsites.net/api
 #   CRON_DEADLINE_SECRET matching Cron__DeadlineCheckSecret in Azure App Service settings
 
-name: Daily Deadline Reminders
+name: Result Date Deadline Reminders
 
 on:
   schedule:

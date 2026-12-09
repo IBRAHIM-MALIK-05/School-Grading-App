@@ -13,9 +13,28 @@ class StaffLoginScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     return PortalLoginForm(
       portal: AppPortal.staff,
       headerIcon: Icons.school,
+      headerWidget: Center(
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: semantic.border),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Image.asset(
+              'assets/icon/school_grading_staff_play_store_512.png',
+              key: const Key('staffBrandLogo'),
+              width: 88,
+              height: 88,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      ),
       badgeIcon: Icons.groups_outlined,
       badgeText: 'Teacher / Vice Principal Login',
       accentColor: AppColors.primary,

@@ -11,8 +11,8 @@ namespace SchoolGradingApi.helpers
     // uses it, and XAMPP only runs on the laptop. Instead the check runs "on demand" every time
     // a teacher opens their notifications (GET /api/notifications, the app asks every 30 s).
     //
-    //   days left 7       -> "deadline_one_week"  (normal)
-    //   days left 6 .. 3  -> "deadline_daily"     (normal)
+    //   days left 7       -> "deadline_one_week"  (normal single 1-week heads-up)
+    //   days left 6 .. 3  -> none (daily reminders retired)
     //   days left 2 .. 0  -> "deadline_urgent"    (IsUrgent = true, shown in red)
     //
     // Only teachers who STILL have unsubmitted subjects get one, at most once per day per type.
@@ -85,10 +85,7 @@ namespace SchoolGradingApi.helpers
             }
             else if (daysLeft >= 3)
             {
-                type = Daily;
-                title = "Daily Reminder: " + daysLeft + " days left - " + exam;
-                message = "Daily Reminder: " + daysLeft + " days left to submit marks for " + exam +
-                          " (Result Date " + date + "). Pending: " + subjects + ".";
+                return null;
             }
             else
             {

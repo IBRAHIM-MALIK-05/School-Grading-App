@@ -108,7 +108,7 @@ class NotificationCenter extends ChangeNotifier {
     final session = _session;
     final number = ++_asked;
     try {
-      final latest = await dataService.getNotifications();
+      final latest = (await dataService.getNotifications()).withoutRetiredDaily();
       if (session != _session) return; // logged out meanwhile
       if (number <= _shown) return; // a newer answer (or a confirmed read) is already shown
       _shown = number;

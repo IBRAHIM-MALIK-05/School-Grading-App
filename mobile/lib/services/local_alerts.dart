@@ -38,6 +38,15 @@ class LocalAlerts {
   @visibleForTesting
   Future<Set<int>> Function()? activeIdsOverrideForTest;
 
+  @visibleForTesting
+  void resetForTest() {
+    _enabled = false;
+    _denied = false;
+    permissionOverrideForTest = null;
+    onShowForTest = null;
+    activeIdsOverrideForTest = null;
+  }
+
   /// Matches the server FCM HTTP v1 Android notification tag (`FcmPushService.cs`).
   static const String androidTagPrefix = 'notif_';
 

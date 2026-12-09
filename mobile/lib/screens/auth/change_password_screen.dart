@@ -27,6 +27,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _newController = TextEditingController();
   final _confirmController = TextEditingController();
   bool _isSaving = false;
+  bool _hideCurrent = true;
+  bool _hideNew = true;
+  bool _hideConfirm = true;
 
   @override
   void dispose() {
@@ -70,6 +73,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final user = dataService.currentUser;
+    final semantic = AppSemanticColors.of(context);
+    final appBarForeground =
+        Theme.of(context).appBarTheme.foregroundColor ?? Colors.white;
 
     return PopScope(
       canPop: !widget.forced, // block the Android back button when forced
@@ -81,7 +87,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             if (widget.forced)
               TextButton(
                 onPressed: _logout,
-                child: const Text('Logout', style: TextStyle(color: Colors.white)),
+                child: Text('Logout', style: TextStyle(color: appBarForeground)),
               ),
           ],
         ),
@@ -96,33 +102,45 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.forced)
-                      Card(
-                        color: Colors.amber.shade50,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Text(
-                            'Welcome ${user?.fullName ?? ''}!\n\n'
-                            'You are using a temporary password. '
-                            'Please set your own password to continue.',
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: semantic.warningSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: semantic.warning.withValues(alpha: 0.45),
                           ),
+                        ),
+                        child: Text(
+                          'Welcome ${user?.fullName ?? ''}!\n\n'
+                          'You are using a temporary password. '
+                          'Set a new password to continue.',
                         ),
                       ),
                     if (user != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text('Login ID: ${user.loginId} (cannot be changed)',
-                            style: const TextStyle(color: AppColors.muted)),
+                        child: Text(
+                          'Login ID: ${user.loginId}',
+                          style: TextStyle(color: semantic.muted),
+                        ),
                       ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _currentController,
-                      obscureText: true,
+                      obscureText: _hideCurrent,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
                         labelText: widget.forced
                             ? 'Temporary password'
                             : 'Current password',
                         prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(_hideCurrent ? Icons.visibility : Icons.visibility_off),
+                          tooltip: _hideCurrent ? 'Show password' : 'Hide password',
+                          onPressed: () => setState(() => _hideCurrent = !_hideCurrent),
+                        ),
                       ),
                       validator: (v) =>
                           (v == null || v.isEmpty) ? 'Required' : null,
@@ -130,13 +148,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _newController,
-                      obscureText: true,
+                      obscureText: _hideNew,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'New password',
-                        prefixIcon: Icon(Icons.lock),
-                        helperText:
-                            'At least 8 characters, with a letter and a number',
+                        prefixIcon: const Icon(Icons.lock),
+                        helperText: 'At least 8 characters, with a letter and a number',
+                        suffixIcon: IconButton(
+                          icon: Icon(_hideNew ? Icons.visibility : Icons.visibility_off),
+                          tooltip: _hideNew ? 'Show password' : 'Hide password',
+                          onPressed: () => setState(() => _hideNew = !_hideNew),
+                        ),
                       ),
                       validator: (v) {
                         if (v == null || v.length < 8) {
@@ -148,12 +170,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _confirmController,
-                      obscureText: true,
+                      obscureText: _hideConfirm,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _save(),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Confirm new password',
-                        prefixIcon: Icon(Icons.lock),
+                        prefixIcon: const Icon(Icons.lock),
+                        suffixIcon: IconButton(
+                          icon: Icon(_hideConfirm ? Icons.visibility : Icons.visibility_off),
+                          tooltip: _hideConfirm ? 'Show password' : 'Hide password',
+                          onPressed: () => setState(() => _hideConfirm = !_hideConfirm),
+                        ),
                       ),
                       validator: (v) => v != _newController.text
                           ? 'Passwords do not match'

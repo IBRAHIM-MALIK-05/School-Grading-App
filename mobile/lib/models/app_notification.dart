@@ -64,6 +64,9 @@ enum NotificationTarget {
 class AppNotification {
   static const classTeacherReminder = 'class_teacher_reminder';
   static const reminderReadReceipt = 'reminder_read_receipt';
+  static const deadlineOneWeek = 'deadline_one_week';
+  static const deadlineDaily = 'deadline_daily';
+  static const deadlineUrgent = 'deadline_urgent';
 
   final int id;
   final String type; // class_teacher_reminder / reminder_read_receipt / deadline_*
@@ -105,6 +108,7 @@ class AppNotification {
   bool get isClassTeacherReminder => type == classTeacherReminder;
   bool get isReadReceipt => type == reminderReadReceipt;
   bool get isDeadline => type.startsWith('deadline_');
+  bool get isRetiredDailyReminder => type == deadlineDaily;
 
   // A Class Teacher reminder opens its marks screen; a read receipt opens My Class;
   // everything else (Result Date reminders or removed subjects) opens My Subjects.
@@ -214,6 +218,29 @@ class NotificationInbox {
         examName: examNameFromJson(json['examName']),
         items: listFromJson(json['items'], AppNotification.fromJson),
       );
+
+  /// Hides retired `deadline_daily` records (for example when talking to an older
+  /// server before backend deployment) and subtracts their unread rows once.
+  NotificationInbox withoutRetiredDaily() {
+    if (!items.any((n) => n.isRetiredDailyReminder)) return this;
+    final visible = <AppNotification>[];
+    var hiddenUnread = 0;
+    for (final n in items) {
+      if (n.isRetiredDailyReminder) {
+        if (!n.isRead) hiddenUnread++;
+      } else {
+        visible.add(n);
+      }
+    }
+    final adjustedUnread = unreadCount - hiddenUnread;
+    return NotificationInbox(
+      unreadCount: adjustedUnread < 0 ? 0 : adjustedUnread,
+      resultDate: resultDate,
+      daysRemaining: daysRemaining,
+      examName: examName,
+      items: visible,
+    );
+  }
 }
 
 class ResultDateInfo {

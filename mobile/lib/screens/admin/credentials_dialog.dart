@@ -138,10 +138,11 @@ class _CredentialsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final savedEmail = _savedEmail;
+    final semantic = AppSemanticColors.of(context);
 
     return AlertDialog(
       scrollable: true, // fits small phone screens
-      icon: const Icon(Icons.verified_user, color: AppColors.success, size: 40),
+      icon: Icon(Icons.verified_user, color: semantic.success, size: 40),
       title: Text(isReset ? 'Password reset' : 'Account created'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -167,16 +168,16 @@ class _CredentialsDialog extends StatelessWidget {
               key: const Key('noEmailNotice'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.blueGrey.shade50,
+                color: semantic.infoSurface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.blueGrey.shade200),
+                border: Border.all(color: semantic.accent.withValues(alpha: 0.35)),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline, size: 18, color: AppColors.primary),
-                  SizedBox(width: 8),
-                  Expanded(
+                  Icon(Icons.info_outline, size: 18, color: semantic.accent),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
                       'No email address is saved for this account. Deliver this temporary '
                       'password to the verified staff member in person or through another '
@@ -191,7 +192,11 @@ class _CredentialsDialog extends StatelessWidget {
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(10),
-            color: Colors.amber.shade50,
+            decoration: BoxDecoration(
+              color: semantic.warningSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: semantic.warning.withValues(alpha: 0.35)),
+            ),
             child: Text(
               savedEmail != null
                   ? 'This temporary password is shown only once and is not sent automatically. '

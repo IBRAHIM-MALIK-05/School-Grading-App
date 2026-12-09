@@ -165,21 +165,21 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
     if (_classOptions == null) return const LoadingView();
     if (_classOptions!.isEmpty) {
       return const EmptyView(
-          message: 'Only a Class Teacher (for their own class) or the Admin can add '
-              'or delete students.');
+          message: 'Only a Class Teacher or Admin can add or delete students.');
     }
 
+    final semantic = AppSemanticColors.of(context);
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: DropdownButtonFormField<int>(
             initialValue: _selectedClassId,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Class',
-              prefixIcon: Icon(Icons.class_outlined),
+              prefixIcon: const Icon(Icons.class_outlined),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: semantic.surfaceCard,
             ),
             items: [
               for (final entry in _classOptions!.entries)
@@ -200,7 +200,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
               if (snapshot.hasError) {
                 return ErrorView(error: snapshot.error!, onRetry: _reloadStudents);
               }
-              return _studentList(snapshot.data!);
+              return _studentList(snapshot.data!, semantic);
             },
           ),
         ),
@@ -208,7 +208,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
     );
   }
 
-  Widget _studentList(ClassStudents data) {
+  Widget _studentList(ClassStudents data, AppSemanticColors semantic) {
     return RefreshIndicator(
       onRefresh: _reloadStudents,
       child: ListView(
@@ -216,16 +216,16 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
         children: [
           if (data.isPublished)
             Card(
-              color: Colors.green.shade50,
-              child: const ListTile(
-                leading: Icon(Icons.lock, color: AppColors.success),
-                title: Text('Results published – class is locked'),
-                subtitle: Text(
-                    'Ask the Class Teacher to unpublish results before adding or deleting students.'),
+              color: semantic.successSurface,
+              child: ListTile(
+                leading: Icon(Icons.lock, color: semantic.success),
+                title: const Text('Results published — class is locked'),
+                subtitle: const Text(
+                    'Unpublish results before adding or deleting students.'),
               ),
             ),
           Text('${data.students.length} students in ${data.className}',
-              style: const TextStyle(color: AppColors.muted)),
+              style: TextStyle(color: semantic.muted)),
           const SizedBox(height: 8),
           if (data.students.isEmpty)
             const EmptyView(message: 'No students yet. Tap "Add student".'),
@@ -237,7 +237,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                 subtitle: Text('Roll No. ${student.rollNo}'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  color: AppColors.danger,
+                  color: semantic.danger,
                   tooltip: 'Delete student',
                   onPressed: (data.isPublished || _isWorking)
                       ? null
@@ -299,9 +299,9 @@ class _AddStudentDialogState extends State<_AddStudentDialog> {
                   (v == null || v.trim().isEmpty) ? 'Roll number is required' : null,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Note: all subjects of this class will need to be submitted again.',
-              style: TextStyle(fontSize: 12, color: AppColors.muted),
+            Text(
+              'Adding a student reopens all subjects for mark entry.',
+              style: TextStyle(fontSize: 12, color: AppSemanticColors.of(context).muted),
             ),
           ],
         ),

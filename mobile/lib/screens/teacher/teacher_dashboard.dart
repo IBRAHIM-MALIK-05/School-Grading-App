@@ -135,7 +135,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
           children: [
             Icon(urgent ? Icons.warning_amber_rounded : Icons.notifications_active, color: Colors.white),
             const SizedBox(width: 10),
-            Expanded(child: Text(text)),
+            Expanded(child: Text(text, style: const TextStyle(color: Colors.white))),
           ],
         ),
         backgroundColor: urgent ? AppColors.danger : AppColors.primary,
@@ -207,9 +207,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
             child: ListView(
               padding: const EdgeInsets.all(16.0),
               children: [
-                Text('Welcome ${user.fullName}',
-                    style: const TextStyle(fontSize: 24)),
-                const SizedBox(height: 8),
+                Text(
+                  'Welcome, ${user.fullName}',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
                 // the active exam (+ the Result Date once the VP sets it); green once all marks
                 // are submitted
                 ResultDateBanner(
@@ -217,16 +219,21 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
                       assignments.every((a) => a.submittedAt != null),
                 ),
                 if (user.isClassTeacher) _classTeacherCard(user.classTeacherOfClassName!),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 if (assignments.isEmpty)
                   const EmptyView(
                       message: 'No subjects are assigned to you yet.\n'
-                          'Please contact the Admin.'),
+                          'Contact your Admin if this is unexpected.'),
                 for (final entry in groups.entries) ...[
-                  Text(entry.key, style: const TextStyle(fontSize: 18)),
-                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      entry.key,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                   for (final a in entry.value) _subjectCard(a),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                 ],
               ],
             ),
@@ -237,20 +244,31 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
   }
 
   Widget _classTeacherCard(String className) {
+    final semantic = AppSemanticColors.of(context);
     return Card(
-      elevation: 6,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Class teacher: $className',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            const Text(
-                'Track which subject teachers have uploaded marks and '
-                'prepare your students\' result cards from here:'),
-            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.groups_outlined, size: 20, color: semantic.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Class Teacher: $className',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Track submissions, reminders, and result cards.',
+              style: TextStyle(fontSize: 13, color: semantic.muted),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _openMyClass,
               icon: const Icon(Icons.description_outlined, size: 18),
@@ -263,6 +281,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
   }
 
   Widget _subjectCard(TeacherAssignment a) {
+    final semantic = AppSemanticColors.of(context);
     final subtitle = a.isClassPublished
         ? 'Results published (locked)'
         : '${a.enteredCount}/${a.studentCount} students marked';
@@ -275,13 +294,15 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
         builder: (context, box) {
           final narrow = box.maxWidth < 340;
           return ListTile(
-            leading: Icon(a.isClassPublished ? Icons.lock : Icons.edit_note,
-                color: Colors.black87),
-            title: Text(a.className),
+            leading: Icon(
+              a.isClassPublished ? Icons.lock : Icons.edit_note,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+            title: Text(a.className, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(subtitle, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                Text(subtitle, style: TextStyle(fontSize: 13, color: semantic.muted)),
                 if (narrow) ...[const SizedBox(height: 6), chip],
               ],
             ),

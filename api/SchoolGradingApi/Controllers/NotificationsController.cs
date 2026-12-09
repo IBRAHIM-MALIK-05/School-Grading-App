@@ -48,6 +48,7 @@ namespace SchoolGradingApi.Controllers
                 .ToList();
 
             return _db.Notifications.Where(n => n.RecipientUserId == userId &&
+                n.Type != DeadlineReminders.Daily &&
                 (n.AssignmentId == null || !deletedClassAssignmentIds.Contains(n.AssignmentId.Value)));
         }
 
@@ -384,7 +385,7 @@ namespace SchoolGradingApi.Controllers
             }
 
             markedCount += _db.Database.ExecuteSql(
-                $"UPDATE notifications SET IsRead = 1, read_at = {now} WHERE RecipientUserId = {me.Id} AND IsRead = 0 AND read_at IS NULL AND Type <> {DeadlineReminders.ClassTeacherReminder}");
+                $"UPDATE notifications SET IsRead = 1, read_at = {now} WHERE RecipientUserId = {me.Id} AND IsRead = 0 AND read_at IS NULL AND Type <> {DeadlineReminders.ClassTeacherReminder} AND Type <> {DeadlineReminders.Daily}");
 
             return Ok(new { message = markedCount + " notification(s) marked as read.", unreadCount = 0 });
         }

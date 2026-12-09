@@ -13,13 +13,14 @@ class LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const CircularProgressIndicator(),
           const SizedBox(height: 12),
-          Text(message, style: const TextStyle(color: AppColors.muted)),
+          Text(message, style: TextStyle(color: semantic.muted)),
         ],
       ),
     );
@@ -33,13 +34,14 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
+            Icon(Icons.error_outline, size: 48, color: semantic.danger),
             const SizedBox(height: 12),
             Text(errorText(error), textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -58,19 +60,24 @@ class ErrorView extends StatelessWidget {
 class EmptyView extends StatelessWidget {
   final String message;
   final IconData icon;
-  const EmptyView({super.key, required this.message, this.icon = Icons.inbox});
+  const EmptyView({super.key, required this.message, this.icon = Icons.inbox_outlined});
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: AppColors.muted),
+            Icon(icon, size: 48, color: semantic.muted),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: semantic.muted, height: 1.4),
+            ),
           ],
         ),
       ),
@@ -89,7 +96,7 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(text),
+      content: Text(text, style: const TextStyle(color: Colors.white)),
       backgroundColor: isError ? AppColors.danger : AppColors.success,
     ));
 }
@@ -103,11 +110,12 @@ Future<bool> confirmDialog(
   String cancelText = 'Cancel',
   bool isDanger = false,
 }) async {
+  final semantic = AppSemanticColors.of(context);
   final result = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: SingleChildScrollView(child: Text(message)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -115,7 +123,10 @@ Future<bool> confirmDialog(
         ),
         FilledButton(
           style: isDanger
-              ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
+              ? FilledButton.styleFrom(
+                  backgroundColor: semantic.danger,
+                  foregroundColor: Colors.white,
+                )
               : null,
           onPressed: () => Navigator.pop(context, true),
           child: Text(confirmText),

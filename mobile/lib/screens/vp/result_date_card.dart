@@ -320,6 +320,7 @@ class _ResultDateCardState extends State<ResultDateCard> {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     if (_loading) {
       return const Card(
           child: Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())));
@@ -327,7 +328,7 @@ class _ResultDateCardState extends State<ResultDateCard> {
     if (_loadError != null) {
       return Card(
         child: ListTile(
-          leading: const Icon(Icons.error_outline, color: AppColors.danger),
+          leading: Icon(Icons.error_outline, color: semantic.danger),
           title: const Text('Active exam & Result Date could not be loaded'),
           subtitle: Text(errorText(_loadError!)),
           trailing: IconButton(tooltip: 'Retry', icon: const Icon(Icons.refresh), onPressed: _load),
@@ -337,84 +338,126 @@ class _ResultDateCardState extends State<ResultDateCard> {
     final info = _info!;
     final days = info.daysRemaining;
     final urgent = days != null && days >= 0 && days <= 2;
-    final color = urgent ? AppColors.danger : AppColors.primary;
+    final color = urgent ? semantic.danger : semantic.accent;
 
     return Card(
-      elevation: 3,
       // false: the exam list, field and buttons stay separate for screen readers
       // (otherwise the whole card is announced as one button)
       semanticContainer: false,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: color.withValues(alpha: 0.4)),
+        side: BorderSide(color: urgent ? color.withValues(alpha: 0.55) : semantic.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.event, color: color),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text('Active Exam & Result Date',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
-                if (info.isSet)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final badge = !info.isSet
+                    ? null
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          daysLeftText(days),
+                          style: TextStyle(color: color, fontWeight: FontWeight.bold),
+                        ),
+                      );
+                if (badge != null && constraints.maxWidth < 295) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.event, color: color),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Active Exam & Result Date',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      badge,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Icon(Icons.event, color: color),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Active Exam & Result Date',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
                     ),
-                    child: Text(daysLeftText(days), style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-                  ),
-              ],
+                    ?badge,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
-            _examSection(info),
+            _examSection(info, semantic),
             const Divider(height: 28),
-            const Text('Result Date', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+            Text('Result Date', style: TextStyle(fontSize: 13, color: semantic.muted)),
             const SizedBox(height: 2),
             Text(info.isSet ? formatDay(info.resultDate!) : 'Not set yet',
                 style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.bold, color: info.isSet ? color : AppColors.muted)),
+                    fontSize: 22, fontWeight: FontWeight.bold, color: info.isSet ? color : semantic.muted)),
             const SizedBox(height: 4),
             Text(
               info.isSet
-                  ? 'Teachers with pending marks get reminders 7 days before, '
-                      'every day from 6 days, and an URGENT alert from 2 days before.'
-                  : 'Set the day results are announced. Teachers with pending marks '
-                      'will then get automatic reminders.',
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                  ? 'Teachers with pending marks get a 1-week heads-up and urgent reminders in the last 2 days.'
+                  : 'Set the announcement day for 1-week and urgent pending-marks reminders.',
+              style: TextStyle(fontSize: 13, color: semantic.muted),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : () => _pick(info),
-                    icon: const Icon(Icons.edit_calendar, size: 18),
-                    label: const Text('Set / Change Result Date'),
-                  ),
-                ),
-                if (info.isSet) ...[
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _saving ? null : _clear,
-                    style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                    child: const Text('Clear'),
-                  ),
-                ],
-              ],
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final setButton = FilledButton.icon(
+                  onPressed: _saving ? null : () => _pick(info),
+                  icon: const Icon(Icons.edit_calendar, size: 18),
+                  label: const Text('Set / Change Result Date'),
+                );
+                final clearButton = TextButton(
+                  onPressed: _saving ? null : _clear,
+                  style: TextButton.styleFrom(foregroundColor: semantic.danger),
+                  child: const Text('Clear'),
+                );
+                if (info.isSet && constraints.maxWidth < 295) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      setButton,
+                      Align(alignment: Alignment.centerRight, child: clearButton),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: setButton),
+                    if (info.isSet) ...[
+                      const SizedBox(width: 8),
+                      clearButton,
+                    ],
+                  ],
+                );
+              },
             ),
             if (_dateNote != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(_dateNote!,
                     key: const Key('resultDateNote'),
-                    style: TextStyle(color: _dateNoteIsError ? AppColors.danger : AppColors.muted, fontSize: 13)),
+                    style: TextStyle(color: _dateNoteIsError ? semantic.danger : semantic.muted, fontSize: 13)),
               ),
           ],
         ),
@@ -422,25 +465,24 @@ class _ResultDateCardState extends State<ResultDateCard> {
     );
   }
 
-  Widget _examSection(ResultDateInfo info) {
+  Widget _examSection(ResultDateInfo info, AppSemanticColors semantic) {
     // An older API (during a deployment) has no exam name yet: show the date part only
     if (info.examName == null) {
-      return const Text('Active exam: not available from the server yet.',
-          style: TextStyle(fontSize: 13, color: AppColors.muted));
+      return Text('Active exam: not available from the server yet.',
+          style: TextStyle(fontSize: 13, color: semantic.muted));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Active exam', style: TextStyle(fontSize: 13, color: AppColors.muted)),
+        Text('Active exam', style: TextStyle(fontSize: 13, color: semantic.muted)),
         const SizedBox(height: 2),
         Text(info.examName!,
             key: const Key('activeExamName'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primary)),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: semantic.accent)),
         const SizedBox(height: 4),
-        const Text(
-          'One exam name for the whole school. Changing it relabels the marks and result cards '
-          'that already exist; the Result Date stays the same.',
-          style: TextStyle(fontSize: 13, color: AppColors.muted),
+        Text(
+          'Applies to all marks and result cards; changing it keeps marks and the Result Date.',
+          style: TextStyle(fontSize: 13, color: semantic.muted),
         ),
         const SizedBox(height: 10),
         InputDecorator(
@@ -492,11 +534,11 @@ class _ResultDateCardState extends State<ResultDateCard> {
         ],
         if (_examError != null) ...[
           const SizedBox(height: 6),
-          Text(_examError!, style: const TextStyle(color: AppColors.danger, fontSize: 13)),
+          Text(_examError!, style: TextStyle(color: semantic.danger, fontSize: 13)),
         ],
         if (_examSaved != null) ...[
           const SizedBox(height: 6),
-          Text(_examSaved!, style: const TextStyle(color: AppColors.success, fontSize: 13)),
+          Text(_examSaved!, style: TextStyle(color: semantic.success, fontSize: 13)),
         ],
         const SizedBox(height: 8),
         SizedBox(

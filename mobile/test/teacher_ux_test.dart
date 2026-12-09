@@ -650,8 +650,8 @@ void main() {
     );
     final daily = AppNotification(
       id: 2,
-      type: 'deadline_daily',
-      title: 'Daily Reminder: 5 days left',
+      type: 'deadline_one_week',
+      title: 'Result Date in 1 week',
       message: 'Pending: Physics (Class 8 - B).',
       isUrgent: false,
       isRead: false,

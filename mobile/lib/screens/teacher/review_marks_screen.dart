@@ -36,6 +36,7 @@ class ReviewMarksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     final max = assignment.maxMarks;
     final graded = rows.where((r) => marks[r.studentId] != null).length;
     final missing = rows.length - graded;
@@ -49,35 +50,45 @@ class ReviewMarksScreen extends StatelessWidget {
           // Summary
           Container(
             width: double.infinity,
-            color: Colors.white,
+            decoration: BoxDecoration(
+              color: semantic.surfaceCard,
+              border: Border(bottom: BorderSide(color: semantic.border)),
+            ),
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${assignment.className} • ${assignment.subjectName}',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  '${assignment.className} • ${assignment.subjectName}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 if (examName != null) ...[
                   const SizedBox(height: 6),
                   ExamChip(examName),
                 ],
-                const SizedBox(height: 4),
-                Text('$graded of ${rows.length} students graded   •   out of $max',
-                    style: TextStyle(
-                        color: missing == 0 ? AppColors.success : AppColors.danger,
-                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text(
+                  '$graded of ${rows.length} students graded   •   out of $max',
+                  style: TextStyle(
+                    color: missing == 0 ? semantic.success : semantic.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 if (missing > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                        '$missing student(s) have no marks. Go back and fill every box '
-                        'to submit (or use Save Progress for now).',
-                        style: const TextStyle(color: AppColors.danger)),
+                      '$missing student(s) have no marks. Go back and enter all marks to submit.',
+                      style: TextStyle(color: semantic.danger),
+                    ),
                   ),
                 if (zeros > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('$zeros student(s) have 0 marks — please double-check.',
-                        style: const TextStyle(color: AppColors.warning)),
+                    child: Text(
+                      '$zeros student(s) have 0 marks — please check.',
+                      style: TextStyle(color: semantic.warning),
+                    ),
                   ),
               ],
             ),
@@ -100,34 +111,41 @@ class ReviewMarksScreen extends StatelessWidget {
             child: ListView.separated(
               itemCount: rows.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, i) => _row(rows[i], max),
+              itemBuilder: (context, i) => _row(rows[i], max, semantic),
             ),
           ),
         ],
       ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: semantic.surfaceCard,
+            border: Border(top: BorderSide(color: semantic.border)),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
           child: Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => Navigator.pop(context, false),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Go Back & Edit'),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Go Back & Edit', textAlign: TextAlign.center),
                   style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16)),
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: canSubmit ? () => Navigator.pop(context, true) : null,
-                  icon: const Icon(Icons.verified_outlined),
-                  label: const Text('Confirm & Final Submit'),
+                  icon: const Icon(Icons.verified_outlined, size: 18),
+                  label: const Text('Confirm & Final Submit', textAlign: TextAlign.center),
                   style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.success,
-                      padding: const EdgeInsets.symmetric(vertical: 16)),
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                  ),
                 ),
               ),
             ],
@@ -138,26 +156,27 @@ class ReviewMarksScreen extends StatelessWidget {
   }
 
   static const _header = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
+  static const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
-  Widget _row(MarkRow row, int max) {
+  Widget _row(MarkRow row, int max, AppSemanticColors semantic) {
     final value = marks[row.studentId];
     String? warning;
     Color? warningColor;
     if (value == null) {
       warning = 'Missing marks';
-      warningColor = AppColors.danger;
+      warningColor = semantic.danger;
     } else if (value == 0) {
       warning = '0 marks — please check';
-      warningColor = AppColors.warning;
+      warningColor = semantic.warning;
     }
     final percent = value == null || max == 0 ? null : value * 100 / max;
 
     return Container(
-      color: value == null ? Colors.red.shade50 : null,
+      color: value == null ? semantic.dangerSurface : null,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          SizedBox(width: 44, child: Text(row.rollNo)),
+          SizedBox(width: 44, child: Text(row.rollNo, style: _tabular)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,14 +189,17 @@ class ReviewMarksScreen extends StatelessWidget {
           ),
           SizedBox(
             width: 78,
-            child: Text(value == null ? '— / $max' : '$value / $max',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              value == null ? '— / $max' : '$value / $max',
+              style: _tabular.copyWith(fontWeight: FontWeight.bold),
+            ),
           ),
           SizedBox(
             width: 64,
-            child: Text(percent == null
-                ? '-'
-                : '${percent.toStringAsFixed(0)}%  ${gradeFor(percent)}'),
+            child: Text(
+              percent == null ? '-' : '${percent.toStringAsFixed(0)}%  ${gradeFor(percent)}',
+              style: _tabular,
+            ),
           ),
         ],
       ),

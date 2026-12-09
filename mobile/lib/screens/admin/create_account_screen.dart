@@ -337,9 +337,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 onSelectionChanged: (value) => setState(() => _role = value.first),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'The Login ID is generated automatically and can never be changed.',
-                style: TextStyle(color: AppColors.muted, fontSize: 13),
+              Text(
+                'The Login ID is generated automatically and cannot be changed.',
+                style: TextStyle(color: AppSemanticColors.of(context).muted, fontSize: 13),
               ),
             ],
           ]),
@@ -379,8 +379,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
           onPressed: picked == null ? null : _pickClasses,
           icon: const Icon(Icons.checklist),
           label: Text(picked == null
-              ? '2. Pick class(es) - choose a subject first'
-              : '2. Pick class(es) for ${picked.name} ($pickedCount selected)'),
+              ? '2. Pick classes (choose a subject first)'
+              : '2. Pick classes for ${picked.name} ($pickedCount selected)'),
           style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
         ),
         const SizedBox(height: 16),

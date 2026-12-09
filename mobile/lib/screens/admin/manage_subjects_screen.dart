@@ -128,7 +128,7 @@ class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClient
         ),
         title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text('Out of ${s.maxMarks}  •  '
-            '${s.classCount == 0 ? 'not taught in any class yet' : 'taught in ${s.classCount} class(es)'}'),
+            '${s.classCount == 0 ? 'Not assigned to a class' : s.classCount == 1 ? 'Taught in 1 class' : 'Taught in ${s.classCount} classes'}'),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

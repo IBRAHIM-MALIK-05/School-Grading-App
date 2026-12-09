@@ -476,5 +476,100 @@ namespace SchoolGradingApi.Tests
             Assert.Equal("Teacher Sania", reminderItem.GetProperty("senderName").GetString());
             Assert.Equal(Assignment8BPhysics, reminderItem.GetProperty("assignmentId").GetInt32());
         }
+
+        [Fact]
+        public async Task One_week_reminder_is_retained_while_daily_window_creates_and_pushes_nothing()
+        {
+            TestDatabase.Reset();
+            using var factory = new ApiFactory();
+            var vp = await factory.LoginAs(Seed.Vp);
+            var usman = await factory.LoginAs(Seed.Usman);
+
+            await usman.PostAsJsonAsync("/api/notifications/devices", new { token = "usman-7day-token", platform = "android" });
+
+            var today = (await (await vp.GetAsync("/api/settings/result-date")).Json()).GetProperty("today").GetString()!;
+
+            // 1) 7 days left -> retained deadline_one_week created & pushed once
+            var sevenDays = DateOnly.Parse(today).AddDays(7).ToString("yyyy-MM-dd");
+            Assert.Equal(HttpStatusCode.OK, (await vp.PutAsJsonAsync("/api/settings/result-date", new
+            {
+                resultDate = sevenDays,
+                expectedResultDate = (string?)null
+            })).StatusCode);
+
+            var inbox7 = await (await usman.GetAsync("/api/notifications")).Json();
+            Assert.Contains(inbox7.GetProperty("items").EnumerateArray(),
+                i => i.GetProperty("type").GetString() == DeadlineReminders.OneWeek);
+            Assert.Single(factory.PushSender.SentCalls);
+            Assert.Equal(DeadlineReminders.OneWeek, factory.PushSender.SentCalls[0].Payload.Type);
+
+            var cron = factory.CreateClient();
+            cron.DefaultRequestHeaders.Add("X-Cron-Secret", ApiFactory.DefaultCronSecret);
+            var cron7 = await (await cron.PostAsync("/api/notifications/run-deadline-check", null)).Json();
+            Assert.Equal(3, cron7.GetProperty("createdCount").GetInt32()); // other 3 teachers only
+            Assert.Equal(4L, Convert.ToInt64(TestDatabase.Scalar("SELECT COUNT(*) FROM notifications WHERE Type = 'deadline_one_week'")));
+
+            // 2) 5 days left (former daily window 6..3) -> creates & pushes 0 deadline_daily rows
+            var fiveDays = DateOnly.Parse(today).AddDays(5).ToString("yyyy-MM-dd");
+            Assert.Equal(HttpStatusCode.OK, (await vp.PutAsJsonAsync("/api/settings/result-date", new
+            {
+                resultDate = fiveDays,
+                expectedResultDate = sevenDays
+            })).StatusCode);
+
+            int pushCountBeforeDaily = factory.PushSender.SentCalls.Count;
+            var inbox5 = await (await usman.GetAsync("/api/notifications")).Json();
+            Assert.DoesNotContain(inbox5.GetProperty("items").EnumerateArray(),
+                i => i.GetProperty("type").GetString() == DeadlineReminders.Daily);
+
+            var cron5 = await (await cron.PostAsync("/api/notifications/run-deadline-check", null)).Json();
+            Assert.Equal(0, cron5.GetProperty("createdCount").GetInt32());
+            Assert.Equal(pushCountBeforeDaily, factory.PushSender.SentCalls.Count);
+            Assert.Equal(0L, Convert.ToInt64(TestDatabase.Scalar("SELECT COUNT(*) FROM notifications WHERE Type = 'deadline_daily'")));
+        }
+
+        [Fact]
+        public async Task Historical_daily_reminders_are_hidden_from_inbox_and_unread_count_without_deletion()
+        {
+            TestDatabase.Reset();
+            using var factory = new ApiFactory();
+            var sania = await factory.LoginAs(Seed.Sania);
+            var usman = await factory.LoginAs(Seed.Usman);
+
+            // Seed historical unread + read deadline_daily rows for Usman directly in MySQL
+            using (var conn = TestDatabase.Open())
+            {
+                TestDatabase.Execute(conn,
+                    "INSERT INTO notifications (RecipientUserId, SenderUserId, Type, Title, Message, IsUrgent, IsRead, CreatedAt, NotificationDate) " +
+                    "VALUES (6, NULL, 'deadline_daily', 'Daily Reminder: 5 days left - Final Term', 'Old daily 1', 0, 0, UTC_TIMESTAMP(), CURDATE()), " +
+                    "       (6, NULL, 'deadline_daily', 'Daily Reminder: 6 days left - Final Term', 'Old daily 2', 0, 1, DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY), DATE_SUB(CURDATE(), INTERVAL 1 DAY))");
+            }
+
+            // Send one real Class Teacher reminder so Usman has 1 legitimate unread notification
+            var remindResp = await sania.PostAsJsonAsync("/api/notifications/remind", new
+            {
+                assignmentId = Assignment8BPhysics,
+                message = "Please finalize Physics marks."
+            });
+            Assert.Equal(HttpStatusCode.Created, remindResp.StatusCode);
+
+            // Inbox hides historical daily rows and excludes them from unreadCount
+            var inbox = await (await usman.GetAsync("/api/notifications")).Json();
+            Assert.Equal(1, inbox.GetProperty("unreadCount").GetInt32());
+            var items = inbox.GetProperty("items").EnumerateArray().ToList();
+            Assert.Single(items);
+            Assert.Equal(DeadlineReminders.ClassTeacherReminder, items[0].GetProperty("type").GetString());
+
+            // Mark all read marks only the visible Class Teacher reminder (and emits read receipt), leaving historical daily rows untouched in MySQL
+            var markAllResp = await usman.PutAsync("/api/notifications/read-all", null);
+            Assert.Equal(HttpStatusCode.OK, markAllResp.StatusCode);
+            var markAllJson = await markAllResp.Json();
+            Assert.Equal(0, markAllJson.GetProperty("unreadCount").GetInt32());
+            Assert.Contains("1 notification(s)", markAllJson.GetProperty("message").GetString());
+
+            Assert.Equal(2L, Convert.ToInt64(TestDatabase.Scalar("SELECT COUNT(*) FROM notifications WHERE RecipientUserId = 6 AND Type = 'deadline_daily'")));
+            Assert.Equal(1L, Convert.ToInt64(TestDatabase.Scalar("SELECT COUNT(*) FROM notifications WHERE RecipientUserId = 6 AND Type = 'deadline_daily' AND IsRead = 0")));
+            Assert.Equal(1L, Convert.ToInt64(TestDatabase.Scalar("SELECT COUNT(*) FROM notifications WHERE Type = 'reminder_read_receipt'")));
+        }
     }
 }

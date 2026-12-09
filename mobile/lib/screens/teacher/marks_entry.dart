@@ -406,10 +406,11 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
   Future<void> _showNotSaved() {
     final className = _data!.assignment.className;
     final count = _notSaved.length;
+    final semantic = AppSemanticColors.of(context);
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.lock, color: AppColors.danger),
+        icon: Icon(Icons.lock, color: semantic.danger),
         title: const Text('Marks not saved'),
         content: SingleChildScrollView(
           child: Column(
@@ -426,8 +427,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                   child: Text('•  $line', style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const SizedBox(height: 12),
-              const Text('If a mark must change, ask the Class Teacher to unpublish the results.',
-                  style: TextStyle(color: AppColors.muted)),
+              Text(
+                'Ask the Class Teacher to unpublish results before changing marks.',
+                style: TextStyle(color: semantic.muted),
+              ),
             ],
           ),
         ),
@@ -522,21 +525,20 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
   }
 
   // Stays on screen after "Marks not saved", so the list can be opened again
-  Widget _notSavedBanner() {
+  Widget _notSavedBanner(AppSemanticColors semantic) {
     final count = _notSaved.length;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-      color: Colors.red.shade50,
+      color: semantic.dangerSurface,
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: AppColors.danger, size: 20),
+          Icon(Icons.error_outline, color: semantic.danger, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(count == 1
-                ? 'Your change was not saved: the results were published while you were editing.'
-                : 'Your $count changes were not saved: the results were published while you '
-                    'were editing.'),
+                ? 'Your change was not saved: results were published while editing.'
+                : 'Your $count changes were not saved: results were published while editing.'),
           ),
           TextButton(onPressed: _showNotSaved, child: const Text('Show')),
         ],
@@ -548,6 +550,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     if (_loadError != null) return ErrorView(error: _loadError!, onRetry: _load);
     if (_data == null) return const LoadingView(message: 'Loading students...');
 
+    final semantic = AppSemanticColors.of(context);
     final a = _data!.assignment;
     final rows = _data!.rows;
     final locked = a.isClassPublished;
@@ -555,12 +558,14 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
 
     return Column(
       children: [
-        // Info bar: counts + status badge. Wrap = on a narrow phone the badge moves to
-        // its own line instead of squeezing the counts.
+        // Info bar: counts + status badge.
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          color: Colors.white,
+          decoration: BoxDecoration(
+            color: semantic.surfaceCard,
+            border: Border(bottom: BorderSide(color: semantic.border)),
+          ),
           child: Wrap(
             spacing: 16,
             runSpacing: 8,
@@ -574,23 +579,20 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
           ),
         ),
         if (_examNotice != null)
-          _banner(Icons.info_outline, AppColors.warning, Colors.orange.shade50, _examNotice!),
-        if (!locked)
-          _banner(Icons.lightbulb_outline, AppColors.primary, Colors.blue.shade50,
-              "Save your marks anytime while working. Click 'Review & Submit' when all students are graded."),
+          _banner(Icons.info_outline, semantic.warning, semantic.warningSurface, _examNotice!),
         if (locked)
-          _banner(Icons.lock, AppColors.success, Colors.green.shade50,
-              'Results are published by the Class Teacher. Marks are locked.'),
-        if (locked && _notSaved.isNotEmpty) _notSavedBanner(),
+          _banner(Icons.lock, semantic.success, semantic.successSurface,
+              'Results are published. Marks are locked.'),
+        if (locked && _notSaved.isNotEmpty) _notSavedBanner(semantic),
         if (!locked && _hasUnsavedChanges)
-          _banner(Icons.edit_note, AppColors.unsaved, Colors.purple.shade50,
+          _banner(Icons.edit_note, semantic.unsaved, semantic.unsavedSurface,
               'Unsaved changes. Use Save Progress or Review & Submit to keep them.'),
         if (!locked && !_hasUnsavedChanges && a.state == SubmissionState.submitted)
-          _banner(Icons.verified, AppColors.success, Colors.green.shade50,
-              'Final Submitted. You can still correct marks and submit again until results are published.'),
+          _banner(Icons.verified, semantic.success, semantic.successSurface,
+              'Final submitted. You can still correct marks until results are published.'),
         // Students the Class Teacher deleted: say so instead of letting them silently vanish
         for (final notice in _data!.removedStudents)
-          _banner(Icons.person_remove_outlined, AppColors.warning, Colors.orange.shade50,
+          _banner(Icons.person_remove_outlined, semantic.warning, semantic.warningSurface,
               notice.message),
         Expanded(
           child: rows.isEmpty
@@ -601,7 +603,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: rows.length,
-                    itemBuilder: (context, index) => _studentRow(index, a.maxMarks, locked),
+                    itemBuilder: (context, index) => _studentRow(index, a.maxMarks, locked, semantic),
                   ),
                 ),
         ),
@@ -609,7 +611,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     );
   }
 
-  Widget _studentRow(int index, int maxMarks, bool locked) {
+  Widget _studentRow(int index, int maxMarks, bool locked, AppSemanticColors semantic) {
     final row = _data!.rows[index];
     final isLast = index == _data!.rows.length - 1;
 
@@ -620,8 +622,8 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: Colors.blue.shade50,
-              foregroundColor: AppColors.primary,
+              backgroundColor: semantic.infoSurface,
+              foregroundColor: semantic.accent,
               child: Text(row.rollNo),
             ),
             const SizedBox(width: 12),
@@ -669,21 +671,26 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
   }
 
   Widget _buildButtons() {
+    final semantic = AppSemanticColors.of(context);
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: semantic.surfaceCard,
+          border: Border(top: BorderSide(color: semantic.border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
         child: Row(
           children: [
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: _isSaving ? null : _saveProgress,
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Save Progress'),
+                icon: const Icon(Icons.save_outlined, size: 18),
+                label: const Text('Save Progress', textAlign: TextAlign.center),
                 style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16)),
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8)),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: FilledButton.icon(
                 onPressed: _isSaving ? null : _reviewAndSubmit,
@@ -693,10 +700,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                         width: 18,
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white))
-                    : const Icon(Icons.fact_check_outlined),
-                label: const Text('Review & Submit Marks'),
+                    : const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('Review & Submit Marks', textAlign: TextAlign.center),
                 style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16)),
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8)),
               ),
             ),
           ],

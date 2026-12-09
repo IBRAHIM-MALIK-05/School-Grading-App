@@ -1,6 +1,6 @@
 // lib/screens/vp/vp_dashboard.dart
-// Principal / VP: school-wide overview with REAL counts
-// (no more hard-coded 12 / 345 / 84) and the status of every class.
+// Principal / VP: school-wide overview with real counts
+// and the status of every class.
 
 import 'package:flutter/material.dart';
 
@@ -41,12 +41,19 @@ class _VpDashboardState extends State<VpDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final compactTitle = width < 360 || (width / textScale) < 285;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Principal / VP Overview'),
+        title: Text(compactTitle ? 'VP Overview' : 'Principal / VP Overview'),
         actions: [
           IconButton(
-              icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: _reload,
+          ),
         ],
       ),
       drawer: AppDrawer(onReturn: _reload),
@@ -66,31 +73,39 @@ class _VpDashboardState extends State<VpDashboard> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Text('Welcome ${dataService.currentUser!.fullName}',
-                    style: const TextStyle(fontSize: 22)),
+                Text(
+                  'Welcome, ${dataService.currentUser!.fullName}',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 12),
                 const ResultDateCard(), // only the VP can set / change / clear it
                 const SizedBox(height: 12),
                 // 4 stat tiles (2 x 2)
                 Row(
                   children: [
-                    _statTile('Sections', overview.sections, Icons.class_outlined),
-                    _statTile('Students', overview.students, Icons.school_outlined),
+                    _statTile('Sections', overview.sections, Icons.class_outlined, semantic),
+                    _statTile('Students', overview.students, Icons.school_outlined, semantic),
                   ],
                 ),
                 Row(
                   children: [
-                    _statTile('Teachers', overview.teachers, Icons.co_present_outlined),
-                    _statTile('Cards Ready', overview.cardsReady, Icons.task_alt),
+                    _statTile('Teachers', overview.teachers, Icons.co_present_outlined, semantic),
+                    _statTile('Cards Ready', overview.cardsReady, Icons.task_alt, semantic),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('${overview.pendingSubjects} subject submissions still pending',
-                    style: const TextStyle(color: AppColors.muted)),
+                Text(
+                  '${overview.pendingSubjects} subject submissions pending',
+                  style: TextStyle(color: semantic.muted),
+                ),
                 const SizedBox(height: 16),
-                const Text('Class Grading Status',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Class Grading Status',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 8),
+                if (overview.classes.isEmpty)
+                  const EmptyView(message: 'No classes have been created yet.'),
                 for (final c in overview.classes) _classCard(c),
               ],
             ),
@@ -100,23 +115,31 @@ class _VpDashboardState extends State<VpDashboard> {
     );
   }
 
-  Widget _statTile(String label, int value, IconData icon) {
+  Widget _statTile(String label, int value, IconData icon, AppSemanticColors semantic) {
     return Expanded(
       child: Card(
         margin: const EdgeInsets.all(4),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          child: Row(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.primary, size: 30),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Text('$value',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                  Text(label, style: const TextStyle(color: AppColors.muted)),
+                  Icon(icon, color: semantic.accent, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '$value',
+                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(color: semantic.muted, fontSize: 13),
               ),
             ],
           ),
@@ -129,10 +152,10 @@ class _VpDashboardState extends State<VpDashboard> {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.class_outlined),
-        // Name + status chip on one line, details below (no squeezed text)
         title: Row(
           children: [
-            Expanded(child: Text(c.name)),
+            Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+            const SizedBox(width: 8),
             StatusChip.classStatus(c.statusLabel),
           ],
         ),

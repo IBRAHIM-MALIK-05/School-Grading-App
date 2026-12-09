@@ -131,36 +131,44 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
   @override
   Widget build(BuildContext context) {
     final review = _review;
+    final semantic = AppSemanticColors.of(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
     return Container(
       key: const Key('performanceReview'),
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: semantic.surfaceSubtle,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.black12),
+        border: Border.all(color: semantic.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title + source badge (wraps under the title on a narrow phone)
+          // Title + quiet source label (wraps cleanly on a narrow phone)
           Wrap(
             spacing: 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text('Performance Review', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const Text(
+                'Performance Review',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               if (review != null) _SourceBadge(review: review),
             ],
           ),
           const SizedBox(height: 10),
           if (review != null) ...[
-            Text(review.text, key: const Key('reviewText'), style: const TextStyle(height: 1.4)),
+            Text(review.text, key: const Key('reviewText'), style: const TextStyle(height: 1.45)),
             if (review.updatedAt != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text('Updated ${_time(review.updatedAt!)}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                child: Text(
+                  'Updated ${_time(review.updatedAt!)}',
+                  style: TextStyle(fontSize: 12, color: semantic.muted),
+                ),
               ),
             if (!review.isCurrentFormat)
               Container(
@@ -169,9 +177,9 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
+                  color: semantic.warningSurface,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.amber.shade200),
+                  border: Border.all(color: semantic.warning.withValues(alpha: 0.45)),
                 ),
                 child: Text(
                   review.version == null
@@ -181,7 +189,7 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
                       : (widget.canWrite
                           ? 'Written with an earlier review format. Tap Refresh Review to update it.'
                           : 'Written with an earlier review format.'),
-                  style: const TextStyle(fontSize: 12, color: Colors.black87),
+                  style: TextStyle(fontSize: 12, color: onSurface),
                 ),
               ),
           ] else
@@ -189,7 +197,7 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
               widget.canWrite
                   ? 'No performance review yet. Generate one from the marks entered so far.'
                   : 'No performance review yet.',
-              style: const TextStyle(fontStyle: FontStyle.italic, color: AppColors.muted),
+              style: TextStyle(fontStyle: FontStyle.italic, color: semantic.muted),
             ),
           if (_error != null)
             Container(
@@ -198,10 +206,11 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
               margin: const EdgeInsets.only(top: 10),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.orange.shade50,
+                color: semantic.warningSurface,
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: semantic.warning.withValues(alpha: 0.4)),
               ),
-              child: Text(_error!, style: const TextStyle(color: Colors.black87)),
+              child: Text(_error!, style: TextStyle(color: onSurface)),
             ),
           if (widget.canWrite) ...[
             const SizedBox(height: 12),
@@ -214,7 +223,7 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
                   onPressed: _writing ? null : _write,
                   icon: _writing
                       ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(review == null ? Icons.auto_awesome_outlined : Icons.refresh),
+                      : Icon(review == null ? Icons.rate_review_outlined : Icons.refresh),
                   label: Text(_writing
                       ? 'Writing review...'
                       : review == null
@@ -234,30 +243,40 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
   }
 }
 
-// "AI Review" (purple) or "Automated Summary" (grey-blue)
+// Quiet, truthful source label without loud promotional styling.
 class _SourceBadge extends StatelessWidget {
   final PerformanceReview review;
   const _SourceBadge({required this.review});
 
   @override
   Widget build(BuildContext context) {
-    final color = review.isAi ? AppColors.unsaved : AppColors.primary;
+    final semantic = AppSemanticColors.of(context);
     return Container(
       key: const Key('reviewSource'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
+        color: semantic.surfaceCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: semantic.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(review.isAi ? Icons.auto_awesome : Icons.calculate_outlined, size: 14, color: color),
+          Icon(
+            review.isAi ? Icons.notes_outlined : Icons.calculate_outlined,
+            size: 13,
+            color: semantic.muted,
+          ),
           const SizedBox(width: 4),
-          Flexible( // wraps instead of overflowing on a very narrow screen / large text
-            child: Text(review.sourceLabel,
-                style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(
+              review.sourceLabel,
+              style: TextStyle(
+                fontSize: 12,
+                color: semantic.muted,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),

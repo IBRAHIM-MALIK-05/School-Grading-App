@@ -207,9 +207,14 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
   // Only for the Class Teacher, and only when every subject has a mark AND was submitted
   Widget? _printBar(ReportCard card) {
     if (!card.canPrint) return null;
+    final semantic = AppSemanticColors.of(context);
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: semantic.surfaceCard,
+          border: Border(top: BorderSide(color: semantic.border)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -223,13 +228,16 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.print_outlined),
               label: const Text('Print / Save PDF'),
-              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
             ),
             if (!card.isComplete)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text('Printing is available when every subject is submitted.',
-                    textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Printing is available once every subject is submitted.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: semantic.muted),
+                ),
               ),
           ],
         ),
@@ -265,19 +273,23 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
   Widget _freshness() {
     final error = _refreshError;
     if (!_loading && error == null) return const SizedBox.shrink();
+    final semantic = AppSemanticColors.of(context);
     final t = _loadedAt!;
     String two(int n) => n.toString().padLeft(2, '0');
     final time = '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
     final failed = error != null && !_loading;
-    final color = failed ? AppColors.warning : AppColors.muted;
+    final color = failed ? semantic.warning : semantic.muted;
     return Container(
       key: const Key('cardFreshness'),
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: failed ? Colors.orange.shade50 : null,
-        borderRadius: BorderRadius.circular(8),
+        color: failed ? semantic.warningSurface : semantic.surfaceCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: failed ? semantic.warning.withValues(alpha: 0.45) : semantic.border,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,7 +302,10 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                   ? 'Could not refresh the result card: ${errorText(error)} '
                       'Showing the card from $time; it may be out of date. Tap Refresh to try again.'
                   : 'Updating the result card...',
-              style: TextStyle(fontSize: 13, color: failed ? Colors.black87 : color),
+              style: TextStyle(
+                fontSize: 13,
+                color: failed ? Theme.of(context).colorScheme.onSurface : color,
+              ),
             ),
           ),
         ],
@@ -300,7 +315,7 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
 
   Widget _buildCard(ReportCard card) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
       child: Column(
         children: [
           _freshness(),
@@ -311,22 +326,25 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
   }
 
   Widget _cardBody(ReportCard card) {
+    final semantic = AppSemanticColors.of(context);
     const headerStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
+    const infoStyle = TextStyle(fontSize: 15);
+    const tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
     return Card(
-      elevation: 4,
       child: Padding(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(18.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
               child: Text(
                 card.schoolName,
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: semantic.accent,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -338,13 +356,16 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   card.examTitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1),
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
             ),
@@ -353,84 +374,126 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
               child: Text(
                 card.isPublished ? 'FINAL RESULT' : 'NOT PUBLISHED YET',
                 style: TextStyle(
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: card.isPublished ? AppColors.success : AppColors.warning,
+                  color: card.isPublished ? semantic.success : semantic.warning,
                 ),
               ),
             ),
-            const Divider(height: 30, thickness: 2),
-            Text('Student Name: ${card.studentName}',
-                style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 8),
-            Text('Roll Number: ${card.rollNo}', style: const TextStyle(fontSize: 16)),
-            const SizedBox(height: 8),
-            Text('Class: ${card.className}', style: const TextStyle(fontSize: 16)),
+            const Divider(height: 24),
+            Text('Student Name: ${card.studentName}', style: infoStyle),
+            const SizedBox(height: 6),
+            Text('Roll Number: ${card.rollNo}', style: infoStyle),
+            const SizedBox(height: 6),
+            Text('Class: ${card.className}', style: infoStyle),
             if (card.classTeacherName != null) ...[
-              const SizedBox(height: 8),
-              Text('Class Teacher: ${card.classTeacherName}',
-                  style: const TextStyle(fontSize: 16)),
+              const SizedBox(height: 6),
+              Text('Class Teacher: ${card.classTeacherName}', style: infoStyle),
             ],
             if (card.examName != null) ...[
-              const SizedBox(height: 8),
-              Text('Exam: ${card.examName}', style: const TextStyle(fontSize: 16)),
+              const SizedBox(height: 6),
+              Text('Exam: ${card.examName}', style: infoStyle),
             ],
             if (card.resultDate != null) ...[
-              const SizedBox(height: 8),
-              Text('Result Date: ${formatDay(card.resultDate!)}',
-                  style: const TextStyle(fontSize: 16)),
+              const SizedBox(height: 6),
+              Text('Result Date: ${formatDay(card.resultDate!)}', style: infoStyle),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
             // Table header
             Container(
-              color: AppColors.primary,
-              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: const Row(
                 children: [
-                  Expanded(flex: 2, child: Text('Subject', style: headerStyle)),
-                  Expanded(child: Text('Max', style: headerStyle)),
-                  Expanded(child: Text('Obtained', style: headerStyle)),
+                  Expanded(flex: 6, child: Text('Subject', style: headerStyle)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text('Max', style: headerStyle),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text('Obtained', style: headerStyle),
+                    ),
+                  ),
                 ],
               ),
             ),
 
             // One row per subject
-            for (final line in card.lines)
+            for (var i = 0; i < card.lines.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                 child: Row(
                   children: [
-                    Expanded(flex: 2, child: Text(line.subjectName)),
-                    Expanded(child: Text(line.maxMarks.toString())),
                     Expanded(
+                      flex: 6,
+                      child: Text(
+                        card.lines[i].subjectName,
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        card.lines[i].maxMarks.toString(),
+                        style: tabular,
+                        textAlign: TextAlign.end,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            line.obtained?.toString() ?? 'Pending',
-                            style: TextStyle(
+                            card.lines[i].obtained?.toString() ?? 'Pending',
+                            style: tabular.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: line.obtained == null ? AppColors.warning : null,
+                              color: card.lines[i].obtained == null ? semantic.warning : null,
                             ),
+                            textAlign: TextAlign.end,
                           ),
-                          // A saved mark the teacher has not submitted yet (can still change)
-                          if (line.isDraft)
-                            const Text('Not submitted',
-                                style: TextStyle(fontSize: 11, color: AppColors.warning)),
+                          if (card.lines[i].isDraft)
+                            Text(
+                              'Not submitted',
+                              textAlign: TextAlign.end,
+                              style: TextStyle(fontSize: 11, color: semantic.warning),
+                            ),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
+            ],
 
-            const Divider(height: 30, thickness: 2),
+            const Divider(height: 24),
 
             if (!card.isComplete)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
-                color: Colors.orange.shade50,
+                decoration: BoxDecoration(
+                  color: semantic.warningSurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: semantic.warning.withValues(alpha: 0.4)),
+                ),
                 child: Text(
                   '${card.waitingMessage} '
                   'Percentage and grade will appear when every subject is submitted.',
@@ -445,10 +508,14 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                   spacing: 16,
                   runSpacing: 4,
                   children: [
-                    Text('Total: ${card.totalObtained} / ${card.totalMax}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    Text('Percentage: ${card.percentage!.toStringAsFixed(1)}%',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      'Total: ${card.totalObtained} / ${card.totalMax}',
+                      style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Percentage: ${card.percentage!.toStringAsFixed(1)}%',
+                      style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
               ),
@@ -458,12 +525,12 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: card.grade == 'F' ? AppColors.danger : AppColors.success,
+                  color: card.grade == 'F' ? semantic.danger : semantic.success,
                 ),
               ),
             ],
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             // The saved Performance Review (+ Generate / Regenerate for the people allowed to)
             PerformanceReviewCard(
               studentId: widget.studentId,

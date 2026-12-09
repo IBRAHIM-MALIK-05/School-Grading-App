@@ -16,10 +16,12 @@ import 'services/current_service.dart';
 import 'services/firebase_push_bridge.dart';
 import 'services/local_alerts.dart';
 import 'services/push_service.dart';
+import 'services/theme_controller.dart';
 import 'widgets/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await themeController.load();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     try {
       await Firebase.initializeApp();
@@ -56,20 +58,27 @@ class StaffApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppPortalScope(
-      portal: AppPortal.staff,
-      loginBuilder: (_) => const StaffLoginScreen(),
-      homeBuilder: _staffHomeFor,
-      child: MaterialApp(
-        title: 'School Grading App',
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        onGenerateInitialRoutes: (_) => [
-          MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
-        ],
-        onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
-        onUnknownRoute: (_) => MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
-      ),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeController,
+      builder: (context, mode, _) {
+        return AppPortalScope(
+          portal: AppPortal.staff,
+          loginBuilder: (_) => const StaffLoginScreen(),
+          homeBuilder: _staffHomeFor,
+          child: MaterialApp(
+            title: 'School Grading App',
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            darkTheme: buildDarkAppTheme(),
+            themeMode: mode,
+            onGenerateInitialRoutes: (_) => [
+              MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
+            ],
+            onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
+            onUnknownRoute: (_) => MaterialPageRoute(builder: (_) => const StaffLoginScreen()),
+          ),
+        );
+      },
     );
   }
 }

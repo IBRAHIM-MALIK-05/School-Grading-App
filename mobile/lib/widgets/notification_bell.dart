@@ -60,6 +60,7 @@ class ResultDateBanner extends StatelessWidget {
         final date = inbox.resultDate;
         final days = inbox.daysRemaining;
         final exam = inbox.examName;
+        final semantic = AppSemanticColors.of(context);
         if (date == null || days == null || days < 0) {
           // No (upcoming) Result Date: still say which exam the marks are for.
           // An older API sends no exam name: then nothing is shown, as before.
@@ -67,9 +68,9 @@ class ResultDateBanner extends StatelessWidget {
           return Card(
             key: const Key('activeExamBanner'),
             child: ListTile(
-              leading: const Icon(Icons.assignment_outlined, color: AppColors.primary),
+              leading: Icon(Icons.assignment_outlined, color: semantic.accent),
               title: Text('Active exam: $exam',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  style: TextStyle(fontWeight: FontWeight.bold, color: semantic.accent)),
               subtitle: Text(date == null
                   ? 'Result Date not set yet.'
                   : 'Result Date: ${formatDay(date)} (passed)'),
@@ -79,18 +80,18 @@ class ResultDateBanner extends StatelessWidget {
 
         final urgent = days <= 2 && !allSubmitted;
         final color = allSubmitted
-            ? AppColors.success
-            : (urgent ? AppColors.danger : AppColors.primary);
+            ? semantic.success
+            : (urgent ? semantic.danger : semantic.accent);
         final IconData icon = allSubmitted
             ? Icons.check_circle
             : (urgent ? Icons.warning_amber_rounded : Icons.event);
         return Card(
           color: allSubmitted
-              ? const Color(0xFFE8F5E9)
-              : (urgent ? const Color(0xFFFFEBEE) : null),
+              ? semantic.successSurface
+              : (urgent ? semantic.dangerSurface : null),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: color.withValues(alpha: 0.5)),
+            side: BorderSide(color: color.withValues(alpha: 0.45)),
           ),
           child: ListTile(
             leading: Icon(icon, color: color),
