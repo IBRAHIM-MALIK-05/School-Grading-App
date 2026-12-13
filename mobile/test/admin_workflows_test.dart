@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/models/account.dart';
 import 'package:school_grading_app/models/app_user.dart';
+import 'package:school_grading_app/models/archived_result.dart';
 import 'package:school_grading_app/models/school_class.dart';
 import 'package:school_grading_app/models/student.dart';
 import 'package:school_grading_app/screens/admin/admin_home_screen.dart';
@@ -315,6 +316,71 @@ class _FakeAdminService implements DataService {
     deletedStudentId = studentId;
     classStudents = classStudents.where((s) => s.id != studentId).toList();
     return 'Saad was deleted from Class 9 - A by the Admin (removed from all subjects).';
+  }
+
+  List<ArchivedResultDetail> archived = [
+    ArchivedResultDetail(
+      id: 1,
+      examName: 'Assessment 1',
+      archivedAt: DateTime(2026, 10, 15, 9, 0),
+      className: 'Class 9 - A',
+      studentName: 'Saad',
+      rollNo: '01',
+      classTeacherName: 'Teacher Maryam',
+      totalObtained: 258,
+      totalMax: 380,
+      percentage: 67.9,
+      grade: 'B',
+      remarks: 'Saad excelled in Biology with solid work in English.',
+      marks: const [
+        ArchivedResultMark(subjectName: 'English', maxMarks: 100, obtained: 70),
+        ArchivedResultMark(subjectName: 'Biology', maxMarks: 60, obtained: 46),
+      ],
+    ),
+  ];
+  (int, String?)? lastArchiveRequest;
+
+  @override
+  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}) async {
+    final filtered = archived.where((r) {
+      if (examName != null && examName.isNotEmpty && r.examName != examName) return false;
+      if (className != null && className.isNotEmpty && r.className != className) return false;
+      return true;
+    }).toList();
+    return ArchivedResultsResponse(
+      exams: archived.map((r) => r.examName).toSet().toList()..sort(),
+      classes: archived.map((r) => r.className).toSet().toList()..sort(),
+      results: filtered,
+    );
+  }
+
+  @override
+  Future<ArchivedResultDetail> getArchivedResultDetail(int id) async =>
+      archived.firstWhere((r) => r.id == id);
+
+  @override
+  Future<String> archiveClassResults(int classId, {String? examName}) async {
+    lastArchiveRequest = (classId, examName);
+    final label = (examName == null || examName.trim().isEmpty) ? 'Final Term' : examName.trim();
+    archived = [
+      ...archived,
+      ArchivedResultDetail(
+        id: archived.length + 1,
+        examName: label,
+        archivedAt: DateTime(2026, 12, 13, 10, 0),
+        className: 'Class 9 - A',
+        studentName: 'Zara',
+        rollNo: '02',
+        classTeacherName: 'Teacher Maryam',
+        totalObtained: 329,
+        totalMax: 380,
+        percentage: 86.6,
+        grade: 'A+',
+        remarks: 'Zara achieved strong results across all subjects.',
+        marks: const [ArchivedResultMark(subjectName: 'English', maxMarks: 100, obtained: 86)],
+      ),
+    ];
+    return 'Archived 1 result card(s) for Class 9 - A ($label).';
   }
 
   @override
@@ -1170,5 +1236,42 @@ void main() {
     await t.pumpAndSettle();
     expect(fake.deleteSubjectCalls, 2);
     expect(fake.deletedSubjectId, 3);
+  });
+
+  testWidgets('Admin Previous Results tab lists Assessment 1, opens detail card, and archives current results',
+      (t) async {
+    await setSize(t, 1280, 800);
+    await t.pumpWidget(const MaterialApp(home: AdminHomeScreen()));
+    await t.pumpAndSettle();
+
+    await t.tap(find.byKey(const Key('adminNavPreviousResults')));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Assessment 1'), findsWidgets);
+    expect(find.text('Saad'), findsOneWidget);
+    expect(find.text('Showing 1 archived result(s)'), findsOneWidget);
+
+    // Open Saad's archived result card detail
+    await t.tap(find.text('Saad'));
+    await t.pumpAndSettle();
+    expect(find.text('Archived Result Card'), findsOneWidget);
+    expect(find.text('ASSESSMENT 1 - RESULT CARD'), findsOneWidget);
+    expect(find.text('Total: 258 / 380'), findsOneWidget);
+    expect(find.text('Percentage: 67.9%'), findsOneWidget);
+    expect(find.text('Saad excelled in Biology with solid work in English.'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+
+    // Archive current results via FAB dialog
+    await t.tap(find.byKey(const Key('archiveCurrentResultsButton')));
+    await t.pumpAndSettle();
+    expect(find.text('Archive class results'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextFormField, 'Exam name'), 'Assessment 2');
+    await t.tap(find.text('Archive'));
+    await t.pumpAndSettle();
+
+    expect(fake.lastArchiveRequest, (3, 'Assessment 2'));
+    expect(find.text('Zara'), findsOneWidget);
   });
 }

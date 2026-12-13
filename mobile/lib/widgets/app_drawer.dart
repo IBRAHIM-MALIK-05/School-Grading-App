@@ -8,6 +8,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_portal.dart';
+import '../screens/admin/previous_results_screen.dart';
 import '../screens/auth/change_password_screen.dart';
 import '../screens/shared/class_tracker_screen.dart';
 import '../screens/shared/manage_students_screen.dart';
@@ -109,6 +110,12 @@ class AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.manage_accounts_outlined),
               title: const Text('Manage Students'),
               onTap: () => _open(context, const ManageStudentsScreen()),
+            ),
+          if (showAdminMenu)
+            ListTile(
+              leading: const Icon(Icons.history_edu_outlined),
+              title: const Text('Previous Results'),
+              onTap: () => _open(context, const PreviousResultsTab(embedded: false)),
             ),
           if (!showAdminMenu) ...[
             const Divider(),

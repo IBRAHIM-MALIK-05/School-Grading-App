@@ -21,7 +21,8 @@ namespace SchoolGradingApi.Tests
         private static readonly string[] Tables =
         {
             "users", "subjects", "classes", "students", "teaching_assignments", "marks", "student_removals",
-            "school_settings", "notifications", "device_tokens", "password_reset_requests", "__EFMigrationsHistory"
+            "school_settings", "notifications", "device_tokens", "password_reset_requests",
+            "archived_results", "archived_result_marks", "__EFMigrationsHistory"
         };
 
         private static readonly object Gate = new object();

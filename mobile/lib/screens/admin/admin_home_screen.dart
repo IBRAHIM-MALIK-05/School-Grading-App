@@ -25,6 +25,7 @@ import 'create_account_screen.dart';
 import 'credentials_dialog.dart';
 import 'manage_classes_screen.dart';
 import 'manage_subjects_screen.dart';
+import 'previous_results_screen.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -36,7 +37,7 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
   final Set<int> _visited = {0};
-  final List<ValueNotifier<int>> _refreshTicks = List.generate(4, (_) => ValueNotifier<int>(0));
+  final List<ValueNotifier<int>> _refreshTicks = List.generate(5, (_) => ValueNotifier<int>(0));
   late final TabController _mobileTabs = TabController(length: 3, vsync: this)
     ..addListener(_onMobileTabChanged);
   int _lastMobileTab = 0;
@@ -46,6 +47,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProv
     (key: Key('adminNavClasses'), icon: Icons.class_outlined, label: 'Classes'),
     (key: Key('adminNavSubjects'), icon: Icons.menu_book_outlined, label: 'Subjects'),
     (key: Key('adminNavStudents'), icon: Icons.manage_accounts_outlined, label: 'Manage Students'),
+    (key: Key('adminNavPreviousResults'), icon: Icons.history_edu_outlined, label: 'Previous Results'),
   ];
 
   @override
@@ -272,6 +274,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProv
                                   child: ManageStudentsScreen(
                                     embedded: true,
                                     refreshTick: _refreshTicks[3],
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                          _visited.contains(4)
+                              ? ScaffoldMessenger(
+                                  child: PreviousResultsTab(
+                                    refreshTick: _refreshTicks[4],
                                   ),
                                 )
                               : const SizedBox.shrink(),

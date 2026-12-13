@@ -17,6 +17,7 @@ import 'package:http/http.dart' as http;
 import '../models/account.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
+import '../models/archived_result.dart';
 import '../models/assignment.dart';
 import '../models/class_tracker.dart';
 import '../models/json_helpers.dart';
@@ -406,5 +407,32 @@ class ApiDataService implements DataService {
         .toList();
     await _request('PUT', '/assignments/$assignmentId/marks',
         body: {'marks': marks, 'submit': submit, 'examName': ?examName});
+  }
+
+  // ======================= Previous Results (Exam Archive) =======================
+
+  @override
+  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}) async {
+    final params = <String, String>{};
+    if (examName != null && examName.trim().isNotEmpty) params['examName'] = examName.trim();
+    if (className != null && className.trim().isNotEmpty) params['className'] = className.trim();
+    final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
+    final data = await _request('GET', '/archived-results$query');
+    return ArchivedResultsResponse.fromJson(data);
+  }
+
+  @override
+  Future<ArchivedResultDetail> getArchivedResultDetail(int id) async {
+    final data = await _request('GET', '/archived-results/$id');
+    return ArchivedResultDetail.fromJson(data);
+  }
+
+  @override
+  Future<String> archiveClassResults(int classId, {String? examName}) async {
+    final data = await _request('POST', '/archived-results/snapshot', body: {
+      'classId': classId,
+      'examName': ?examName,
+    });
+    return (data is Map && data['message'] != null) ? data['message'] : 'Results archived.';
   }
 }

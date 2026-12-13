@@ -149,12 +149,14 @@ namespace SchoolGradingApi.Controllers
                     return Error(409, "Cannot publish yet. Still waiting for: " + string.Join(", ", pending) + ".");
                 }
                 schoolClass.ResultsPublishedAt = DateTime.UtcNow;
+                _db.SaveChanges();
+                ResultArchiveHelper.SnapshotClass(_db, schoolClass, ActiveExam.Name(_db));
             }
             else
             {
                 schoolClass.ResultsPublishedAt = null;
+                _db.SaveChanges();
             }
-            _db.SaveChanges();
 
             return Ok(new { message = dto.Publish ? "Results published." : "Results unpublished." });
         }

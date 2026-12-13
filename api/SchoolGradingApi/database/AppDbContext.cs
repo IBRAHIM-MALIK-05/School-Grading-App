@@ -24,6 +24,8 @@ namespace SchoolGradingApi.database
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
         public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+        public DbSet<ArchivedResult> ArchivedResults => Set<ArchivedResult>();
+        public DbSet<ArchivedResultMark> ArchivedResultMarks => Set<ArchivedResultMark>();
 
         // DateOnly (a date without a time, e.g. the Result Date) is saved in a MySQL DATE column.
         // Oracle's MySQL provider reads DATE values back as DateTime, so EF converts them here
@@ -449,6 +451,63 @@ namespace SchoolGradingApi.database
 
             modelBuilder.Entity<PasswordResetRequest>()
                 .HasIndex(e => new { e.UserId, e.RequestedAt });
+
+            // ---------------- archived_results (previous exam term snapshots) ----------------
+            modelBuilder.Entity<ArchivedResult>().ToTable("archived_results");
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.ExamName)
+                .HasMaxLength(entities.SchoolSettings.ExamNameMaxLength)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.ArchivedAt)
+                .HasColumnType("datetime");
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.ClassName)
+                .HasMaxLength(60)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.StudentName)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.RollNo)
+                .HasMaxLength(10)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.ClassTeacherName)
+                .HasMaxLength(100);
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.Grade)
+                .HasMaxLength(5)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .Property(e => e.Remarks)
+                .HasMaxLength(Student.AiReviewMaxLength);
+
+            modelBuilder.Entity<ArchivedResult>()
+                .HasIndex(e => new { e.ExamName, e.ClassName, e.RollNo })
+                .IsUnique();
+
+            modelBuilder.Entity<ArchivedResultMark>().ToTable("archived_result_marks");
+
+            modelBuilder.Entity<ArchivedResultMark>()
+                .Property(e => e.SubjectName)
+                .HasMaxLength(60)
+                .IsRequired();
+
+            modelBuilder.Entity<ArchivedResultMark>()
+                .HasOne(e => e.ArchivedResult)
+                .WithMany(r => r.Marks)
+                .HasForeignKey(e => e.ArchivedResultId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // ---------------- demo data ----------------
             SeedData.Add(modelBuilder);

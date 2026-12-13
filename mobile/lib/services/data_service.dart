@@ -9,6 +9,7 @@
 import '../models/account.dart';
 import '../models/app_notification.dart';
 import '../models/app_user.dart';
+import '../models/archived_result.dart';
 import '../models/assignment.dart';
 import '../models/class_tracker.dart';
 import '../models/report_card.dart';
@@ -89,4 +90,9 @@ abstract class DataService {
   Future<void> markAllNotificationsRead(); // PUT /api/notifications/read-all
   Future<void> registerDeviceToken(String token, {String platform = 'android'}); // POST /api/notifications/devices
   Future<void> unregisterDeviceToken(String token); // DELETE /api/notifications/devices
+
+  // ---------- Previous Results (Exam Archive) ----------
+  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}); // GET /api/archived-results
+  Future<ArchivedResultDetail> getArchivedResultDetail(int id); // GET /api/archived-results/{id}
+  Future<String> archiveClassResults(int classId, {String? examName}); // POST /api/archived-results/snapshot
 }

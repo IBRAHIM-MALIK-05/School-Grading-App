@@ -134,6 +134,98 @@ namespace SchoolGradingApi.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolGradingApi.entities.ArchivedResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ArchivedAt")
+                        .HasColumnType("datetime");
+
+                    b.Property<int?>("ClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClassName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("ClassTeacherName")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ExamName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("varchar(5)");
+
+                    b.Property<double>("Percentage")
+                        .HasColumnType("double");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("RollNo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<int?>("StudentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("TotalMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalObtained")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamName", "ClassName", "RollNo")
+                        .IsUnique();
+
+                    b.ToTable("archived_results", (string)null);
+                });
+
+            modelBuilder.Entity("SchoolGradingApi.entities.ArchivedResultMark", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ArchivedResultId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxMarks")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Obtained")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SubjectName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchivedResultId");
+
+                    b.ToTable("archived_result_marks", (string)null);
+                });
+
             modelBuilder.Entity("SchoolGradingApi.entities.DeviceToken", b =>
                 {
                     b.Property<int>("Id")
@@ -1453,6 +1545,17 @@ namespace SchoolGradingApi.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolGradingApi.entities.ArchivedResultMark", b =>
+                {
+                    b.HasOne("SchoolGradingApi.entities.ArchivedResult", "ArchivedResult")
+                        .WithMany("Marks")
+                        .HasForeignKey("ArchivedResultId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ArchivedResult");
+                });
+
             modelBuilder.Entity("SchoolGradingApi.entities.DeviceToken", b =>
                 {
                     b.HasOne("SchoolGradingApi.entities.AppUser", "User")
@@ -1616,6 +1719,11 @@ namespace SchoolGradingApi.Migrations
                     b.Navigation("Subject");
 
                     b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("SchoolGradingApi.entities.ArchivedResult", b =>
+                {
+                    b.Navigation("Marks");
                 });
 
             modelBuilder.Entity("SchoolGradingApi.entities.SchoolClass", b =>
