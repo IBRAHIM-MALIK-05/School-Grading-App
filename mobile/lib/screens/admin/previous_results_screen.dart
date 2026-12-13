@@ -1,13 +1,12 @@
 // lib/screens/admin/previous_results_screen.dart
-// Admin Panel > Previous Results: view permanently archived exam results (such as Assessment 1
-// or published terms) and optionally archive a completed class's current marks into history.
+// Admin Panel > Previous Results: view permanently saved exam results (such as Assessment 1
+// and every result automatically saved when a class publishes).
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart' show formatDay;
 import '../../models/archived_result.dart';
-import '../../models/school_class.dart';
 import '../../services/current_service.dart';
 import '../../widgets/app_theme.dart';
 import '../../widgets/async_views.dart';
@@ -28,7 +27,6 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
   String? _selectedExam;
   String? _selectedClass;
   String _query = '';
-  bool _archiving = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -76,56 +74,6 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
       context,
       MaterialPageRoute(builder: (_) => ArchivedResultDetailScreen(resultId: item.id)),
     );
-  }
-
-  Future<void> _openArchiveDialog() async {
-    if (_archiving) return;
-    setState(() => _archiving = true);
-    List<SchoolClass> classes = [];
-    String defaultExam = 'Assessment 1';
-    try {
-      final overview = await dataService.getOverview();
-      classes = overview.classes;
-      try {
-        final info = await dataService.getResultDate();
-        if (info.examName != null && info.examName!.trim().isNotEmpty) {
-          defaultExam = info.examName!.trim();
-        }
-      } catch (_) {}
-    } catch (e) {
-      if (mounted) {
-        setState(() => _archiving = false);
-        showMessage(context, errorText(e), isError: true);
-      }
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _archiving = false);
-
-    if (classes.isEmpty) {
-      showMessage(context, 'No classes available to archive.', isError: true);
-      return;
-    }
-
-    final req = await showDialog<(int, String)?>(
-      context: context,
-      builder: (_) => _ArchiveClassDialog(classes: classes, defaultExam: defaultExam),
-    );
-    if (req == null || !mounted) return;
-
-    setState(() => _archiving = true);
-    try {
-      final message = await dataService.archiveClassResults(req.$1, examName: req.$2);
-      if (!mounted) return;
-      showMessage(context, message);
-      _selectedExam = req.$2;
-      _selectedClass = null;
-      _reload();
-    } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
-    } finally {
-      if (mounted) setState(() => _archiving = false);
-    }
   }
 
   bool _matches(ArchivedResultSummary r) {
@@ -227,10 +175,10 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
               child: RefreshIndicator(
                 onRefresh: _reload,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                   children: [
                     Text(
-                      'Showing ${filtered.length} archived result(s)',
+                      'Showing ${filtered.length} saved result(s)',
                       style: TextStyle(color: semantic.muted),
                     ),
                     const SizedBox(height: 8),
@@ -246,18 +194,10 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
       },
     );
 
-    final scaffold = Scaffold(
+    return Scaffold(
       appBar: widget.embedded ? null : AppBar(title: const Text('Previous Results')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'archive_results',
-        key: const Key('archiveCurrentResultsButton'),
-        onPressed: _archiving ? null : _openArchiveDialog,
-        icon: const Icon(Icons.inventory_2_outlined),
-        label: const Text('Archive current results'),
-      ),
       body: body,
     );
-    return scaffold;
   }
 
   Widget _resultCard(ArchivedResultSummary item, AppSemanticColors semantic) {
@@ -300,72 +240,6 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
   }
 }
 
-class _ArchiveClassDialog extends StatefulWidget {
-  final List<SchoolClass> classes;
-  final String defaultExam;
-  const _ArchiveClassDialog({required this.classes, required this.defaultExam});
-
-  @override
-  State<_ArchiveClassDialog> createState() => _ArchiveClassDialogState();
-}
-
-class _ArchiveClassDialogState extends State<_ArchiveClassDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late int _classId = widget.classes.first.id;
-  late final _examController = TextEditingController(text: widget.defaultExam);
-
-  @override
-  void dispose() {
-    _examController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Archive class results'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: _classId,
-              decoration: const InputDecoration(labelText: 'Class'),
-              items: [
-                for (final c in widget.classes)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _classId = v);
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _examController,
-              maxLength: 100,
-              decoration: const InputDecoration(labelText: 'Exam name'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Exam name is required' : null,
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            Navigator.pop(context, (_classId, _examController.text.trim()));
-          },
-          child: const Text('Archive'),
-        ),
-      ],
-    );
-  }
-}
-
 class ArchivedResultDetailScreen extends StatefulWidget {
   final int resultId;
   const ArchivedResultDetailScreen({super.key, required this.resultId});
@@ -392,12 +266,12 @@ class _ArchivedResultDetailScreenState extends State<ArchivedResultDetailScreen>
     const tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Archived Result Card')),
+      appBar: AppBar(title: const Text('Previous Result Card')),
       body: FutureBuilder<ArchivedResultDetail>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const LoadingView(message: 'Loading archived result...');
+            return const LoadingView(message: 'Loading result...');
           }
           if (snapshot.hasError) {
             return ErrorView(error: snapshot.error!, onRetry: _reload);

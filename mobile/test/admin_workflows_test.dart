@@ -1238,7 +1238,7 @@ void main() {
     expect(fake.deletedSubjectId, 3);
   });
 
-  testWidgets('Admin Previous Results tab lists Assessment 1, opens detail card, and archives current results',
+  testWidgets('Admin Previous Results tab lists Assessment 1 without manual archive button and opens detail card',
       (t) async {
     await setSize(t, 1280, 800);
     await t.pumpWidget(const MaterialApp(home: AdminHomeScreen()));
@@ -1247,31 +1247,19 @@ void main() {
     await t.tap(find.byKey(const Key('adminNavPreviousResults')));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
+    expect(find.byKey(const Key('archiveCurrentResultsButton')), findsNothing);
+    expect(find.text('Archive current results'), findsNothing);
     expect(find.text('Assessment 1'), findsWidgets);
     expect(find.text('Saad'), findsOneWidget);
-    expect(find.text('Showing 1 archived result(s)'), findsOneWidget);
+    expect(find.text('Showing 1 saved result(s)'), findsOneWidget);
 
-    // Open Saad's archived result card detail
+    // Open Saad's saved result card detail
     await t.tap(find.text('Saad'));
     await t.pumpAndSettle();
-    expect(find.text('Archived Result Card'), findsOneWidget);
+    expect(find.text('Previous Result Card'), findsOneWidget);
     expect(find.text('ASSESSMENT 1 - RESULT CARD'), findsOneWidget);
     expect(find.text('Total: 258 / 380'), findsOneWidget);
     expect(find.text('Percentage: 67.9%'), findsOneWidget);
     expect(find.text('Saad excelled in Biology with solid work in English.'), findsOneWidget);
-
-    await t.tap(find.byTooltip('Back'));
-    await t.pumpAndSettle();
-
-    // Archive current results via FAB dialog
-    await t.tap(find.byKey(const Key('archiveCurrentResultsButton')));
-    await t.pumpAndSettle();
-    expect(find.text('Archive class results'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextFormField, 'Exam name'), 'Assessment 2');
-    await t.tap(find.text('Archive'));
-    await t.pumpAndSettle();
-
-    expect(fake.lastArchiveRequest, (3, 'Assessment 2'));
-    expect(find.text('Zara'), findsOneWidget);
   });
 }
