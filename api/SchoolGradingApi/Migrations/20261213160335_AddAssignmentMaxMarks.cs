@@ -17,9 +17,6 @@ namespace SchoolGradingApi.Migrations
                 nullable: false,
                 defaultValue: 0);
 
-            migrationBuilder.Sql(
-                "UPDATE teaching_assignments ta JOIN subjects s ON s.Id = ta.SubjectId SET ta.MaxMarks = s.MaxMarks;");
-
             migrationBuilder.UpdateData(
                 table: "teaching_assignments",
                 keyColumn: "Id",
@@ -194,6 +191,9 @@ namespace SchoolGradingApi.Migrations
                 keyValue: 25,
                 column: "MaxMarks",
                 value: 60);
+
+            migrationBuilder.Sql(
+                "UPDATE teaching_assignments ta JOIN subjects s ON s.Id = ta.SubjectId SET ta.MaxMarks = s.MaxMarks;");
         }
 
         /// <inheritdoc />
