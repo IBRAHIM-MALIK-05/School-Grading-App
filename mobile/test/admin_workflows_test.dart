@@ -838,7 +838,7 @@ void main() {
 
     // Existing class shows class-specific value (50) and catalog default helper (100)
     expect(find.text('English  (out of 50)'), findsOneWidget);
-    expect(find.text('Catalog default: 100'), findsOneWidget);
+    expect(find.text('Default: 100'), findsOneWidget);
 
     // Edit per-class max marks to 75 and save
     await t.enterText(find.byKey(const Key('classSubjectMaxMarks_1')), '75');

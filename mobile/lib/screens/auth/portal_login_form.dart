@@ -451,7 +451,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             onSubmitted: (_) => _submitting ? null : _submit(),
             decoration: const InputDecoration(
               labelText: 'Login ID',
-              hintText: 'e.g. ahmad.khan',
+              hintText: 'Enter Login ID',
               prefixIcon: Icon(Icons.badge_outlined),
             ),
           ),

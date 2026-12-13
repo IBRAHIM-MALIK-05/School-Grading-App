@@ -39,7 +39,7 @@ class StaffLoginScreen extends StatelessWidget {
       badgeText: 'Teacher / Vice Principal Login',
       accentColor: AppColors.primary,
       idLabel: 'Login ID',
-      idHint: 'e.g. sania@school.com',
+      idHint: 'Enter Login ID',
       buttonLabel: 'Login',
       buttonIcon: Icons.login,
       showForgotPassword: true,

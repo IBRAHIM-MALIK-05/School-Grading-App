@@ -308,8 +308,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
               controller: _nameController,
               autofocus: true,
               maxLength: 50, // same limit as the database
-              decoration: const InputDecoration(
-                  labelText: 'Subject name', hintText: 'e.g. Computer Science'),
+              decoration: const InputDecoration(labelText: 'Subject name'),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
             ),
             const SizedBox(height: 8),

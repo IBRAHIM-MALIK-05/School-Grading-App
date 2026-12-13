@@ -74,7 +74,6 @@ class AppDrawer extends StatelessWidget {
                 Text(user.fullName,
                     style: const TextStyle(
                         color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                Text(user.loginId, style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 4),
                 Text(
                   user.isClassTeacher
@@ -189,8 +188,8 @@ class AppDrawer extends StatelessWidget {
               },
             ),
           ListTile(
-            leading: Icon(Icons.logout, color: semantic.danger),
-            title: Text('Logout', style: TextStyle(color: semantic.danger)),
+            leading: Icon(Icons.logout, color: semantic.muted),
+            title: const Text('Logout'),
             onTap: () => _logout(context),
           ),
         ],

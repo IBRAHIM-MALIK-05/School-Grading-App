@@ -256,5 +256,90 @@ namespace SchoolGradingApi.Tests
             Assert.Equal(Seed.Saad, (await editCt.Json()).GetProperty("id").GetInt32());
             Assert.Equal(67, TestDatabase.Mark(Seed.Saad, Seed.Maths));
         }
+
+        [Fact]
+        public async Task Class_7A_Math_75_And_Class_8_Math_100_Full_Marks_And_Report_Card_Flow()
+        {
+            await using var api = new ApiFactory();
+            var admin = await api.LoginAs(Seed.Admin);
+            var maryam = await api.LoginAs(Seed.Maryam); // teacher id 5 (teaches Maths)
+
+            // 1) Admin creates Class 7 - A with Mathematics (75 marks) and Class 8 - C with Mathematics (100 marks)
+            var create7A = await admin.PostAsJsonAsync("/api/classes", new
+            {
+                gradeName = "Class 7",
+                section = "A",
+                classTeacherId = (int?)null,
+                subjectTeachers = new[]
+                {
+                    new { subjectId = Seed.Maths, teacherId = (int?)5, maxMarks = (int?)75 }
+                }
+            });
+            Assert.Equal(HttpStatusCode.Created, create7A.StatusCode);
+            int class7A = (await create7A.Json()).GetProperty("id").GetInt32();
+
+            var create8C = await admin.PostAsJsonAsync("/api/classes", new
+            {
+                gradeName = "Class 8",
+                section = "C",
+                classTeacherId = (int?)null,
+                subjectTeachers = new[]
+                {
+                    new { subjectId = Seed.Maths, teacherId = (int?)5, maxMarks = (int?)100 }
+                }
+            });
+            Assert.Equal(HttpStatusCode.Created, create8C.StatusCode);
+            int class8C = (await create8C.Json()).GetProperty("id").GetInt32();
+
+            // Same single reusable Mathematics subject exists (no duplicate created)
+            var subjects = await (await admin.GetAsync("/api/subjects")).Json();
+            Assert.Single(subjects.EnumerateArray(), s => s.GetProperty("name").GetString() == "Mathematics");
+
+            // 2) Add one student to each class
+            var s7Resp = await admin.PostAsJsonAsync($"/api/classes/{class7A}/students", new { fullName = "Bilal Seven", rollNo = "1" });
+            Assert.Equal(HttpStatusCode.Created, s7Resp.StatusCode);
+            int student7 = (await s7Resp.Json()).GetProperty("id").GetInt32();
+
+            var s8Resp = await admin.PostAsJsonAsync($"/api/classes/{class8C}/students", new { fullName = "Hina Eight", rollNo = "1" });
+            Assert.Equal(HttpStatusCode.Created, s8Resp.StatusCode);
+            int student8 = (await s8Resp.Json()).GetProperty("id").GetInt32();
+
+            // 3) Teacher Maryam sees both assignments with distinct maxMarks (75 vs 100)
+            var mine = await (await maryam.GetAsync("/api/assignments/mine")).Json();
+            var assign7A = mine.EnumerateArray().Single(a => a.GetProperty("classId").GetInt32() == class7A);
+            var assign8C = mine.EnumerateArray().Single(a => a.GetProperty("classId").GetInt32() == class8C);
+            Assert.Equal(75, assign7A.GetProperty("maxMarks").GetInt32());
+            Assert.Equal(100, assign8C.GetProperty("maxMarks").GetInt32());
+
+            int id7A = assign7A.GetProperty("id").GetInt32();
+            int id8C = assign8C.GetProperty("id").GetInt32();
+
+            // 4) API rejects > 75 in Class 7-A and > 100 in Class 8-C, then accepts valid marks & submit
+            Assert.Equal(HttpStatusCode.BadRequest, (await maryam.SaveMarks(id7A, new() { [student7] = 76 })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await maryam.SaveMarks(id7A, new() { [student7] = 60 }, submit: true, examName: "Final Term")).StatusCode);
+
+            Assert.Equal(HttpStatusCode.BadRequest, (await maryam.SaveMarks(id8C, new() { [student8] = 101 })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await maryam.SaveMarks(id8C, new() { [student8] = 85 }, submit: true, examName: "Final Term")).StatusCode);
+
+            // 5) Report cards & reviews reflect 75 and 100 accurately
+            var card7 = await admin.ReportCard(student7);
+            Assert.Equal(60, card7.GetProperty("totalObtained").GetInt32());
+            Assert.Equal(75, card7.GetProperty("totalMax").GetInt32());
+            Assert.Equal(80.0, card7.GetProperty("percentage").GetDouble());
+
+            var card8 = await admin.ReportCard(student8);
+            Assert.Equal(85, card8.GetProperty("totalObtained").GetInt32());
+            Assert.Equal(100, card8.GetProperty("totalMax").GetInt32());
+            Assert.Equal(85.0, card8.GetDoubleOrNull("percentage"));
+
+            var review7 = await (await admin.WriteReview(student7)).Json();
+            Assert.True(review7.GetProperty("aiReview").GetString()!.Length <= 180);
+        }
+    }
+
+    internal static class JsonTestExt
+    {
+        public static double? GetDoubleOrNull(this JsonElement e, string prop)
+            => e.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
     }
 }

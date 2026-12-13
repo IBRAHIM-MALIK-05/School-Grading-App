@@ -419,20 +419,18 @@ void main() {
       expect(find.text('Leave without saving?'), findsOneWidget);
     });
 
-    testWidgets('an invalid mark is refused before anything is sent', (t) async {
+    testWidgets('an invalid mark above maxMarks is blocked at input time and valid marks save', (t) async {
       fake.marks = thirtyStudents();
       await openMarks(t);
-      await t.enterText(box(0), '75'); // max is 60
-      await t.tap(find.text('Save Progress'));
+      await t.enterText(box(0), '75'); // max is 60 -> blocked immediately by input formatter
       await t.pumpAndSettle();
-      expect(find.text('0 - 60'), findsOneWidget);
+      expect(boxText(t, 0), isEmpty);
       expect(fake.saves, isEmpty);
-      expect(find.text('Unsaved changes'), findsOneWidget);
 
-      // correcting it removes the error at once (no need to press Save again to find out)
+      // entering a valid mark <= 60 works and saves
       await t.enterText(box(0), '44');
       await t.pump();
-      expect(find.text('0 - 60'), findsNothing);
+      expect(boxText(t, 0), '44');
       await t.tap(find.text('Save Progress'));
       await t.pumpAndSettle();
       expect(fake.saves.single.$1[101], 44);

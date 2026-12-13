@@ -428,7 +428,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       maxLength: 100,
       decoration: const InputDecoration(
         labelText: 'Full name',
-        hintText: 'e.g. Ali Raza',
         prefixIcon: Icon(Icons.person),
       ),
       validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
@@ -439,7 +438,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       maxLength: 150,
       decoration: const InputDecoration(
         labelText: 'Contact email',
-        hintText: 'e.g. ali.raza@gmail.com',
         helperText: 'Optional',
         prefixIcon: Icon(Icons.mail_outline),
       ),

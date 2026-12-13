@@ -172,7 +172,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProv
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.danger,
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Text(
@@ -184,8 +184,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProv
                         const SizedBox(height: 12),
                         Text(user.fullName,
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                        Text(user.loginId,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ],
                   ),
@@ -227,8 +225,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProv
                 ),
                 ListTile(
                   key: const Key('adminLogout'),
-                  leading: const Icon(Icons.logout, color: AppColors.danger),
-                  title: const Text('Logout', style: TextStyle(color: AppColors.danger)),
+                  leading: Icon(Icons.logout, color: semantic.muted),
+                  title: const Text('Logout'),
                   onTap: _logout,
                 ),
                 const SizedBox(height: 8),
@@ -638,7 +636,6 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   }
 
   Color _roleColor(String role) {
-    if (role == 'admin') return AppColors.danger;
     if (role == 'vp') return AppColors.success;
     return AppColors.primary;
   }

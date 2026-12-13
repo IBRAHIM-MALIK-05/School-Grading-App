@@ -642,7 +642,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                 focusNode: _focusNodes[index],
                 enabled: !locked,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  _MaxMarksInputFormatter(maxMarks),
+                ],
                 textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
                 onFieldSubmitted: (_) {
                   // Jump to the next student's box
@@ -713,5 +716,23 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
         ),
       ),
     );
+  }
+}
+
+class _MaxMarksInputFormatter extends TextInputFormatter {
+  final int maxMarks;
+  const _MaxMarksInputFormatter(this.maxMarks);
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.isEmpty) return newValue;
+    final parsed = int.tryParse(newValue.text);
+    if (parsed == null || parsed < 0 || parsed > maxMarks) {
+      return oldValue;
+    }
+    return newValue;
   }
 }

@@ -430,6 +430,23 @@ void main() {
       expect(bg, isNot(AppColors.danger));
     });
 
+    testWidgets('desktop Admin sidebar uses neutral styling without red badge or loginId clutter', (t) async {
+      await setSize(t, 1366, 768);
+      await t.pumpWidget(const AdminApp());
+      await t.pumpAndSettle();
+
+      await enterCredentials(t, 'admin@school.com', '123');
+      await t.tap(find.byKey(const Key('loginSubmitButton')));
+      await t.pumpAndSettle();
+
+      expect(find.text('Admin Dashboard'), findsOneWidget);
+      final badgeText = t.widget<Text>(find.text('Admin Dashboard'));
+      final badgeBox = t.widget<Container>(find.ancestor(of: find.byWidget(badgeText), matching: find.byType(Container)).first);
+      final decoration = badgeBox.decoration as BoxDecoration;
+      expect(decoration.color, isNot(AppColors.danger));
+      expect(find.text('admin@school.com'), findsOneWidget, reason: 'Only in the Users list, not the sidebar');
+    });
+
     for (final size in const [Size(1024, 768), Size(1366, 768), Size(390, 844)]) {
       testWidgets('renders Admin login cleanly at ${size.width.toInt()}x${size.height.toInt()}', (t) async {
         await setSize(t, size.width, size.height);

@@ -8,6 +8,7 @@
 // Returns true when something was saved, so the list can reload.
 
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_user.dart';
@@ -278,7 +279,7 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
     );
   }
 
-  Widget _section(String title, IconData icon, String hint, List<Widget> children, {Widget? action}) {
+  Widget _section(String title, IconData icon, String? hint, List<Widget> children, {Widget? action}) {
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -294,8 +295,10 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
               ),
               ?action,
             ]),
-            const SizedBox(height: 4),
-            Text(hint, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            if (hint != null) ...[
+              const SizedBox(height: 4),
+              Text(hint, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+            ],
             const SizedBox(height: 14),
             ...children,
           ],
@@ -316,7 +319,7 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _section('Class', Icons.class_outlined, 'For example "Class 10" and section "A".', [
+          _section('Class', Icons.class_outlined, null, [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -325,7 +328,7 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
                   child: TextFormField(
                     controller: _gradeController,
                     maxLength: 20,
-                    decoration: const InputDecoration(labelText: 'Class name', hintText: 'e.g. Class 10'),
+                    decoration: const InputDecoration(labelText: 'Class name', hintText: 'Class 7'),
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Class name is required' : null,
                   ),
                 ),
@@ -342,8 +345,7 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
               ],
             ),
           ]),
-          _section('Class Teacher', Icons.person_pin_outlined,
-              'Adds / deletes students and publishes the result cards of this class.', [
+          _section('Class Teacher', Icons.person_pin_outlined, null, [
             PickerField(
               label: 'Class Teacher',
               valueText: classTeacher?.fullName ?? 'No Class Teacher yet',
@@ -355,7 +357,7 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
           _section(
             'Subjects & teachers (${selected.length})',
             Icons.menu_book_outlined,
-            'Who enters the marks of each subject in this class.',
+            null,
             [
               if (selected.isEmpty)
                 const Padding(
@@ -370,14 +372,6 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
                 label: const Text('Add subjects'),
                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
               ),
-              if (!_isNew)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text(
-                    'A subject that already has marks cannot be removed. Changing its teacher keeps the marks.',
-                    style: TextStyle(fontSize: 12, color: AppColors.muted),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 24),
@@ -392,6 +386,40 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
     final effectiveMax = _subjectMaxMarks[s.id] ?? s.maxMarks;
     final maxController = _maxMarksControllerFor(s.id, effectiveMax);
     final semantic = AppSemanticColors.of(context);
+    final teacherField = PickerField(
+      label: 'Teacher for ${s.name}',
+      valueText: teacher?.fullName ?? 'Pick a teacher',
+      isEmpty: teacher == null,
+      icon: Icons.person_outline,
+      errorText: _triedToSave && teacher == null ? 'Please pick a teacher' : null,
+      onTap: () => _pickSubjectTeacher(s.id),
+    );
+    final maxMarksField = TextFormField(
+      key: Key('classSubjectMaxMarks_${s.id}'),
+      controller: maxController,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: 'Max marks',
+        helperText: effectiveMax != s.maxMarks ? 'Default: ${s.maxMarks}' : null,
+        prefixIcon: const Icon(Icons.score_outlined),
+      ),
+      validator: (v) {
+        final n = int.tryParse(v?.trim() ?? '');
+        if (n == null || n < 1 || n > 1000) return 'Enter 1 to 1000';
+        return null;
+      },
+      onChanged: (v) {
+        final n = int.tryParse(v.trim());
+        if (n != null && n >= 1 && n <= 1000 && _subjectMaxMarks[s.id] != n) {
+          setState(() {
+            _subjectMaxMarks[s.id] = n;
+            _wasDirty = _hasUnsavedChanges;
+          });
+        }
+      },
+    );
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 12),
@@ -422,43 +450,27 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PickerField(
-                  label: 'Teacher for ${s.name}',
-                  valueText: teacher?.fullName ?? 'Pick a teacher',
-                  isEmpty: teacher == null,
-                  icon: Icons.person_outline,
-                  errorText: _triedToSave && teacher == null ? 'Please pick a teacher' : null,
-                  onTap: () => _pickSubjectTeacher(s.id),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  key: Key('classSubjectMaxMarks_${s.id}'),
-                  controller: maxController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Max marks for ${s.name}',
-                    helperText: 'Catalog default: ${s.maxMarks}',
-                    prefixIcon: const Icon(Icons.score_outlined),
-                  ),
-                  validator: (v) {
-                    final n = int.tryParse(v?.trim() ?? '');
-                    if (n == null || n < 1 || n > 1000) return 'Enter a number from 1 to 1000';
-                    return null;
-                  },
-                  onChanged: (v) {
-                    final n = int.tryParse(v.trim());
-                    if (n != null && n >= 1 && n <= 1000 && _subjectMaxMarks[s.id] != n) {
-                      setState(() {
-                        _subjectMaxMarks[s.id] = n;
-                        _wasDirty = _hasUnsavedChanges;
-                      });
-                    }
-                  },
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth >= 480) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: teacherField),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 150, child: maxMarksField),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    teacherField,
+                    const SizedBox(height: 10),
+                    maxMarksField,
+                  ],
+                );
+              },
             ),
           ),
         ],
