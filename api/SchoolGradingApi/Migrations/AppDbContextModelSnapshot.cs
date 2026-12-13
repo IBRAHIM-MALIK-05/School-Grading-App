@@ -143,6 +143,12 @@ namespace SchoolGradingApi.Migrations
                     b.Property<DateTime>("ArchivedAt")
                         .HasColumnType("datetime");
 
+                    b.Property<int>("ArchivedMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ArchivedYear")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ClassId")
                         .HasColumnType("int");
 
@@ -193,7 +199,9 @@ namespace SchoolGradingApi.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExamName", "ClassName", "RollNo")
+                    b.HasIndex("ArchivedYear", "ArchivedMonth");
+
+                    b.HasIndex("ArchivedYear", "ArchivedMonth", "ExamName", "ClassName", "RollNo")
                         .IsUnique();
 
                     b.ToTable("archived_results", (string)null);

@@ -493,8 +493,11 @@ namespace SchoolGradingApi.database
                 .HasMaxLength(Student.AiReviewMaxLength);
 
             modelBuilder.Entity<ArchivedResult>()
-                .HasIndex(e => new { e.ExamName, e.ClassName, e.RollNo })
+                .HasIndex(e => new { e.ArchivedYear, e.ArchivedMonth, e.ExamName, e.ClassName, e.RollNo })
                 .IsUnique();
+
+            modelBuilder.Entity<ArchivedResult>()
+                .HasIndex(e => new { e.ArchivedYear, e.ArchivedMonth });
 
             modelBuilder.Entity<ArchivedResultMark>().ToTable("archived_result_marks");
 

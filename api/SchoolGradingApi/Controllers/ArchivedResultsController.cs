@@ -14,9 +14,14 @@ namespace SchoolGradingApi.Controllers
     {
         public ArchivedResultsController(AppDbContext db) : base(db) { }
 
-        // GET /api/archived-results?examName=...&className=...
+        // GET /api/archived-results?year=...&month=...&examName=...&className=...&search=...
         [HttpGet]
-        public IActionResult List([FromQuery] string? examName, [FromQuery] string? className)
+        public IActionResult List(
+            [FromQuery] int? year,
+            [FromQuery] int? month,
+            [FromQuery] string? examName,
+            [FromQuery] string? className,
+            [FromQuery] string? search)
         {
             var me = GetCurrentUser();
             if (me == null) return NotLoggedIn();
@@ -24,7 +29,37 @@ namespace SchoolGradingApi.Controllers
             if (me.Role != "admin" && me.Role != "vp")
                 return Error(403, "Only the Admin or Principal / VP can view previous results.");
 
-            var exams = _db.ArchivedResults
+            var today = ResultArchiveHelper.SchoolNow();
+            if (month.HasValue && (month.Value < 1 || month.Value > 12))
+                return Error(400, "Month must be between 1 and 12.");
+            if (year.HasValue && year.Value < 2000)
+                return Error(400, "Enter a valid year.");
+            if (year.HasValue && year.Value > today.Year)
+                return Error(400, "Future dates cannot be searched in previous results.");
+            if (month.HasValue && year.HasValue && year.Value == today.Year && month.Value > today.Month)
+                return Error(400, "Future dates cannot be searched in previous results.");
+
+            var years = _db.ArchivedResults
+                .Where(r => r.ArchivedYear <= today.Year)
+                .Select(r => r.ArchivedYear)
+                .Distinct()
+                .OrderByDescending(y => y)
+                .ToList();
+
+            var monthScope = _db.ArchivedResults.AsQueryable();
+            if (year.HasValue)
+                monthScope = monthScope.Where(r => r.ArchivedYear == year.Value);
+
+            var monthsQuery = monthScope.Select(r => r.ArchivedMonth).Distinct();
+            if (year.HasValue && year.Value == today.Year)
+                monthsQuery = monthsQuery.Where(m => m <= today.Month);
+            var months = monthsQuery.OrderBy(m => m).ToList();
+
+            var examScope = monthScope;
+            if (month.HasValue)
+                examScope = examScope.Where(r => r.ArchivedMonth == month.Value);
+
+            var exams = examScope
                 .Select(r => r.ExamName)
                 .Distinct()
                 .OrderBy(e => e)
@@ -32,20 +67,31 @@ namespace SchoolGradingApi.Controllers
 
             var cleanExam = examName?.Trim();
             var cleanClass = className?.Trim();
+            var cleanSearch = search?.Trim();
 
-            var classQuery = _db.ArchivedResults.AsQueryable();
+            var classScope = examScope;
             if (!string.IsNullOrEmpty(cleanExam))
-                classQuery = classQuery.Where(r => r.ExamName == cleanExam);
+                classScope = classScope.Where(r => r.ExamName == cleanExam);
 
-            var classes = classQuery
+            var classes = classScope
                 .Select(r => r.ClassName)
                 .Distinct()
                 .OrderBy(c => c)
                 .ToList();
 
-            var query = classQuery;
+            var query = classScope;
             if (!string.IsNullOrEmpty(cleanClass))
                 query = query.Where(r => r.ClassName == cleanClass);
+
+            if (!string.IsNullOrEmpty(cleanSearch))
+            {
+                string pattern = cleanSearch.ToLower();
+                query = query.Where(r =>
+                    r.StudentName.ToLower().Contains(pattern) ||
+                    r.RollNo.ToLower().Contains(pattern) ||
+                    r.ClassName.ToLower().Contains(pattern) ||
+                    r.ExamName.ToLower().Contains(pattern));
+            }
 
             var results = query
                 .OrderByDescending(r => r.ArchivedAt)
@@ -56,6 +102,8 @@ namespace SchoolGradingApi.Controllers
                     Id = r.Id,
                     ExamName = r.ExamName,
                     ArchivedAt = DateTime.SpecifyKind(r.ArchivedAt, DateTimeKind.Utc),
+                    ArchivedYear = r.ArchivedYear,
+                    ArchivedMonth = r.ArchivedMonth,
                     ClassName = r.ClassName,
                     StudentName = r.StudentName,
                     RollNo = r.RollNo,
@@ -69,6 +117,8 @@ namespace SchoolGradingApi.Controllers
 
             return Ok(new ArchivedResultsListDto
             {
+                Years = years,
+                Months = months,
                 Exams = exams,
                 Classes = classes,
                 Results = results
@@ -95,6 +145,8 @@ namespace SchoolGradingApi.Controllers
                 Id = record.Id,
                 ExamName = record.ExamName,
                 ArchivedAt = DateTime.SpecifyKind(record.ArchivedAt, DateTimeKind.Utc),
+                ArchivedYear = record.ArchivedYear,
+                ArchivedMonth = record.ArchivedMonth,
                 ClassName = record.ClassName,
                 StudentName = record.StudentName,
                 RollNo = record.RollNo,

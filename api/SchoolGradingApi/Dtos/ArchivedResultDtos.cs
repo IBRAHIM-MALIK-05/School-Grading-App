@@ -2,6 +2,8 @@ namespace SchoolGradingApi.Dtos
 {
     public class ArchivedResultsListDto
     {
+        public List<int> Years { get; set; } = new();
+        public List<int> Months { get; set; } = new();
         public List<string> Exams { get; set; } = new();
         public List<string> Classes { get; set; } = new();
         public List<ArchivedResultSummaryDto> Results { get; set; } = new();
@@ -12,6 +14,8 @@ namespace SchoolGradingApi.Dtos
         public int Id { get; set; }
         public string ExamName { get; set; } = "";
         public DateTime ArchivedAt { get; set; }
+        public int ArchivedYear { get; set; }
+        public int ArchivedMonth { get; set; }
         public string ClassName { get; set; } = "";
         public string StudentName { get; set; } = "";
         public string RollNo { get; set; } = "";

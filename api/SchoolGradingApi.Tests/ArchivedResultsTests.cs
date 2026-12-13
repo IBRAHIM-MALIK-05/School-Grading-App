@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SchoolGradingApi.database;
+using SchoolGradingApi.helpers;
 using Xunit;
 
 namespace SchoolGradingApi.Tests
@@ -86,6 +90,66 @@ namespace SchoolGradingApi.Tests
 
             var a2List = await (await admin.GetAsync("/api/archived-results?examName=Assessment+2&className=Class+9+-+A")).Json();
             Assert.Equal(5, a2List.GetProperty("results").GetArrayLength());
+        }
+
+        [Fact]
+        public async Task Year_month_search_filtering_and_no_future_date_validation_work_across_multi_year_history()
+        {
+            await using var api = new ApiFactory();
+            var admin = await api.LoginAs(Seed.Admin);
+
+            // Seeded Assessment 1 is in October 2026 -> filtering by year=2026&month=10&search=Saad finds Saad
+            var filteredResp = await admin.GetAsync("/api/archived-results?year=2026&month=10&search=Saad");
+            Assert.Equal(HttpStatusCode.OK, filteredResp.StatusCode);
+            var filteredJson = await filteredResp.Json();
+            var years = filteredJson.GetProperty("years").EnumerateArray().Select(y => y.GetInt32()).ToList();
+            var months = filteredJson.GetProperty("months").EnumerateArray().Select(m => m.GetInt32()).ToList();
+            Assert.Contains(2026, years);
+            Assert.Contains(10, months);
+            var filteredResults = filteredJson.GetProperty("results").EnumerateArray().ToList();
+            Assert.Single(filteredResults);
+            Assert.Equal("Saad", filteredResults[0].GetProperty("studentName").GetString());
+            Assert.Equal(2026, filteredResults[0].GetProperty("archivedYear").GetInt32());
+            Assert.Equal(10, filteredResults[0].GetProperty("archivedMonth").GetInt32());
+
+            // Different year with the same exam name ("Assessment 1" in Nov 2025) preserves BOTH without overwriting Oct 2026
+            using (var scope = api.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var cls9A = db.Classes.Include(c => c.ClassTeacher).First(c => c.Id == Seed.Class9A);
+
+                // ResultArchiveHelper rejects future timestamps directly
+                Assert.Throws<ArgumentException>(() =>
+                    ResultArchiveHelper.SnapshotClass(db, cls9A, "Future Exam", DateTime.UtcNow.AddDays(2)));
+
+                int saved2025 = ResultArchiveHelper.SnapshotClass(
+                    db, cls9A, "Assessment 1", new DateTime(2025, 11, 15, 9, 0, 0, DateTimeKind.Utc));
+                Assert.Equal(5, saved2025);
+            }
+
+            // Verify both 2025 and 2026 Assessment 1 exist independently
+            var allA1 = await (await admin.GetAsync("/api/archived-results?examName=Assessment+1")).Json();
+            Assert.Equal(13, allA1.GetProperty("results").GetArrayLength());
+
+            var a1Nov2025 = await (await admin.GetAsync("/api/archived-results?year=2025&month=11&examName=Assessment+1")).Json();
+            Assert.Equal(5, a1Nov2025.GetProperty("results").GetArrayLength());
+
+            var a1Oct2026 = await (await admin.GetAsync("/api/archived-results?year=2026&month=10&examName=Assessment+1")).Json();
+            Assert.Equal(8, a1Oct2026.GetProperty("results").GetArrayLength());
+
+            // Strict future-date rejection on GET /api/archived-results
+            var futureYearResp = await admin.GetAsync("/api/archived-results?year=2099");
+            Assert.Equal(HttpStatusCode.BadRequest, futureYearResp.StatusCode);
+            var futureYearJson = await futureYearResp.Json();
+            Assert.Contains("Future dates cannot be searched", futureYearJson.GetProperty("message").GetString());
+
+            var today = ResultArchiveHelper.SchoolNow();
+            int futureMonthYear = today.Month < 12 ? today.Year : today.Year + 1;
+            int futureMonth = today.Month < 12 ? today.Month + 1 : 1;
+            var futureMonthResp = await admin.GetAsync($"/api/archived-results?year={futureMonthYear}&month={futureMonth}");
+            Assert.Equal(HttpStatusCode.BadRequest, futureMonthResp.StatusCode);
+            var futureMonthJson = await futureMonthResp.Json();
+            Assert.Contains("Future dates cannot be searched", futureMonthJson.GetProperty("message").GetString());
         }
     }
 }

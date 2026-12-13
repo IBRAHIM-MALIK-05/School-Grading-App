@@ -10,6 +10,10 @@ namespace SchoolGradingApi.entities
 
         public DateTime ArchivedAt { get; set; } = DateTime.UtcNow;
 
+        public int ArchivedYear { get; set; }
+
+        public int ArchivedMonth { get; set; }
+
         public int? ClassId { get; set; }
 
         public string ClassName { get; set; } = "";

@@ -19,6 +19,7 @@ import 'package:school_grading_app/models/student.dart';
 import 'package:school_grading_app/screens/admin/admin_home_screen.dart';
 import 'package:school_grading_app/screens/admin/class_editor_screen.dart';
 import 'package:school_grading_app/screens/admin/create_account_screen.dart';
+import 'package:school_grading_app/screens/admin/previous_results_screen.dart';
 import 'package:school_grading_app/screens/shared/manage_students_screen.dart';
 import 'package:school_grading_app/services/app_exception.dart';
 import 'package:school_grading_app/services/current_service.dart';
@@ -323,6 +324,8 @@ class _FakeAdminService implements DataService {
       id: 1,
       examName: 'Assessment 1',
       archivedAt: DateTime(2026, 10, 15, 9, 0),
+      archivedYear: 2026,
+      archivedMonth: 10,
       className: 'Class 9 - A',
       studentName: 'Saad',
       rollNo: '01',
@@ -341,13 +344,44 @@ class _FakeAdminService implements DataService {
   (int, String?)? lastArchiveRequest;
 
   @override
-  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}) async {
+  Future<ArchivedResultsResponse> getArchivedResults({
+    int? year,
+    int? month,
+    String? examName,
+    String? className,
+    String? search,
+  }) async {
     final filtered = archived.where((r) {
+      final y = r.archivedYear > 0 ? r.archivedYear : (r.archivedAt?.year ?? 0);
+      final m = r.archivedMonth > 0 ? r.archivedMonth : (r.archivedAt?.month ?? 0);
+      if (year != null && y != year) return false;
+      if (month != null && m != month) return false;
       if (examName != null && examName.isNotEmpty && r.examName != examName) return false;
       if (className != null && className.isNotEmpty && r.className != className) return false;
+      if (search != null && search.trim().isNotEmpty) {
+        final q = search.trim().toLowerCase();
+        if (!r.studentName.toLowerCase().contains(q) &&
+            !r.rollNo.toLowerCase().contains(q) &&
+            !r.className.toLowerCase().contains(q) &&
+            !r.examName.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
       return true;
     }).toList();
     return ArchivedResultsResponse(
+      years: archived
+          .map((r) => r.archivedYear > 0 ? r.archivedYear : (r.archivedAt?.year ?? 0))
+          .where((y) => y > 0)
+          .toSet()
+          .toList()
+        ..sort((a, b) => b.compareTo(a)),
+      months: archived
+          .map((r) => r.archivedMonth > 0 ? r.archivedMonth : (r.archivedAt?.month ?? 0))
+          .where((m) => m > 0)
+          .toSet()
+          .toList()
+        ..sort(),
       exams: archived.map((r) => r.examName).toSet().toList()..sort(),
       classes: archived.map((r) => r.className).toSet().toList()..sort(),
       results: filtered,
@@ -1261,5 +1295,92 @@ void main() {
     expect(find.text('Total: 258 / 380'), findsOneWidget);
     expect(find.text('Percentage: 67.9%'), findsOneWidget);
     expect(find.text('Saad excelled in Biology with solid work in English.'), findsOneWidget);
+  });
+
+  testWidgets('PreviousResultsTab supports year/month filtering and excludes future years and months',
+      (t) async {
+    await setSize(t, 1280, 800);
+    fake.archived = [
+      ArchivedResultDetail(
+        id: 1,
+        examName: 'Assessment 1',
+        archivedAt: DateTime(2026, 4, 15, 9, 0),
+        archivedYear: 2026,
+        archivedMonth: 4,
+        className: 'Class 9 - A',
+        studentName: 'Saad',
+        rollNo: '01',
+        classTeacherName: 'Teacher Maryam',
+        totalObtained: 258,
+        totalMax: 380,
+        percentage: 67.9,
+        grade: 'B',
+        remarks: 'Good effort.',
+        marks: const [],
+      ),
+      ArchivedResultDetail(
+        id: 2,
+        examName: 'Mid Term',
+        archivedAt: DateTime(2025, 3, 20, 9, 0),
+        archivedYear: 2025,
+        archivedMonth: 3,
+        className: 'Class 8 - B',
+        studentName: 'Zara',
+        rollNo: '02',
+        classTeacherName: 'Teacher Usman',
+        totalObtained: 320,
+        totalMax: 380,
+        percentage: 84.2,
+        grade: 'A',
+        remarks: 'Consistent progress.',
+        marks: const [],
+      ),
+    ];
+
+    await t.pumpWidget(
+      MaterialApp(
+        home: PreviousResultsTab(
+          embedded: false,
+          currentDate: DateTime(2026, 6, 15),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Showing 2 saved result(s)'), findsOneWidget);
+
+    // Year dropdown lists 2026 & 2025, never 2027 (future)
+    await t.tap(find.byKey(const Key('previousResultsYearFilter')));
+    await t.pumpAndSettle();
+    expect(find.text('2026').hitTestable(), findsOneWidget);
+    expect(find.text('2025').hitTestable(), findsOneWidget);
+    expect(find.text('2027'), findsNothing);
+
+    // Select current year (2026)
+    await t.tap(find.text('2026').last);
+    await t.pumpAndSettle();
+    expect(find.text('Saad'), findsOneWidget);
+    expect(find.text('Zara'), findsNothing);
+    expect(find.text('Showing 1 saved result(s)'), findsOneWidget);
+
+    // Month dropdown for current year (June 2026) shows June & April, excludes future months (July/December)
+    await t.tap(find.byKey(const Key('previousResultsMonthFilter')));
+    await t.pumpAndSettle();
+    expect(find.text('June').hitTestable(), findsOneWidget);
+    expect(find.text('April').hitTestable(), findsOneWidget);
+    expect(find.text('July'), findsNothing);
+    expect(find.text('December'), findsNothing);
+
+    // Select April -> matches Saad; Clear filters restores both results
+    await t.tap(find.text('April').last);
+    await t.pumpAndSettle();
+    expect(find.text('Saad'), findsOneWidget);
+    expect(find.byKey(const Key('previousResultsClearFilters')), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('previousResultsClearFilters')));
+    await t.pumpAndSettle();
+    expect(find.text('Showing 2 saved result(s)'), findsOneWidget);
+    expect(find.text('Saad'), findsOneWidget);
+    expect(find.text('Zara'), findsOneWidget);
   });
 }

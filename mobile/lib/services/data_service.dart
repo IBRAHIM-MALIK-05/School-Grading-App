@@ -92,7 +92,13 @@ abstract class DataService {
   Future<void> unregisterDeviceToken(String token); // DELETE /api/notifications/devices
 
   // ---------- Previous Results (Exam Archive) ----------
-  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}); // GET /api/archived-results
+  Future<ArchivedResultsResponse> getArchivedResults({
+    int? year,
+    int? month,
+    String? examName,
+    String? className,
+    String? search,
+  }); // GET /api/archived-results
   Future<ArchivedResultDetail> getArchivedResultDetail(int id); // GET /api/archived-results/{id}
   Future<String> archiveClassResults(int classId, {String? examName}); // POST /api/archived-results/snapshot
 }

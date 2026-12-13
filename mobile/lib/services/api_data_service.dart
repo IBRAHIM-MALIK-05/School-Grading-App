@@ -412,10 +412,19 @@ class ApiDataService implements DataService {
   // ======================= Previous Results (Exam Archive) =======================
 
   @override
-  Future<ArchivedResultsResponse> getArchivedResults({String? examName, String? className}) async {
+  Future<ArchivedResultsResponse> getArchivedResults({
+    int? year,
+    int? month,
+    String? examName,
+    String? className,
+    String? search,
+  }) async {
     final params = <String, String>{};
+    if (year != null) params['year'] = '$year';
+    if (month != null) params['month'] = '$month';
     if (examName != null && examName.trim().isNotEmpty) params['examName'] = examName.trim();
     if (className != null && className.trim().isNotEmpty) params['className'] = className.trim();
+    if (search != null && search.trim().isNotEmpty) params['search'] = search.trim();
     final query = params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
     final data = await _request('GET', '/archived-results$query');
     return ArchivedResultsResponse.fromJson(data);

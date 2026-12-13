@@ -6,6 +6,9 @@ namespace SchoolGradingApi.helpers
 {
     public static class ResultArchiveHelper
     {
+        // School operates in UTC+5 (PKT); used to normalize year/month and forbid future dates accurately.
+        public static DateTime SchoolNow() => DateTime.UtcNow.AddHours(5);
+
         // Saves/updates a permanent exam snapshot of all students in `schoolClass` who have complete marks
         // for all of the class's subjects. Returns how many student result cards were archived.
         public static int SnapshotClass(AppDbContext db, SchoolClass schoolClass, string examName, DateTime? nowUtc = null)
@@ -13,6 +16,12 @@ namespace SchoolGradingApi.helpers
             string cleanExam = examName.Trim();
             string className = DtoMapper.ClassName(schoolClass);
             DateTime archivedAt = nowUtc ?? DateTime.UtcNow;
+            if (archivedAt > DateTime.UtcNow.AddMinutes(5))
+                throw new ArgumentException("Future dates are not allowed.");
+
+            var localDate = archivedAt.AddHours(5);
+            int archivedYear = localDate.Year;
+            int archivedMonth = localDate.Month;
 
             var assignments = db.TeachingAssignments
                 .Include(a => a.Subject)
@@ -37,10 +46,14 @@ namespace SchoolGradingApi.helpers
                     ? null
                     : db.Users.Where(u => u.Id == schoolClass.ClassTeacherId).Select(u => u.FullName).FirstOrDefault());
 
-            // Replace any prior archive rows for this exact exam + class + rollNo cleanly
+            // Replace any prior archive rows for this exact year + month + exam + class + rollNo cleanly
             var rollNumbers = students.Select(s => s.RollNo).ToList();
             var existing = db.ArchivedResults
-                .Where(r => r.ExamName == cleanExam && r.ClassName == className && rollNumbers.Contains(r.RollNo))
+                .Where(r => r.ArchivedYear == archivedYear &&
+                            r.ArchivedMonth == archivedMonth &&
+                            r.ExamName == cleanExam &&
+                            r.ClassName == className &&
+                            rollNumbers.Contains(r.RollNo))
                 .ToList();
             if (existing.Count > 0)
             {
@@ -99,6 +112,8 @@ namespace SchoolGradingApi.helpers
                 {
                     ExamName = cleanExam,
                     ArchivedAt = archivedAt,
+                    ArchivedYear = archivedYear,
+                    ArchivedMonth = archivedMonth,
                     ClassId = schoolClass.Id,
                     ClassName = className,
                     StudentId = student.Id,
