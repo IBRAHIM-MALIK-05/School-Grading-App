@@ -14,9 +14,8 @@ namespace SchoolGradingApi.Tests
         }
 
         private const string ProvisionalReview =
-            "Provisional review: among finalized subjects so far, [STUDENT] recorded solid results led by Mathematics, " +
-            "while draft marks in Physics and Chemistry remain subject to change. " +
-            "Regular revision across all subjects is recommended while final results are awaited.";
+            "Provisional: finalized results for [STUDENT] are solid, led by Mathematics, while drafts in Physics and Chemistry may still change. " +
+            "Keep revising steadily until all subjects are submitted.";
 
         // ------------------------------------------------------------ who may write it
 
@@ -170,7 +169,7 @@ namespace SchoolGradingApi.Tests
             { "max-tokens", "stopped early (MAX_TOKENS)" },
             { "empty", "empty answer" },
             { "markdown", "markdown" },
-            { "two-sentences", "1 sentences instead of 2-3" },
+            { "two-sentences", "1 sentences instead of 2" },
             { "invented-number", "repeats raw marks" },
             { "wrong-strongest", "wrong strongest subject comparison" },
             { "number-in-words", "a number written in words" },
@@ -202,24 +201,24 @@ namespace SchoolGradingApi.Tests
                 "empty" => (_, _) => Task.FromResult(FakeGemini.Text("   ")),
                 "markdown" => (_, _) => Task.FromResult(FakeGemini.Text("**Biology** is strong. Maths is lower. Well done [STUDENT].")),
                 "two-sentences" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] is strongest in Biology.")),
-                "invented-number" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] showed the strongest results in Biology with 95 out of 100. Mathematics needs attention. Regular practice helps.")),
+                "invented-number" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] excelled in Biology with 95 out of 100. Regular practice in Mathematics helps.")),
                 // English 74 / 100 has the highest raw mark, but Biology 49 / 60 (81.7%) is the strongest
-                "number-in-words" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] showed the strongest results in Biology with ninety-five percent. Mathematics needs attention. Regular practice helps.")),
-                "percent-as-marks" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] showed the strongest results in Biology with 81.7% out of 60. Mathematics needs attention. Regular practice helps.")),
+                "number-in-words" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] excelled in Biology with ninety-five percent. Regular practice in Mathematics helps.")),
+                "percent-as-marks" => (_, _) => Task.FromResult(FakeGemini.Text("[STUDENT] excelled in Biology with 81.7% out of 60. Regular practice in Mathematics helps.")),
                 "wrong-strongest" => (_, _) => Task.FromResult(FakeGemini.Text(
-                                  "[STUDENT]'s strongest subject is English, while Biology is also strong. Mathematics is the main area to strengthen. " +
+                                  "[STUDENT]'s strongest subject is English, while Biology is also strong. " +
                                   "Regular practice in Mathematics will help.")),
                 // repeats raw marks and grade
                 "grade-closing" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GradeClosingReview)),
                 // praises instead of naming the lowest subject (Mathematics 67.0%)
                 "no-improvement" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace(
-                                  "Mathematics is the main area to strengthen. Setting aside regular practice time for Mathematics will help build greater consistency.",
-                                  "English is also a solid subject. Regular revision will help sustain this progress."))),
+                                  "Focused practice in Mathematics will lift results further.",
+                                  "Regular revision across subjects will sustain progress."))),
                 // names Physics instead of the lowest subject (Mathematics 67.0%)
                 "wrong-weakest" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("Mathematics", "Physics"))),
-                "unknown-placeholder" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("[STUDENT] showed", "[NAME] showed"))),
-                "too-long" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("strongest results",
-                                  string.Concat(Enumerable.Repeat("very ", 200)) + "strongest results"))),
+                "unknown-placeholder" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("[STUDENT] excelled", "[NAME] excelled"))),
+                "too-long" => (_, _) => Task.FromResult(FakeGemini.Text(FakeGemini.GoodReview.Replace("excelled",
+                                  string.Concat(Enumerable.Repeat("very ", 60)) + "excelled"))),
                 _ => throw new ArgumentException(failure)
             };
 
@@ -232,13 +231,13 @@ namespace SchoolGradingApi.Tests
             Assert.Single(api.Gemini.Calls);
             // the fallback itself: natural teacher remarks about Saad without parroting the card
             var text = json.GetProperty("aiReview").GetString()!;
-            Assert.Contains("Saad showed the strongest results in Biology", text);
-            Assert.Contains("Mathematics is the main area to strengthen.", text);
+            Assert.Contains("Saad excelled in Biology", text);
+            Assert.Contains("Mathematics", text);
             Assert.DoesNotContain("275", text);
             Assert.DoesNotContain("81.7%", text);
-            Assert.Equal(2, json.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, json.GetProperty("aiReviewVersion").GetInt32());
             Assert.Equal(("fallback", text), (TestDatabase.Review(Seed.Saad).Source, TestDatabase.Review(Seed.Saad).Review));
-            Assert.Equal(2, TestDatabase.ReviewVersion(Seed.Saad));
+            Assert.Equal(3, TestDatabase.ReviewVersion(Seed.Saad));
         }
 
         // ------------------------------------------------------------ saved, cached, regenerated
@@ -287,7 +286,7 @@ namespace SchoolGradingApi.Tests
             {
                 var sania = await off.LoginAs(Seed.Sania);
                 var text = (await (await sania.WriteReview(Seed.Ahmed)).Json()).GetProperty("aiReview").GetString()!;
-                Assert.StartsWith("Provisional review (3 of 5 subjects entered, 2 pending):", text);
+                Assert.StartsWith("Provisional:", text);
                 Assert.DoesNotMatch(@"grade\s*:?\s*[A-F]", text);   // no grade value
                 Assert.DoesNotContain("scored", text);                  // no overall total
                 Assert.DoesNotContain("Physics", text);   // only entered marks are described
@@ -301,7 +300,7 @@ namespace SchoolGradingApi.Tests
             var client = await api.LoginAs(Seed.Sania);
             var json = await (await client.WriteReview(Seed.Sarah)).Json();
             Assert.Equal("ai", json.GetProperty("aiReviewSource").GetString());
-            Assert.StartsWith("Provisional review: among finalized subjects so far, Sarah recorded solid results led by Mathematics",
+            Assert.StartsWith("Provisional: finalized results for Sarah are solid, led by Mathematics",
                 json.GetProperty("aiReview").GetString());
             var body = Assert.Single(api.Gemini.Calls).Body;
             Assert.Contains("provisional", body);
@@ -310,7 +309,7 @@ namespace SchoolGradingApi.Tests
             Assert.DoesNotContain("Grade:", body);
 
             // An AI answer that hides the provisional state, or gives a grade, is not used
-            api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(ProvisionalReview.Replace("Provisional review: ", "")));
+            api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(ProvisionalReview.Replace("Provisional: ", "")));
             json = await (await client.WriteReview(Seed.Sarah)).Json();
             Assert.Equal("fallback", json.GetProperty("aiReviewSource").GetString());
             Assert.Contains("does not say so", json.GetProperty("fallbackReason").GetString());
@@ -327,28 +326,27 @@ namespace SchoolGradingApi.Tests
             // Ali (8-A, demo): only Chemistry 50 / 60 so far
             const int ali = 1;
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "Provisional review: [STUDENT]'s strongest subject is Chemistry. " +
-                "Chemistry is also the subject that needs the most improvement. Regular practice will help [STUDENT] keep going."));
+                "Provisional: [STUDENT]'s strongest subject is Chemistry, which also needs the most improvement. " +
+                "Regular practice will help [STUDENT] keep going."));
             var ahsan = await api.LoginAs(Seed.Ahsan);   // Class Teacher of 8-A
             var json = await (await ahsan.WriteReview(ali)).Json();
             Assert.Equal("fallback", json.GetProperty("aiReviewSource").GetString());
             Assert.Contains("single subject", json.GetProperty("fallbackReason").GetString());
-            Assert.Contains("Only one subject has been recorded", Assert.Single(api.Gemini.Calls).Body);
-            Assert.Contains("Relative strengths and areas to improve can only be compared once more subjects are entered.",
+            Assert.Contains("Only one subject is recorded", Assert.Single(api.Gemini.Calls).Body);
+            Assert.Contains("More subjects are needed before comparing",
                 json.GetProperty("aiReview").GetString());
 
             // ...with a proper single-subject provisional remark, the AI response is accepted
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "Provisional review: Only Chemistry has been recorded so far for [STUDENT], so it is too early to compare strengths across subjects. " +
-                "More subjects need marks before overall progress is clear. Keeping up steady revision is recommended."));
+                "Provisional: only Chemistry is recorded so far for [STUDENT], so more subjects are needed before comparing strengths. " +
+                "Keeping up steady revision is recommended."));
             json = await (await ahsan.WriteReview(ali)).Json();
             Assert.Equal("ai", json.GetProperty("aiReviewSource").GetString());
 
             // Zara (9-A): every subject at 70% or above -> consistent strength without manufacturing a weak subject
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
                 "[STUDENT] achieved consistently strong results across all subjects, led by Biology. " +
-                "Every subject meets a high standard, with no weak areas to highlight. " +
-                "Maintaining regular revision habits will help sustain this standard."));
+                "Keep up this fine standard!"));
             var maryam = await api.LoginAs(Seed.Maryam);
             json = await (await maryam.WriteReview(Seed.Zara)).Json();
             Assert.Equal("ai", json.GetProperty("aiReviewSource").GetString());

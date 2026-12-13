@@ -390,7 +390,8 @@ void main() {
       await tapText(t, 'Cancel'); // look at it first: nothing printed, the screen is current
       expect(printed, isEmpty);
       expect(find.text('PRE-BOARD EXAMS - RESULT CARD'), findsOneWidget);
-      expect(find.text('Result Date: Fri 18 Dec 2026'), findsOneWidget);
+      expect(find.text('Result Date'), findsOneWidget);
+      expect(find.text('Fri 18 Dec 2026'), findsOneWidget);
 
       await tapText(t, 'Print / Save PDF'); // nothing changed since the refresh: prints at once
       expect(find.byType(AlertDialog), findsNothing);

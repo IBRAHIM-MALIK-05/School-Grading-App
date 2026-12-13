@@ -48,7 +48,7 @@ void main() {
         'Overall, Sarah scored 332 out of 380 (87.4%, grade A+), and steady revision will help build on this result.',
     'aiReviewSource': 'fallback',
     'aiReviewUpdatedAt': '2026-12-07T09:00:00Z',
-    'aiReviewVersion': 2,
+    'aiReviewVersion': PerformanceReview.currentVersion,
     'aiReviewNeedsRefresh': false,
   });
 

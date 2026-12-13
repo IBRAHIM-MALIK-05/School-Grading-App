@@ -127,7 +127,7 @@ namespace SchoolGradingApi.Tests
             // a new review is saved at the current version and reflects the new state without repeating the exam name
             var renewed = await (await admin.WriteReview(Seed.Saad)).Json();
             var text = renewed.GetProperty("aiReview").GetString()!;
-            Assert.Equal(2, renewed.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, renewed.GetProperty("aiReviewVersion").GetInt32());
             Assert.DoesNotContain("Pre-Board Exams", text);
             Assert.Contains("Biology", text);
         }
@@ -144,15 +144,27 @@ namespace SchoolGradingApi.Tests
             Assert.Equal(HttpStatusCode.OK, unchanged.StatusCode);
             Kept(Seed.Saad);
 
+            // Changing the catalog default maxMarks does NOT overwrite existing class maxMarks, so reviews stay valid
             var maximum = await admin.PutAsJsonAsync("/api/subjects/" + Seed.Biology, new { name = "Biology", maxMarks = 70 });
             Assert.Equal(HttpStatusCode.OK, maximum.StatusCode);
-            Cleared(Seed.Saad);
-            Cleared(Seed.Sarah);
+            Kept(Seed.Saad);
+            Kept(Seed.Sarah);
 
-            await Write(admin, Seed.Saad);
+            // Changing the class-specific maxMarks of 8-B Chemistry clears 8-B reviews while keeping 9-A intact
+            var classMaximum = await admin.PutAsJsonAsync("/api/classes/" + Seed.Class8B + "/assignments", new
+            {
+                classTeacherId = 3,
+                subjectTeachers = new[] { new { subjectId = Seed.Chemistry, teacherId = (int?)3, maxMarks = (int?)70 } }
+            });
+            Assert.Equal(HttpStatusCode.OK, classMaximum.StatusCode);
+            Cleared(Seed.Sarah);
+            Kept(Seed.Saad);
+
+            await Write(admin, Seed.Sarah);
             var renamed = await admin.PutAsJsonAsync("/api/subjects/" + Seed.Biology, new { name = "Life Sciences", maxMarks = 70 });
             Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
             Cleared(Seed.Saad);
+            Cleared(Seed.Sarah);
         }
 
         [Fact]

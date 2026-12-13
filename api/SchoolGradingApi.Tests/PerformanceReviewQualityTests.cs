@@ -51,10 +51,10 @@ namespace SchoolGradingApi.Tests
 
             string text = FallbackReview.Write(inputs);
 
-            Assert.Contains("Saad showed the strongest results in Biology", text);
+            Assert.Contains("Saad excelled in Biology", text);
             Assert.Contains("solid marks in English and Chemistry", text);
             Assert.DoesNotContain("solid work", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Mathematics is the main area to strengthen", text);
+            Assert.Contains("Mathematics", text);
             Assert.DoesNotContain("performed strongest", text);
             Assert.DoesNotContain("49", text);
             Assert.DoesNotContain("67", text);
@@ -63,6 +63,7 @@ namespace SchoolGradingApi.Tests
             Assert.DoesNotContain("72.4%", text);
             Assert.DoesNotContain("grade", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Final Term", text);
+            Assert.True(text.Length <= 180, $"Expected concise 1.5-2 line review, got {text.Length}: {text}");
         }
 
         [Fact]
@@ -77,14 +78,14 @@ namespace SchoolGradingApi.Tests
 
             string text = FallbackReview.Write(inputs);
 
-            Assert.Contains("consistently strong results", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Biology leading the way", text);
-            Assert.Contains("no area of concern", text);
-            Assert.DoesNotContain("Keeping up", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("strong results across all subjects", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("led by Biology", text);
+            Assert.Contains("Keep up", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("to flag", text);
             Assert.DoesNotContain("needs the most attention", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("needs improvement", text, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("Mathematics is the main area", text);
+            Assert.DoesNotContain("Mathematics", text);
+            Assert.True(text.Length <= 150, $"Expected concise 1.5-2 line review, got {text.Length}: {text}");
         }
 
         [Fact]
@@ -99,8 +100,7 @@ namespace SchoolGradingApi.Tests
 
             string text = FallbackReview.Write(inputs);
 
-            Assert.Contains("below the expected level", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("Improvement is needed across every subject", text);
+            Assert.Contains("below expectations", text, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("Mathematics", text);
             Assert.DoesNotContain("core concepts", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("core understanding", text, StringComparison.OrdinalIgnoreCase);
@@ -109,6 +109,7 @@ namespace SchoolGradingApi.Tests
             Assert.DoesNotContain("excellent", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("consistently strong", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("build on this result", text, StringComparison.OrdinalIgnoreCase);
+            Assert.True(text.Length <= 180, $"Expected concise 1.5-2 line review, got {text.Length}: {text}");
         }
 
         [Fact]
@@ -131,8 +132,8 @@ namespace SchoolGradingApi.Tests
                 ("Biology", 60, 48, true));
 
             string partialText = FallbackReview.Write(partialTies);
-            Assert.Contains("Hina showed the strongest results in English and Biology", partialText);
-            Assert.Contains("Mathematics and Physics are the main areas to strengthen", partialText);
+            Assert.Contains("Hina did very well in English and Biology", partialText);
+            Assert.Contains("Mathematics and Physics", partialText);
         }
 
         [Fact]
@@ -147,11 +148,11 @@ namespace SchoolGradingApi.Tests
 
             string text = FallbackReview.Write(inputs);
 
-            Assert.StartsWith("Provisional review (1 of 5 subjects entered, 4 pending):", text);
+            Assert.StartsWith("Provisional:", text);
             Assert.Contains("Chemistry", text);
             Assert.DoesNotContain("strongest", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("consistently strong", text, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("one subject cannot reflect overall standing", text);
+            Assert.Contains("More subjects are needed", text);
             Assert.DoesNotContain("English", text);
             Assert.DoesNotContain("Mathematics", text);
 
@@ -163,7 +164,7 @@ namespace SchoolGradingApi.Tests
                 ("Chemistry", 60, 50, false),
                 ("Biology", 60, null, false));
             string singleDraftText = FallbackReview.Write(singleDraft);
-            Assert.StartsWith("Provisional review (1 of 5 subjects in draft, 4 pending):", singleDraftText);
+            Assert.StartsWith("Provisional:", singleDraftText);
             Assert.DoesNotContain("solid", singleDraftText, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("encouraging", singleDraftText, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("strong", singleDraftText, StringComparison.OrdinalIgnoreCase);
@@ -181,7 +182,7 @@ namespace SchoolGradingApi.Tests
                 ("Biology", 60, null, false));
 
             string textTwo = FallbackReview.Write(twoDrafts);
-            Assert.StartsWith("Provisional review (2 of 5 subjects in draft, 3 pending):", textTwo);
+            Assert.StartsWith("Provisional:", textTwo);
             Assert.Contains("unsubmitted draft marks", textTwo);
             Assert.DoesNotContain("consistently strong", textTwo, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("encouraging", textTwo, StringComparison.OrdinalIgnoreCase);
@@ -199,12 +200,12 @@ namespace SchoolGradingApi.Tests
                 ("Biology", 60, 52, true));
 
             string textAllEntered = FallbackReview.Write(allEnteredWithDrafts);
-            Assert.StartsWith("Provisional review (2 of 5 subjects still in draft):", textAllEntered);
-            Assert.Contains("Among finalized subjects so far", textAllEntered);
-            Assert.Contains("has recorded solid results led by Mathematics", textAllEntered);
+            Assert.StartsWith("Provisional:", textAllEntered);
+            Assert.Contains("finalized results for Sarah are solid", textAllEntered);
+            Assert.Contains("led by Mathematics", textAllEntered);
             Assert.DoesNotContain("made a solid start", textAllEntered, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Keeping up", textAllEntered, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("draft marks in Physics and Chemistry remain subject to change", textAllEntered);
+            Assert.Contains("drafts in Physics and Chemistry may still change", textAllEntered);
             Assert.DoesNotContain("consistently strong", textAllEntered, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("87.4%", textAllEntered);
             Assert.DoesNotContain("A+", textAllEntered);
@@ -244,7 +245,7 @@ namespace SchoolGradingApi.Tests
                 ("Chemistry", 60, 18, true),
                 ("Biology", 60, 20, true));
             var (lowPraise, lowReason) = AiReviewService.CheckAnswer(
-                "[STUDENT] had his strongest performance in Physics and did a great job overall. Chemistry needs attention. Keep revising.",
+                "[STUDENT] had his strongest performance in Physics and did a great job overall. Regular revision in Chemistry helps.",
                 allLow);
             Assert.Null(lowPraise);
             Assert.Contains("exaggerated praise", lowReason);
@@ -254,7 +255,7 @@ namespace SchoolGradingApi.Tests
                 ("Mathematics", 100, 60, true),
                 ("Physics", 60, 36, true));
             var (tiedRank, tiedReason) = AiReviewService.CheckAnswer(
-                "[STUDENT]'s strongest subject is English, while Physics needs improvement. Keep working steadily.",
+                "[STUDENT]'s strongest subject is English, while Physics needs improvement. Keep working steadily!",
                 allTied);
             Assert.Null(tiedRank);
             Assert.Contains("tied", tiedReason);
@@ -266,20 +267,20 @@ namespace SchoolGradingApi.Tests
                 ("Biology", 60, 48, true));
             // Drops Physics from the bottom tie (both Mathematics 55% and Physics 55% are tied lowest)
             var (droppedTie, droppedReason) = AiReviewService.CheckAnswer(
-                "[STUDENT] performed strongest in English and Biology. Mathematics is the main area for improvement. Regular practice will help.",
+                "[STUDENT] performed strongest in English and Biology. Regular practice in Mathematics will help.",
                 partialTies);
             Assert.Null(droppedTie);
             Assert.Contains("lowest-percentage subjects", droppedReason);
 
             // Rejects unsupported claims of lacking core understanding or core concepts from marks alone
             var (coreClaim1, coreReason1) = AiReviewService.CheckAnswer(
-                "[STUDENT]'s results are below the expected level across all subjects, with Mathematics needing attention. [STUDENT] lacks core understanding across subjects. Regular revision is recommended.",
+                "[STUDENT]'s results are below expectations, with Mathematics needing attention. [STUDENT] lacks core understanding across subjects.",
                 allLow);
             Assert.Null(coreClaim1);
             Assert.Contains("core understanding", coreReason1);
 
             var (coreClaim2, coreReason2) = AiReviewService.CheckAnswer(
-                "[STUDENT]'s results are below the expected level, with Mathematics needing immediate attention. Building a firmer grasp of core concepts is needed. Structured revision will help.",
+                "[STUDENT]'s results are below expectations, with Mathematics needing attention. Building a firmer grasp of core concepts is needed.",
                 allLow);
             Assert.Null(coreClaim2);
             Assert.Contains("core understanding", coreReason2);
@@ -295,13 +296,13 @@ namespace SchoolGradingApi.Tests
             Assert.DoesNotContain("Lowest percentage: Chemistry", sarahPrompt);
 
             var (draftBug, draftBugReason) = AiReviewService.CheckAnswer(
-                "Provisional review: [STUDENT] demonstrates strong academic performance across all finalized subjects, with Mathematics as the leading area and Chemistry as the main area for improvement, though draft marks in Physics and Chemistry remain subject to change. Focusing extra revision time on Chemistry will help balance these overall scores.",
+                "Provisional: [STUDENT] shows strong results led by Mathematics, while Chemistry needs improvement and drafts in Physics and Chemistry may change. Extra practice in Chemistry will help.",
                 sarahLike);
             Assert.Null(draftBug);
             Assert.False(string.IsNullOrWhiteSpace(draftBugReason));
 
             var (draftClaimOnly, draftClaimReason) = AiReviewService.CheckAnswer(
-                "Provisional review: [STUDENT] recorded solid results led by Mathematics, with Chemistry as the main area for improvement, while draft marks in Physics and Chemistry remain subject to change. Regular revision across all subjects is recommended.",
+                "Provisional: [STUDENT] recorded solid results led by Mathematics, with Chemistry as the main area to improve, while drafts in Physics and Chemistry may still change. Keep revising steadily.",
                 sarahLike);
             Assert.Null(draftClaimOnly);
             Assert.Contains("draft subject (Chemistry)", draftClaimReason);
@@ -312,7 +313,7 @@ namespace SchoolGradingApi.Tests
                 ("Mathematics", 100, 76, false),
                 ("Physics", 60, null, false));
             var (draftPraise, draftPraiseReason) = AiReviewService.CheckAnswer(
-                "Provisional review: [STUDENT] recorded strong performance led by English. Mathematics needs attention. Wait for final marks.",
+                "Provisional: [STUDENT] recorded strong performance led by English while drafts may still change. Wait for final marks.",
                 allDrafts);
             Assert.Null(draftPraise);
             Assert.Contains("draft marks", draftPraiseReason);
@@ -323,7 +324,7 @@ namespace SchoolGradingApi.Tests
                 ("Mathematics", 100, 67, true),
                 ("Biology", 60, 49, true));
             var (topic1, topicReason1) = AiReviewService.CheckAnswer(
-                "[STUDENT] showed the strongest results in Biology, while Mathematics is the main area to improve. Continued focus on mathematical problem-solving techniques will help.",
+                "[STUDENT] showed the strongest results in Biology, while Mathematics needs focus. Continued practice with problem-solving techniques will help.",
                 mixed);
             Assert.Null(topic1);
             Assert.Contains("topic-level skills", topicReason1);
@@ -333,7 +334,7 @@ namespace SchoolGradingApi.Tests
                 ("Mathematics", 100, 90, true),
                 ("Biology", 60, 58, true));
             var (topic2, topicReason2) = AiReviewService.CheckAnswer(
-                "[STUDENT] achieved consistent strength across all subjects, led by Biology. Continuing with challenging extension problems will sustain this standard.",
+                "[STUDENT] achieved strong results across all subjects, led by Biology. Continuing with extension problems will sustain this standard.",
                 allHigh);
             Assert.Null(topic2);
             Assert.Contains("topic-level skills", topicReason2);
@@ -349,23 +350,22 @@ namespace SchoolGradingApi.Tests
 
             // Natural remark containing ordinary pronouns must NOT be rejected by an over-strict blacklist
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "[STUDENT] showed the strongest results in Biology, reflecting a confident grasp of his science coursework. " +
-                "Mathematics is his main area to strengthen. " +
-                "Dedicated practice in Mathematics will help him build greater consistency."));
+                "[STUDENT] showed strong results in Biology with steady marks in English and Chemistry. " +
+                "Focused daily practice in Mathematics will help him build greater consistency."));
 
             var okResp = await maryam.WriteReview(Seed.Saad);
             var okJson = await okResp.Json();
             Assert.Equal(HttpStatusCode.OK, okResp.StatusCode);
             Assert.Equal("ai", okJson.GetProperty("aiReviewSource").GetString());
-            Assert.Equal(2, okJson.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, okJson.GetProperty("aiReviewVersion").GetInt32());
 
             // Now test verifiable poor/incorrect Gemini outputs -> every one must fall back cleanly
             var badOutputs = new[]
             {
                 // Repeats marks/total/percentage/grade
-                "[STUDENT] performed strongest in Biology with 81.7%. Mathematics needs attention at 67 out of 100. Overall grade A.",
+                "[STUDENT] performed strongest in Biology with 81.7%. Overall grade A.",
                 // Wrong strongest subject (raw mark 74 > 49 instead of percentage 81.7% > 74.0%)
-                "[STUDENT]'s strongest subject is English. Mathematics is the main area for improvement. Regular revision will help.",
+                "[STUDENT]'s strongest subject is English. Regular revision in Mathematics will help.",
                 // Invents attendance & future grade
                 "[STUDENT] performed strongest in Biology thanks to great attendance. Mathematics needs work, though [STUDENT] will score an A+ next time.",
                 // All-high manufacturing a weak subject (Zara = 12) is tested below; here test dropping tied subject
@@ -378,7 +378,7 @@ namespace SchoolGradingApi.Tests
                 var json = await resp.Json();
                 Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
                 Assert.Equal("fallback", json.GetProperty("aiReviewSource").GetString());
-                Assert.Equal(2, json.GetProperty("aiReviewVersion").GetInt32());
+                Assert.Equal(3, json.GetProperty("aiReviewVersion").GetInt32());
                 Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("fallbackReason").GetString()));
             }
         }
@@ -391,16 +391,14 @@ namespace SchoolGradingApi.Tests
             // Provisional Sarah (8-B): calling incomplete results "consistently strong" or naming pending subject must fall back
             var sania = await api.LoginAs(Seed.Sania);
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "Provisional review: [STUDENT] is consistently strong across Mathematics and English. " +
-                "Chemistry needs a little focus. Keep revising steadily."));
+                "Provisional: [STUDENT] is consistently strong across Mathematics and English. Keep revising steadily."));
             var sarahResp = await (await sania.WriteReview(Seed.Sarah)).Json();
             Assert.Equal("fallback", sarahResp.GetProperty("aiReviewSource").GetString());
             Assert.DoesNotContain("consistently strong", sarahResp.GetProperty("aiReview").GetString()!, StringComparison.OrdinalIgnoreCase);
 
             // Provisional Ahmed (8-B): Physics & Chemistry are pending -> mentioning Physics must fall back
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "Provisional review: [STUDENT] did well in English, while Biology needs attention before Physics arrives. " +
-                "Regular revision will help."));
+                "Provisional: [STUDENT] did well in English, while Biology needs attention before Physics arrives. Keep revising."));
             var ahmedResp = await (await sania.WriteReview(Seed.Ahmed)).Json();
             Assert.Equal("fallback", ahmedResp.GetProperty("aiReviewSource").GetString());
             Assert.DoesNotContain("Physics", ahmedResp.GetProperty("aiReview").GetString()!);
@@ -408,11 +406,10 @@ namespace SchoolGradingApi.Tests
             // Complete all-high Zara (9-A): manufacturing a weak subject must fall back
             var maryam = await api.LoginAs(Seed.Maryam);
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(
-                "[STUDENT] performed strongest in Biology. Mathematics needs the most improvement. " +
-                "Regular practice in Mathematics will help."));
+                "[STUDENT] performed strongest in Biology. Mathematics needs the most improvement."));
             var zaraResp = await (await maryam.WriteReview(Seed.Zara)).Json();
             Assert.Equal("fallback", zaraResp.GetProperty("aiReviewSource").GetString());
-            Assert.Contains("no area of concern", zaraResp.GetProperty("aiReview").GetString()!);
+            Assert.Contains("strong results across all subjects", zaraResp.GetProperty("aiReview").GetString()!);
         }
 
         // ------------------------------------------------------------ 3. Explicit ai_review_version refresh flow
@@ -461,22 +458,22 @@ namespace SchoolGradingApi.Tests
             Assert.True(realCard.GetProperty("aiReviewNeedsRefresh").GetBoolean());
             Assert.Empty(api.Gemini.Calls);
 
-            // 2) Explicit refresh for real student -> v2 fallback, privacy gate preserved (zero Gemini calls)
+            // 2) Explicit refresh for real student -> v3 fallback, privacy gate preserved (zero Gemini calls)
             var refreshedReal = await (await sania.WriteReview(realId)).Json();
             Assert.Equal("fallback", refreshedReal.GetProperty("aiReviewSource").GetString());
-            Assert.Equal(2, refreshedReal.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, refreshedReal.GetProperty("aiReviewVersion").GetInt32());
             Assert.Empty(api.Gemini.Calls);
             var realCardAfter = await sania.ReportCard(realId);
-            Assert.Equal(2, realCardAfter.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, realCardAfter.GetProperty("aiReviewVersion").GetInt32());
             Assert.False(realCardAfter.GetProperty("aiReviewNeedsRefresh").GetBoolean());
 
-            // 3) Explicit refresh for demo student -> v2 AI review, aiReviewNeedsRefresh = false
+            // 3) Explicit refresh for demo student -> v3 AI review, aiReviewNeedsRefresh = false
             var refreshedDemo = await (await maryam.WriteReview(Seed.Saad)).Json();
             Assert.Equal("ai", refreshedDemo.GetProperty("aiReviewSource").GetString());
-            Assert.Equal(2, refreshedDemo.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, refreshedDemo.GetProperty("aiReviewVersion").GetInt32());
             Assert.Single(api.Gemini.Calls);
             var demoCardAfter = await maryam.ReportCard(Seed.Saad);
-            Assert.Equal(2, demoCardAfter.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, demoCardAfter.GetProperty("aiReviewVersion").GetInt32());
             Assert.False(demoCardAfter.GetProperty("aiReviewNeedsRefresh").GetBoolean());
         }
 
@@ -492,26 +489,24 @@ namespace SchoolGradingApi.Tests
 
             // Plausible provisional review omitting the draft change caveat must be rejected
             const string missingCaveat =
-                "Provisional review: [STUDENT] demonstrates solid results across the finalized subjects, " +
-                "with Mathematics leading the finalized results. " +
-                "Regular revision in Mathematics will help maintain this high standard of performance.";
+                "Provisional: [STUDENT] shows solid finalized results led by Mathematics. " +
+                "Regular revision in Mathematics will help maintain this high standard.";
             var (rejectedMissing, reasonMissing) = AiReviewService.CheckAnswer(missingCaveat, sarahLike);
             Assert.Null(rejectedMissing);
             Assert.Contains("draft marks can still change", reasonMissing);
 
             // Mentioning draft marks without saying they can change must also be rejected
             const string draftWithoutChange =
-                "Provisional review: [STUDENT] recorded solid results led by Mathematics alongside draft marks in Physics and Chemistry. " +
-                "Regular revision across all subjects is recommended.";
+                "Provisional: [STUDENT] recorded solid results led by Mathematics alongside draft marks in Physics and Chemistry. " +
+                "Regular revision is recommended.";
             var (rejectedNoChange, reasonNoChange) = AiReviewService.CheckAnswer(draftWithoutChange, sarahLike);
             Assert.Null(rejectedNoChange);
             Assert.Contains("draft marks can still change", reasonNoChange);
 
             // Valid provisional review explicitly stating that draft marks can still change is accepted
             const string validWithCaveat =
-                "Provisional review: Among finalized subjects so far, [STUDENT] recorded solid results led by Mathematics, " +
-                "while draft marks in Physics and Chemistry can still change. " +
-                "Regular revision across all subjects is recommended.";
+                "Provisional: finalized results for [STUDENT] are led by Mathematics while draft marks in Physics and Chemistry can still change. " +
+                "Keep revising steadily.";
             var (accepted, acceptedReason) = AiReviewService.CheckAnswer(validWithCaveat, sarahLike);
             Assert.NotNull(accepted);
             Assert.Equal("", acceptedReason);
@@ -526,12 +521,12 @@ namespace SchoolGradingApi.Tests
             var fallbackResp = await (await sania.WriteReview(Seed.Sarah)).Json();
             Assert.Equal("fallback", fallbackResp.GetProperty("aiReviewSource").GetString());
             Assert.Contains("draft marks can still change", fallbackResp.GetProperty("fallbackReason").GetString());
-            Assert.Contains("remain subject to change", fallbackResp.GetProperty("aiReview").GetString());
+            Assert.Contains("may still change", fallbackResp.GetProperty("aiReview").GetString());
 
             api.Gemini.Respond = (_, _) => Task.FromResult(FakeGemini.Text(validWithCaveat));
             var aiResp = await (await sania.WriteReview(Seed.Sarah)).Json();
             Assert.Equal("ai", aiResp.GetProperty("aiReviewSource").GetString());
-            Assert.Equal(2, aiResp.GetProperty("aiReviewVersion").GetInt32());
+            Assert.Equal(3, aiResp.GetProperty("aiReviewVersion").GetInt32());
             Assert.Equal(JsonValueKind.Null, aiResp.GetProperty("fallbackReason").ValueKind);
         }
     }

@@ -636,7 +636,13 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
                   radius: 17,
                   backgroundColor: semantic.warningSurface,
                   foregroundColor: semantic.warning,
-                  child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -691,7 +697,13 @@ class _ClassTrackerScreenState extends State<ClassTrackerScreen> with WidgetsBin
                   radius: 17,
                   backgroundColor: semantic.successSurface,
                   foregroundColor: semantic.success,
-                  child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(r.rollNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

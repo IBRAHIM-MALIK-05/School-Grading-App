@@ -1,6 +1,6 @@
 namespace SchoolGradingApi.helpers
 {
-    // The school's own Performance Review: short, readable teacher remarks worked out in C#
+    // The school's own Performance Review: concise 1.5-2 line teacher remarks worked out in C#
     // from the marks. Used for every real student record, and whenever the external AI service
     // is off, fails, or gives an unusable answer. Never repeats the marks table, total,
     // percentage, grade, or exam name; handles single-mark, draft/pending, all-high,
@@ -24,7 +24,7 @@ namespace SchoolGradingApi.helpers
             string text = entered.Count == 1
                 ? WriteSingleSubject(inputs, entered[0], best, name)
                 : !inputs.IsComplete
-                    ? WriteIncompleteMulti(inputs, entered, top, low, best, worst, name)
+                    ? WriteIncompleteMulti(entered, top, low, best, worst, name)
                     : WriteCompleteMulti(entered, top, low, best, worst, name);
 
             return TrimToLimit(text, entities.Student.AiReviewMaxLength);
@@ -36,41 +36,29 @@ namespace SchoolGradingApi.helpers
             if (inputs.IsComplete)
             {
                 if (pct >= ConsistentlyStrong)
-                    return $"{name} achieved a solid result in {subject}. Regular revision will help maintain this standard.";
+                    return $"{name} achieved a strong result in {subject}. Keep up this steady work!";
                 if (pct >= LowCeiling)
-                    return $"{name} recorded a steady result in {subject}, with room to build greater consistency. Regular practice will help move results higher.";
-                return $"{name}'s result in {subject} is below the expected level and needs focused attention. Regular, structured revision in {subject} is recommended.";
+                    return $"{name} showed steady work in {subject} with room to grow. Regular practice will help lift results higher.";
+                return $"{name}'s result in {subject} is below expectations. Regular daily revision in {subject} will help improve.";
             }
 
-            int total = inputs.Subjects.Count;
-            int missing = total - 1;
-            string subjectNoun = total == 1 ? "subject" : "subjects";
-            string state = !only.IsSubmitted ? "in draft" : "entered";
-            string pendingPart = missing > 0 ? $", {missing} pending" : "";
-            string prefix = $"Provisional review (1 of {total} {subjectNoun} {state}{pendingPart}): ";
-
             if (!only.IsSubmitted)
-                return prefix + $"Only a draft mark for {subject} has been entered so far for {name}, so these remarks remain tentative and do not reflect overall standing. " +
-                       "Relative strengths and areas to improve can only be compared once more subjects are finalized. " +
-                       "Regular revision across all subjects is recommended.";
+                return $"Provisional: only a draft mark in {subject} is entered for {name} and may change. " +
+                       "More subjects are needed before comparing results.";
 
             if (pct >= ConsistentlyStrong)
-                return prefix + $"Only {subject} has been submitted so far for {name}, showing a solid early mark, though one subject cannot reflect overall standing. " +
-                       "Relative strengths and areas to improve can only be compared once more subjects are entered. " +
-                       "Regular revision across all subjects is recommended.";
+                return $"Provisional: only {subject} is submitted for {name} so far, showing a solid start. " +
+                       "More subjects are needed before comparing overall progress.";
 
             if (pct >= LowCeiling)
-                return prefix + $"Only {subject} has been submitted so far for {name}, which is too early to judge overall standing. " +
-                       "Relative strengths and areas to improve can only be compared once more subjects are entered. " +
-                       "Regular revision across all subjects is recommended.";
+                return $"Provisional: only {subject} is submitted for {name} so far. " +
+                       "More subjects are needed before comparing results, so keep revising steadily.";
 
-            return prefix + $"Only {subject} has been submitted so far and needs early attention, though one subject cannot reflect overall standing. " +
-                   "Relative strengths and areas to improve can only be compared once more subjects are entered. " +
-                   $"Regular, structured revision in {subject} while awaiting the remaining subjects is recommended.";
+            return $"Provisional: only {subject} is submitted for {name} and needs closer focus. " +
+                   $"More subjects are needed before comparing results, while daily revision in {subject} will help.";
         }
 
         private static string WriteIncompleteMulti(
-            ReviewInputs inputs,
             List<ReviewSubject> entered,
             List<ReviewSubject> top,
             List<ReviewSubject> low,
@@ -78,45 +66,23 @@ namespace SchoolGradingApi.helpers
             double worst,
             string name)
         {
-            int total = inputs.Subjects.Count;
             var draftSubjects = entered.Where(s => !s.IsSubmitted).ToList();
             var submittedSubjects = entered.Where(s => s.IsSubmitted).ToList();
-            int drafts = draftSubjects.Count;
-            int missing = total - entered.Count;
-
-            string prefix;
-            if (drafts == entered.Count)
-                prefix = missing > 0
-                    ? $"Provisional review ({drafts} of {total} subjects in draft, {missing} pending): "
-                    : $"Provisional review ({drafts} of {total} subjects still in draft): ";
-            else if (missing > 0 && drafts > 0)
-                prefix = $"Provisional review ({entered.Count} of {total} subjects entered, {drafts} in draft, {missing} pending): ";
-            else if (missing > 0)
-                prefix = $"Provisional review ({entered.Count} of {total} subjects entered, {missing} pending): ";
-            else
-                prefix = $"Provisional review ({drafts} of {total} subjects still in draft): ";
 
             // Never praise unsubmitted draft marks as confirmed results
-            if (drafts == entered.Count)
-            {
-                return prefix + $"Only unsubmitted draft marks have been entered so far for {name} ({JoinNames(entered)}), so performance cannot be confirmed yet. " +
-                       "Reliable strengths and areas to improve will only be clear once marks are finalized across all subjects. " +
-                       "Regular revision across all subjects is recommended in the meantime.";
-            }
+            if (draftSubjects.Count == entered.Count)
+                return $"Provisional: only unsubmitted draft marks in {JoinNames(entered)} exist for {name} and may still change. " +
+                       "Regular revision across all subjects will help while marks are finalized.";
 
-            if (drafts > 0)
-            {
-                return prefix + WriteMixedDraftAndSubmitted(submittedSubjects, draftSubjects, name);
-            }
+            if (draftSubjects.Count > 0)
+                return WriteMixedDraftAndSubmitted(submittedSubjects, draftSubjects, name);
 
             if (worst >= ConsistentlyStrong)
             {
-                string start = best - worst >= ClearSpread
-                    ? $"Among the finalized subjects so far, {name} has recorded solid results led by {JoinNames(top)}, though overall standing remains provisional until all subjects are submitted."
-                    : $"The finalized subjects entered so far are solid for {name}, though overall standing remains provisional until all subjects are submitted.";
-                return prefix + start +
-                       " Full comparisons will only be clear once every subject is recorded. " +
-                       "Regular revision across all subjects is recommended.";
+                string first = best - worst >= ClearSpread
+                    ? $"Provisional: finalized results so far are solid for {name}, led by {JoinNames(top)}."
+                    : $"Provisional: finalized results so far are solid for {name}.";
+                return first + " Keep revising steadily until the remaining subjects are submitted.";
             }
 
             if (best < LowCeiling)
@@ -124,30 +90,21 @@ namespace SchoolGradingApi.helpers
                 if (best > worst)
                 {
                     string lowNames = JoinNames(low);
-                    return prefix + $"The finalized subjects entered so far are below the expected level for {name}, with {lowNames} needing the most immediate attention. " +
-                           "These remarks remain provisional until all subjects are submitted. " +
-                           $"Starting with regular, structured revision in {lowNames} while awaiting the remaining subjects is recommended.";
+                    return $"Provisional: finalized results so far are below expectations for {name}, especially in {lowNames}. " +
+                           $"Daily revision in {lowNames} will help while awaiting remaining marks.";
                 }
-                return prefix + $"The finalized subjects entered so far are below the expected level for {name}. " +
-                       "These remarks remain provisional until all subjects are submitted. " +
-                       "Following a regular, structured revision plan while awaiting the remaining subjects is recommended.";
+                return $"Provisional: finalized results so far are below expectations for {name}. " +
+                       "Daily revision across subjects will help while awaiting remaining marks.";
             }
 
             if (best == worst)
-            {
-                return prefix + $"The finalized subjects entered so far are even across {JoinNames(entered)} for {name}, with no clear gap between them yet. " +
-                       "These remarks remain provisional until all subjects are submitted. " +
-                       "Regular revision across all subjects is recommended.";
-            }
+                return $"Provisional: finalized results so far are even across {JoinNames(entered)} for {name}. " +
+                       "Keep revising steadily until the remaining subjects are submitted.";
 
             string topNames = JoinNames(top);
             string focusNames = JoinNames(low);
-            string leadPhrase = best >= ConsistentlyStrong ? "showed the strongest results" : "showed the steadiest results";
-            string areaPhrase = low.Count == 1 ? "is the main area" : "are the main areas";
-
-            return prefix + $"Among the finalized subjects so far, {name} {leadPhrase} in {topNames}, while {focusNames} {areaPhrase} to strengthen. " +
-                   "These remarks remain provisional until all subjects are submitted. " +
-                   $"Focusing regular practice on {focusNames} while awaiting remaining subjects is recommended.";
+            return $"Provisional: among finalized subjects, {name} led in {topNames} while {focusNames} {(low.Count == 1 ? "needs" : "need")} closer focus. " +
+                   $"Regular practice in {focusNames} will help while awaiting remaining marks.";
         }
 
         private static string WriteMixedDraftAndSubmitted(
@@ -156,6 +113,10 @@ namespace SchoolGradingApi.helpers
             string name)
         {
             string draftNames = JoinNames(drafts);
+            if (submitted.Count == 1)
+                return $"Provisional: only {submitted[0].Name} is finalized for {name}, while drafts in {draftNames} may still change. " +
+                       "More finalized subjects are needed before comparing results.";
+
             double subBest = submitted.Max(Pct);
             double subWorst = submitted.Min(Pct);
             var subTop = submitted.Where(s => Pct(s) == subBest).ToList();
@@ -163,41 +124,32 @@ namespace SchoolGradingApi.helpers
 
             if (subWorst >= ConsistentlyStrong)
             {
-                string lead = submitted.Count >= 2 && subBest - subWorst >= ClearSpread
-                    ? $"Among finalized subjects so far, {name} has recorded solid results led by {JoinNames(subTop)}, while draft marks in {draftNames} remain subject to change."
-                    : $"Among finalized subjects so far, {name} has recorded solid results, while draft marks in {draftNames} remain subject to change.";
-                return lead +
-                       " Overall standing will only be confirmed once every subject is submitted. " +
-                       "Regular revision across all subjects is recommended.";
+                string lead = subBest - subWorst >= ClearSpread
+                    ? $"Provisional: finalized results for {name} are solid, led by {JoinNames(subTop)}, while drafts in {draftNames} may still change."
+                    : $"Provisional: finalized results for {name} are solid, while drafts in {draftNames} may still change.";
+                return lead + " Keep revising steadily until all subjects are submitted.";
             }
 
             if (subBest < LowCeiling)
             {
-                if (submitted.Count >= 2 && subBest > subWorst)
+                if (subBest > subWorst)
                 {
                     string lowNames = JoinNames(subLow);
-                    return $"Finalized marks entered so far are below the expected level for {name}, particularly in {lowNames}, while draft marks in {draftNames} remain subject to change. " +
-                           "Overall standing will only be confirmed once every subject is submitted. " +
-                           $"Starting with regular, structured revision in {lowNames} while remaining marks are finalized is recommended.";
+                    return $"Provisional: finalized marks for {name} are below expectations, especially in {lowNames}, while drafts in {draftNames} may still change. " +
+                           $"Daily revision in {lowNames} will help improve.";
                 }
-                return $"Finalized marks entered so far are below the expected level for {name}, while draft marks in {draftNames} remain subject to change. " +
-                       "Overall standing will only be confirmed once every subject is submitted. " +
-                       "Following a regular, structured revision plan while remaining marks are finalized is recommended.";
+                return $"Provisional: finalized marks for {name} are below expectations, while drafts in {draftNames} may still change. " +
+                       "Regular daily revision will help build steady progress.";
             }
 
-            if (submitted.Count == 1 || subBest == subWorst)
-            {
-                return $"Based on finalized marks in {JoinNames(submitted)}, {name}'s standing remains provisional while draft marks in {draftNames} are still subject to change. " +
-                       "Full comparisons will only be clear once every subject is submitted. " +
-                       "Regular revision across all subjects is recommended.";
-            }
+            if (subBest == subWorst)
+                return $"Provisional: finalized marks for {name} are even across {JoinNames(submitted)}, while drafts in {draftNames} may still change. " +
+                       "Keep revising steadily until all subjects are submitted.";
 
             string topNames = JoinNames(subTop);
             string focusNames = JoinNames(subLow);
-            return $"Among finalized subjects so far, {name} showed the steadiest results in {topNames}, while {focusNames} {(subLow.Count == 1 ? "needs" : "need")} more attention; " +
-                   $"draft marks in {draftNames} remain subject to change. " +
-                   "Overall standing will only be confirmed once every subject is submitted. " +
-                   $"Focusing regular practice on {focusNames} is recommended.";
+            return $"Provisional: finalized marks for {name} are led by {topNames} while {focusNames} {(subLow.Count == 1 ? "needs" : "need")} focus; drafts in {draftNames} may still change. " +
+                   $"Regular practice in {focusNames} will help.";
         }
 
         private static string WriteCompleteMulti(
@@ -211,10 +163,9 @@ namespace SchoolGradingApi.helpers
             if (worst >= ConsistentlyStrong)
             {
                 string first = best - worst >= ClearSpread
-                    ? $"{name} achieved consistently strong results across all subjects, with {JoinNames(top)} leading the way."
-                    : $"{name} achieved consistently strong, well-balanced results across all subjects.";
-                return first + " Every subject reflects a high standard, with no area of concern. " +
-                       "Regular revision will help maintain this standard.";
+                    ? $"{name} achieved strong results across all subjects, led by {JoinNames(top)}."
+                    : $"{name} achieved strong, well-balanced results across all subjects.";
+                return first + " Keep up this fine standard!";
             }
 
             if (best < LowCeiling)
@@ -222,46 +173,34 @@ namespace SchoolGradingApi.helpers
                 if (best > worst)
                 {
                     string lowNames = JoinNames(low);
-                    return $"{name}'s results are below the expected level across all subjects, with {lowNames} needing the most immediate attention. " +
-                           "Improvement is needed across every subject rather than in one area alone. " +
-                           $"Starting with regular, structured revision in {lowNames} and working steadily through each subject is recommended.";
+                    return $"{name}'s results are below expectations, especially in {lowNames}. " +
+                           $"Regular daily revision starting with {lowNames} will help improve steadily.";
                 }
-                return $"{name}'s results are below the expected level across all subjects, with no subject standing ahead. " +
-                       "Improvement is needed across every subject rather than in one area alone. " +
-                       "Following a regular, structured revision plan across all subjects is recommended.";
+                return $"{name}'s results are below expectations across all subjects. " +
+                       "A consistent daily revision routine will help build steady improvement.";
             }
 
             if (best == worst)
-            {
-                return $"{name} achieved even results across {JoinNames(entered)}, with no subject standing ahead or falling behind. " +
-                       "The main goal now is to lift performance across the board rather than focusing on one subject alone. " +
-                       "Regular, structured revision in each subject will help move results higher.";
-            }
+                return $"{name} showed even results across {JoinNames(entered)}. " +
+                       "Regular daily practice will help push performance higher.";
 
             string topNames = JoinNames(top);
             string lowNamesMixed = JoinNames(low);
-            string sentence1;
             if (best >= ConsistentlyStrong)
             {
                 var otherStrong = entered
                     .Where(s => Pct(s) >= ConsistentlyStrong && Pct(s) < best && Pct(s) > worst)
                     .Select(s => s.Name)
                     .ToList();
-                sentence1 = otherStrong.Count is >= 1 and <= 2
-                    ? $"{name} showed the strongest results in {topNames}, with solid marks in {JoinNames(otherStrong)}."
-                    : $"{name} showed the strongest results in {topNames}.";
-            }
-            else
-            {
-                sentence1 = $"{name} showed the steadiest results in {topNames}.";
+                if (otherStrong.Count is >= 1 and <= 2)
+                    return $"{name} excelled in {topNames} with solid marks in {JoinNames(otherStrong)}. " +
+                           $"Focused practice in {lowNamesMixed} will lift results further.";
+                return $"{name} did very well in {topNames}, while {lowNamesMixed} {(low.Count == 1 ? "needs" : "need")} closer attention. " +
+                       $"Regular practice in {lowNamesMixed} will help improve.";
             }
 
-            string sentence2 = worst < LowCeiling
-                ? $"{lowNamesMixed} {(low.Count == 1 ? "needs" : "need")} the most immediate attention."
-                : $"{lowNamesMixed} {(low.Count == 1 ? "is" : "are")} the main {(low.Count == 1 ? "area" : "areas")} to strengthen.";
-
-            string sentence3 = $"Setting aside regular practice time for {lowNamesMixed} will help build greater consistency.";
-            return $"{sentence1} {sentence2} {sentence3}";
+            return $"{name} showed steady work in {topNames}, while {lowNamesMixed} {(low.Count == 1 ? "needs" : "need")} closer focus. " +
+                   $"Regular daily revision in {lowNamesMixed} will help improve.";
         }
 
         internal static double Pct(ReviewSubject s) => Math.Round(s.Percentage!.Value, 1);

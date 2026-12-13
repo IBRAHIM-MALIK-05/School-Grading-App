@@ -218,7 +218,7 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
     if (_classOptions == null) return const LoadingView();
     if (_classOptions!.isEmpty) {
       return const EmptyView(
-          message: 'Only a Class Teacher or Admin can add or delete students.');
+          message: 'Only a Class Teacher or Admin can manage students.');
     }
 
     final semantic = AppSemanticColors.of(context);
@@ -275,8 +275,8 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                 title: const Text('Results published — class is locked'),
                 subtitle: Text(
                   dataService.currentUser?.isAdmin == true
-                      ? 'The Class Teacher must unpublish results before adding or deleting students.'
-                      : 'Unpublish results before adding or deleting students.',
+                      ? 'The Class Teacher must unpublish results before adding, editing, or deleting students.'
+                      : 'Unpublish results before adding, editing, or deleting students.',
                 ),
               ),
             ),
@@ -288,7 +288,12 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
           for (final student in data.students)
             Card(
               child: ListTile(
-                leading: CircleAvatar(child: Text(student.rollNo)),
+                leading: CircleAvatar(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(student.rollNo)),
+                  ),
+                ),
                 title: Text(student.fullName),
                 subtitle: Text('Roll No. ${student.rollNo}'),
                 trailing: Row(

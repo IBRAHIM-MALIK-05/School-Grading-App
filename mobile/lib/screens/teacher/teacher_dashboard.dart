@@ -194,12 +194,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
           }
           final assignments = snapshot.data!;
 
-          // Group by subject: "Chemistry • Out of 60" -> [8-A, 8-B, ...]
+          // Group by subject: show "Subject • Out of N" when uniform across classes,
+          // or show "Subject" and put each class's "Out of N" on its card when they differ.
           final groups = <String, List<TeacherAssignment>>{};
           for (final a in assignments) {
-            groups
-                .putIfAbsent('${a.subjectName} • Out of ${a.maxMarks}', () => [])
-                .add(a);
+            groups.putIfAbsent(a.subjectName, () => []).add(a);
           }
 
           return RefreshIndicator(
@@ -225,15 +224,25 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
                       message: 'No subjects are assigned to you yet.\n'
                           'Contact your Admin if this is unexpected.'),
                 for (final entry in groups.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      entry.key,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  for (final a in entry.value) _subjectCard(a),
-                  const SizedBox(height: 12),
+                  () {
+                    final list = entry.value;
+                    final uniformMax = list.map((a) => a.maxMarks).toSet().length == 1;
+                    final heading = uniformMax ? '${entry.key} • Out of ${list.first.maxMarks}' : entry.key;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            heading,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        for (final a in list) _subjectCard(a, showMaxInCard: !uniformMax),
+                        const SizedBox(height: 12),
+                      ],
+                    );
+                  }(),
                 ],
               ],
             ),
@@ -280,11 +289,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> with WidgetsBinding
     );
   }
 
-  Widget _subjectCard(TeacherAssignment a) {
+  Widget _subjectCard(TeacherAssignment a, {bool showMaxInCard = false}) {
     final semantic = AppSemanticColors.of(context);
-    final subtitle = a.isClassPublished
+    final countText = a.isClassPublished
         ? 'Results published (locked)'
         : '${a.enteredCount}/${a.studentCount} students marked';
+    final subtitle = showMaxInCard ? 'Out of ${a.maxMarks} • $countText' : countText;
     final chip = StatusChip.marks(a.marksStatus());
 
     return Card(

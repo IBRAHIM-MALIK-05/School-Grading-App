@@ -13,7 +13,7 @@ namespace SchoolGradingApi.Tests
         private readonly List<Call> _calls = new List<Call>();
         public List<Call> Calls { get { lock (_calls) return _calls.ToList(); } }
 
-        // The answer to the next requests (default: a usable three-sentence review)
+        // The answer to the next requests (default: a concise two-sentence review)
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Respond { get; set; }
 
         public FakeGemini()
@@ -38,14 +38,12 @@ namespace SchoolGradingApi.Tests
         // Fits Saad (Class 9 - A, all subjects submitted): English 74/100 (74.0%), Mathematics 67/100 (67.0%),
         // Physics 41/60 (68.3%), Chemistry 44/60 (73.3%), Biology 49/60 (81.7%).
         public const string GoodReview =
-            "[STUDENT] showed the strongest results in Biology, with solid work in English and Chemistry. " +
-            "Mathematics is the main area to strengthen. " +
-            "Setting aside regular practice time for Mathematics will help build greater consistency.";
+            "[STUDENT] excelled in Biology with solid marks in English and Chemistry. " +
+            "Focused practice in Mathematics will lift results further.";
 
         // The kind of answer the model gave before: repeats raw marks, percentage and grade
         public const string GradeClosingReview =
-            "[STUDENT]'s strongest subject is Biology with 49 out of 60. " +
-            "Mathematics needs the most attention at 67 out of 100. " +
+            "[STUDENT]'s strongest subject is Biology with 49 out of 60, and Mathematics needs attention at 67 out of 100. " +
             "Overall [STUDENT] scored 275 out of 380, which is 72.4% and grade A.";
 
         public static HttpResponseMessage Json(object body, HttpStatusCode status = HttpStatusCode.OK)

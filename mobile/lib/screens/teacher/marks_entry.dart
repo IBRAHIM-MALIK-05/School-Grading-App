@@ -624,7 +624,10 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
             CircleAvatar(
               backgroundColor: semantic.infoSurface,
               foregroundColor: semantic.accent,
-              child: Text(row.rollNo),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(row.rollNo)),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(

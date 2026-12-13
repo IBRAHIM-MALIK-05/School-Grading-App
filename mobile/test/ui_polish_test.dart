@@ -242,7 +242,7 @@ class _PolishFakeData implements DataService {
         'aiReview': 'Ali Raza achieved strong marks across both English and Physics.',
         'aiReviewSource': 'ai',
         'aiReviewUpdatedAt': '2026-12-08T11:00:00Z',
-        'aiReviewVersion': 2,
+        'aiReviewVersion': PerformanceReview.currentVersion,
         'aiReviewNeedsRefresh': false,
       });
 

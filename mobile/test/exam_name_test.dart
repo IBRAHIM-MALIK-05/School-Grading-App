@@ -603,8 +603,10 @@ void main() {
       fake.card = ReportCard.fromJson(cardJson());
       await show(t, const ReportCardView(studentId: 6), scroll: false);
       expect(find.text('PRE-BOARD EXAMS - RESULT CARD'), findsOneWidget);
-      expect(find.text('Exam: Pre-Board Exams'), findsOneWidget);
-      expect(find.text('Result Date: Tue 15 Dec 2026'), findsOneWidget);
+      expect(find.text('Exam'), findsOneWidget);
+      expect(find.text('Pre-Board Exams'), findsOneWidget);
+      expect(find.text('Result Date'), findsOneWidget);
+      expect(find.text('Tue 15 Dec 2026'), findsOneWidget);
       final school = t.getTopLeft(find.text('SLS Montessori School and College'));
       expect(t.getTopLeft(find.text('PRE-BOARD EXAMS - RESULT CARD')).dy, greaterThan(school.dy));
       // the old placeholder is gone: the Performance Review box (none saved yet) is shown instead
@@ -617,8 +619,8 @@ void main() {
       fake.card = ReportCard.fromJson(cardJson(examName: null, resultDate: null));
       await show(t, const ReportCardView(studentId: 6), scroll: false);
       expect(find.text('RESULT CARD'), findsOneWidget);
-      expect(find.textContaining('Exam:'), findsNothing);
-      expect(find.textContaining('Result Date:'), findsNothing);
+      expect(find.text('Exam'), findsNothing);
+      expect(find.text('Result Date'), findsNothing);
     });
 
     testWidgets('teacher Result Date banner shows the exam (320 px too)', (t) async {

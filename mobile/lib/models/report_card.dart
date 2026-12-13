@@ -31,7 +31,7 @@ class ReportLine {
 // GET /api/students/{id}/report-card returns it). source: "ai" = written by the external AI model
 // (synthetic demo data only), "fallback" = the school's own automated summary.
 class PerformanceReview {
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   final String text;
   final String source;

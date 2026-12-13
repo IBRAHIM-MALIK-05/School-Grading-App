@@ -226,7 +226,7 @@ class _FakePortalService implements DataService {
         'aiReview': 'Saad achieved a steady result in Mathematics. Regular practice will help move results higher.',
         'aiReviewSource': 'fallback',
         'aiReviewUpdatedAt': '2026-12-08T12:00:00Z',
-        'aiReviewVersion': 2,
+        'aiReviewVersion': PerformanceReview.currentVersion,
         'aiReviewNeedsRefresh': false,
       });
 

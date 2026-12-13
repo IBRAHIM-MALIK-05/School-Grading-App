@@ -106,42 +106,43 @@ namespace SchoolGradingApi.helpers
             var drafts = entered.Where(s => !s.IsSubmitted).ToList();
 
             var rules = new StringBuilder();
-            rules.Append("You write short, natural, professional teacher remarks for a school result card. ");
-            rules.Append("Write 2 to 3 concise sentences in one plain-text paragraph that a teacher would comfortably put on a result card. ");
+            rules.Append("You write short, warm, natural teacher remarks for a school result card (like real school report cards). ");
+            rules.Append("Write strictly 2 brief plain-text sentences (1.5 to 2 lines total, ideally 95 to 175 characters — never 3 sentences). ");
             rules.Append("Refer to the student only as " + Placeholder + ". ");
             rules.Append("Compare subjects strictly by their percentage, never by raw marks, because maximum marks differ between subjects. ");
-            rules.Append("Do NOT repeat subject marks, percentages, overall total, overall percentage, grade, or the exam name in prose — the result card already shows those. ");
-            rules.Append("Give a modest, actionable next step grounded only in the marks, keeping advice general to the subject (such as regular revision or steady practice). ");
+            rules.Append("Do NOT repeat subject marks, percentages, overall total, overall percentage, grade, or the exam name — the result card already shows those. ");
+            rules.Append("Avoid stiff filler phrases (such as \"setting aside regular practice time\", \"overall standing will only be confirmed\", or \"main area to strengthen\"); write how a real teacher writes on a result card. ");
+            rules.Append("Give a simple, practical next step grounded only in the marks (such as regular daily practice or steady revision). ");
             rules.Append("Never invent specific sub-topics, skills, or exercises (such as problem-solving techniques, exam technique, comprehension, or extension problems), ");
-            rules.Append("and do not invent causes, a lack of understanding or foundational gaps, existing study habits (such as continued focus or continue engaging), personality traits, effort, attendance, behaviour, class rank, topic-level weaknesses, or future grades. ");
+            rules.Append("and do not invent causes, lack of understanding or foundational gaps, study habits, personality traits, effort, attendance, behaviour, class rank, or future grades. ");
             rules.Append("Plain text only: no markdown, bullets, headings, lists, quotation marks, or line breaks; apostrophes are fine, as in " + Placeholder + "'s.");
 
             if (!inputs.IsComplete)
             {
-                rules.Append(" These results are provisional (some subjects are missing or still drafts): start with \"Provisional review:\", ");
-                rules.Append("describe only the entered subjects listed, never mention pending subjects, never give an overall total, overall scores, percentage, or grade, ");
+                rules.Append(" These results are provisional (some subjects are missing or still drafts): start with \"Provisional:\", ");
+                rules.Append("describe only the entered subjects listed, never mention pending subjects, never give an overall total, score, percentage, or grade, ");
                 rules.Append("and never call incomplete results \"consistently strong\".");
                 if (submitted.Count == 0)
-                    rules.Append(" All entered marks are still unsubmitted drafts: you MUST explicitly state that these draft marks are unsubmitted and can still change (or remain subject to change); keep the remarks strictly tentative, do not praise draft marks as confirmed results, and do not rank any draft subject as strongest, leading, or an area for improvement.");
+                    rules.Append(" All entered marks are still unsubmitted drafts: state briefly that these draft marks are unsubmitted and may still change; do not praise draft marks or rank any draft subject.");
                 else if (drafts.Count > 0)
-                    rules.Append(" Some entered marks are still unsubmitted drafts: you MUST explicitly note that those draft marks can still change or remain subject to change; base all positive remarks and comparisons strictly on finalized subjects only, and NEVER treat any draft subject as finalized, strongest, leading, or an area for improvement.");
+                    rules.Append(" Some entered marks are still unsubmitted drafts: note briefly that those draft marks may still change; base remarks and comparisons strictly on finalized subjects only, never treating draft subjects as finalized.");
             }
 
             if (entered.Count == 1)
             {
-                rules.Append(" Only one subject has been recorded: name that subject, state that more subjects are needed before strengths and areas for improvement can be compared, ");
-                rules.Append("and do not present this single subject as the strongest subject, as proof of overall strength, or as weak.");
+                rules.Append(" Only one subject is recorded: name that subject, note that more subjects are needed before comparing strengths, ");
+                rules.Append("and do not call this single subject strongest or weak.");
                 if (!entered[0].IsSubmitted)
-                    rules.Append(" Because this single mark is still a draft, do not praise it as confirmed.");
+                    rules.Append(" Because this mark is still a draft, do not praise it as confirmed.");
             }
             else if (submitted.Count == 0)
             {
-                rules.Append(" Only unsubmitted draft marks exist so far: state that performance cannot be confirmed yet and recommend regular revision across all subjects while marks are finalized.");
+                rules.Append(" Only unsubmitted draft marks exist so far: state briefly that performance cannot be confirmed yet and encourage regular revision.");
             }
             else if (submitted.Count == 1)
             {
-                rules.Append(" Only one finalized subject has been submitted so far: name that finalized subject, note that draft subjects remain subject to change, ");
-                rules.Append("and state that more finalized subjects are needed before strengths and areas for improvement can be compared without calling any subject strongest or weakest.");
+                rules.Append(" Only one finalized subject has been submitted so far: name it, note that draft subjects may still change, ");
+                rules.Append("and note that more finalized subjects are needed before comparing strengths without calling any subject strongest or weakest.");
             }
             else
             {
@@ -151,28 +152,27 @@ namespace SchoolGradingApi.helpers
                 if (subWorst >= ConsistentlyStrong)
                 {
                     if (inputs.IsComplete)
-                        rules.Append(" Every subject is strong (70% or above): note this consistent strength across subjects without manufacturing a weak subject.");
+                        rules.Append(" Every subject is strong (70% or above): praise this consistent strength naturally without inventing a weak subject.");
                     else
-                        rules.Append(" Every finalized subject so far is strong (70% or above): note solid results among the finalized subjects without calling incomplete results \"consistently strong\" and without manufacturing a weak subject or naming any subject as an area for improvement.");
+                        rules.Append(" Every finalized subject so far is strong (70% or above): note the solid results without calling incomplete results \"consistently strong\" and without inventing a weak subject.");
                     if (subBest - subWorst >= ClearSpread)
-                        rules.Append(" Mention the highest-percentage finalized subject(s) as leading the finalized results.");
+                        rules.Append(" Mention the highest-percentage finalized subject(s) as leading.");
                 }
                 else if (subBest < LowCeiling)
                 {
-                    rules.Append(" Every finalized subject is below 50%: do not praise any subject as strong or give exaggerated praise; ");
-                    rules.Append("note constructively that finalized results are below the expected level");
+                    rules.Append(" Every finalized subject is below 50%: give zero exaggerated praise; note constructively that results are below expectations");
                     if (subBest > subWorst)
-                        rules.Append(", highlight the lowest-percentage finalized subject(s) for immediate focus,");
-                    rules.Append(" and recommend regular, structured revision without claiming why the marks are low.");
+                        rules.Append(", especially in the lowest-percentage finalized subject(s),");
+                    rules.Append(" and encourage regular daily revision without guessing causes.");
                 }
                 else if (subBest == subWorst)
                 {
-                    rules.Append(" All finalized subjects have the same percentage: note the even results across those finalized subjects without calling any subject strongest or weakest.");
+                    rules.Append(" All finalized subjects have the same percentage: note the even results across them without calling any subject strongest or weakest.");
                 }
                 else
                 {
-                    rules.Append(" Identify the genuine relative strength(s) from the highest finalized percentage and the main area(s) for improvement from the lowest finalized percentage, ");
-                    rules.Append("naming all tied finalized subjects when percentages tie, and end with a modest, practical next step.");
+                    rules.Append(" Highlight the genuine top finalized subject(s) by percentage and the lowest finalized subject(s) needing closer focus (naming all tied subjects), ");
+                    rules.Append("and end with one short practical next step.");
                 }
             }
 
@@ -332,8 +332,8 @@ namespace SchoolGradingApi.helpers
                 return (null, "an unknown placeholder");
 
             var sentences = Regex.Split(text, "(?<=[.!?])\\s+").Where(s => s.Length > 0).ToList();
-            if (sentences.Count is < 2 or > 3 || !".!?".Contains(text[^1]))
-                return (null, sentences.Count + " sentences instead of 2-3");
+            if (sentences.Count != 2 || !".!?".Contains(text[^1]))
+                return (null, sentences.Count + " sentences instead of 2");
 
             // 1) No repeating the marks table, total, percentage, or grade in prose
             if (Regex.IsMatch(text, "\\b\\d+\\s*(out\\s+of|/)\\s*\\d+\\b", RegexOptions.IgnoreCase))
@@ -511,7 +511,7 @@ namespace SchoolGradingApi.helpers
                     // Catch reversed comparison (e.g. calling raw-mark winner strongest when percentage winner differs)
                     foreach (var sentence in sentences)
                     {
-                        if (Regex.IsMatch(sentence, "\\b(strongest|highest|led\\s+by|excels?\\s+in)\\b", RegexOptions.IgnoreCase))
+                        if (Regex.IsMatch(sentence, "\\b(strongest|highest|led\\s+by|excels?\\s+in|did\\s+best\\s+in|performed\\s+best\\s+in)\\b", RegexOptions.IgnoreCase))
                         {
                             if (!top.Any(s => ContainsSubject(sentence, s)))
                                 return (null, "wrong strongest subject comparison");
@@ -520,7 +520,7 @@ namespace SchoolGradingApi.helpers
                             if (target.Success && !top.Any(s => ContainsSubject(target.Groups[1].Value, s)))
                                 return (null, "wrong strongest subject comparison");
                         }
-                        if (Regex.IsMatch(sentence, "\\b(weakest|lowest|needs?\\s+(the\\s+most\\s+)?(attention|improvement)|area\\s+(to\\s+improve|for\\s+improvement|to\\s+strengthen))\\b",
+                        if (Regex.IsMatch(sentence, "\\b(weakest|lowest|needs?\\s+(the\\s+most\\s+|closer\\s+)?(attention|improvement|focus)|area\\s+(to\\s+improve|for\\s+improvement|to\\s+strengthen))\\b",
                                 RegexOptions.IgnoreCase))
                         {
                             if (!low.Any(s => ContainsSubject(sentence, s)))
@@ -535,7 +535,8 @@ namespace SchoolGradingApi.helpers
             }
 
             text = text.Replace(Placeholder, inputs.StudentName);
-            if (text.Length < 40 || text.Length > Student.AiReviewMaxLength)
+            const int maxConciseLength = 260;
+            if (text.Length < 40 || text.Length > maxConciseLength)
                 return (null, "a length of " + text.Length + " characters");
             return (text, "");
         }

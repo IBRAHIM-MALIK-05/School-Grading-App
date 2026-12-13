@@ -34,12 +34,10 @@ import 'package:school_grading_app/widgets/app_theme.dart';
 
 import 'pdf_text.dart';
 
-const aiText = 'Saad showed the strongest results in Biology, supported by steady work in English and Chemistry. '
-    'Mathematics is the main area to strengthen. '
-    'Regular focused practice in Mathematics will help build greater consistency.';
-const fallbackText = 'Saad showed the strongest results in Biology, with solid work in English and Chemistry. '
-    'Mathematics is the main area to strengthen. '
-    'Setting aside regular practice time for Mathematics will help build greater consistency.';
+const aiText = 'Saad excelled in Biology with solid marks in English and Chemistry. '
+    'Focused practice in Mathematics will lift results further.';
+const fallbackText = 'Saad excelled in Biology with solid marks in English and Chemistry. '
+    'Focused daily practice in Mathematics will lift results further.';
 const legacyV1Text = "In Final Term, Saad's strongest subject is Biology with 49 out of 60 (81.7%). "
     'Mathematics needs the most attention, at 67 out of 100 (67.0%). '
     'Overall, Saad scored 275 out of 380 (72.4%, grade A), and steady revision will help build on this result.';
@@ -80,7 +78,7 @@ Map<String, dynamic> cardJson({
       'aiReview': review,
       'aiReviewSource': source,
       'aiReviewUpdatedAt': review == null ? null : '2026-12-07T09:15:00Z',
-      'aiReviewVersion': review == null ? null : (version ?? (needsRefresh ? 1 : 2)),
+      'aiReviewVersion': review == null ? null : (version ?? (needsRefresh ? 1 : PerformanceReview.currentVersion)),
       'aiReviewNeedsRefresh': needsRefresh,
     };
 
@@ -93,7 +91,7 @@ class FakeReviews implements DataService {
         'aiReview': aiText,
         'aiReviewSource': 'ai',
         'aiReviewUpdatedAt': '2026-12-07T10:30:00Z',
-        'aiReviewVersion': 2,
+        'aiReviewVersion': PerformanceReview.currentVersion,
       });
 
   int loads = 0;
@@ -190,7 +188,7 @@ void main() {
 
       final summary = ReportCard.fromJson(cardJson(review: fallbackText, source: 'fallback'));
       expect(summary.review!.sourceLabel, 'Automated Summary');
-      expect(summary.review!.version, 2);
+      expect(summary.review!.version, PerformanceReview.currentVersion);
       expect(summary.review!.needsRefresh, isFalse);
 
       final legacy = ReportCard.fromJson(cardJson(review: legacyV1Text, source: 'fallback', version: 1, needsRefresh: true));
@@ -274,7 +272,7 @@ void main() {
             'aiReview': fallbackText,
             'aiReviewSource': 'fallback',
             'aiReviewUpdatedAt': '2026-12-08T01:00:00Z',
-            'aiReviewVersion': 2,
+            'aiReviewVersion': PerformanceReview.currentVersion,
           });
       await showCard(t);
       expect(find.text(legacyV1Text), findsOneWidget);
@@ -320,7 +318,7 @@ void main() {
         'aiReview': aiText,
         'aiReviewSource': 'ai',
         'aiReviewUpdatedAt': '2026-12-07T10:30:00Z',
-        'aiReviewVersion': 2,
+        'aiReviewVersion': PerformanceReview.currentVersion,
       }));
       await t.pumpAndSettle();
       expect(find.text(aiText), findsOneWidget);
@@ -335,7 +333,7 @@ void main() {
             'aiReview': fallbackText,
             'aiReviewSource': 'fallback',
             'aiReviewUpdatedAt': '2026-12-07T11:00:00Z',
-            'aiReviewVersion': 2,
+            'aiReviewVersion': PerformanceReview.currentVersion,
             'fallbackReason': 'the AI service answered 503',
           });
       await showCard(t);
@@ -363,7 +361,7 @@ void main() {
             'aiReview': aiText,
             'aiReviewSource': 'ai',
             'aiReviewUpdatedAt': '2026-12-07T10:30:00Z',
-            'aiReviewVersion': 2,
+            'aiReviewVersion': PerformanceReview.currentVersion,
           });
       await t.ensureVisible(find.byKey(const Key('retryReview')));
       await t.tap(find.byKey(const Key('retryReview')));
@@ -440,7 +438,7 @@ void main() {
             'aiReview': fallbackText,
             'aiReviewSource': 'fallback',
             'aiReviewUpdatedAt': '2026-12-07T10:40:00Z',
-            'aiReviewVersion': 2,
+            'aiReviewVersion': PerformanceReview.currentVersion,
           });
       await tapWrite(t);
       await t.pumpAndSettle();
@@ -468,7 +466,8 @@ void main() {
         (t) async {
       fake.card = cardJson(review: aiText, source: 'ai');
       await showCard(t);
-      expect(find.text('Exam: Final Term'), findsOneWidget);
+      expect(find.text('Exam'), findsOneWidget);
+      expect(find.text('Final Term'), findsOneWidget);
 
       // the VP renames the exam in another session: the API clears every saved review
       fake.card = cardJson(examName: 'Pre-Board Exams');
@@ -477,7 +476,8 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await t.pumpAndSettle();
       expect(fake.loads, 2);
-      expect(find.text('Exam: Pre-Board Exams'), findsOneWidget);
+      expect(find.text('Exam'), findsOneWidget);
+      expect(find.text('Pre-Board Exams'), findsOneWidget);
       expect(find.text(aiText), findsNothing);
       expect(find.byKey(const Key('reviewSource')), findsNothing);
     });
@@ -540,7 +540,7 @@ void main() {
         'aiReview': fallbackText,
         'aiReviewSource': 'fallback',
         'aiReviewUpdatedAt': '2026-12-07T10:40:00Z',
-        'aiReviewVersion': 2,
+        'aiReviewVersion': PerformanceReview.currentVersion,
       }));
       await t.pumpAndSettle();
       expect(find.text(fallbackText), findsOneWidget);
@@ -586,7 +586,7 @@ void main() {
       final text = pdfText(await buildReportCardPdf(card, PdfPageFormat.a4, printedOn: DateTime(2026, 12, 7)));
       expect(text, contains('Performance Remarks'));
       expect(text, contains('AI Review - Mon 7 Dec 2026'));
-      expect(text, contains('Mathematics is the main area to strengthen'));
+      expect(text, contains('Focused practice in Mathematics will lift results further'));
       expect(text, contains('Printed on 07/12/2026'));
     });
 
@@ -595,7 +595,7 @@ void main() {
       final summaryPdf = pdfText(await buildReportCardPdf(summary, PdfPageFormat.a4));
       expect(summaryPdf, contains('Automated Summary'));
       expect(summaryPdf, isNot(contains('AI Review')));
-      expect(summaryPdf, contains('Saad showed the strongest results in Biology'));
+      expect(summaryPdf, contains('Saad excelled in Biology'));
 
       final none = pdfText(await buildReportCardPdf(ReportCard.fromJson(cardJson()), PdfPageFormat.a4));
       expect(none, contains('Performance Remarks'));
@@ -792,7 +792,7 @@ void main() {
               'aiReview': fallbackText,
               'aiReviewSource': 'fallback',
               'aiReviewUpdatedAt': '2026-12-08T01:00:00Z',
-              'aiReviewVersion': 2,
+              'aiReviewVersion': PerformanceReview.currentVersion,
             });
 
         await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));

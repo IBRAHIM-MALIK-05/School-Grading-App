@@ -328,7 +328,6 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
   Widget _cardBody(ReportCard card) {
     final semantic = AppSemanticColors.of(context);
     const headerStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
-    const infoStyle = TextStyle(fontSize: 15);
     const tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
     return Card(
@@ -381,23 +380,17 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
               ),
             ),
             const Divider(height: 24),
-            Text('Student Name: ${card.studentName}', style: infoStyle),
-            const SizedBox(height: 6),
-            Text('Roll Number: ${card.rollNo}', style: infoStyle),
-            const SizedBox(height: 6),
-            Text('Class: ${card.className}', style: infoStyle),
-            if (card.classTeacherName != null) ...[
-              const SizedBox(height: 6),
-              Text('Class Teacher: ${card.classTeacherName}', style: infoStyle),
-            ],
-            if (card.examName != null) ...[
-              const SizedBox(height: 6),
-              Text('Exam: ${card.examName}', style: infoStyle),
-            ],
-            if (card.resultDate != null) ...[
-              const SizedBox(height: 6),
-              Text('Result Date: ${formatDay(card.resultDate!)}', style: infoStyle),
-            ],
+            _infoGrid(
+              semantic,
+              [
+                ('Student Name', card.studentName),
+                ('Roll Number', card.rollNo),
+                ('Class', card.className),
+                if (card.classTeacherName != null) ('Class Teacher', card.classTeacherName!),
+                if (card.examName != null) ('Exam', card.examName!),
+                if (card.resultDate != null) ('Result Date', formatDay(card.resultDate!)),
+              ],
+            ),
             const SizedBox(height: 16),
 
             // Table header
@@ -499,36 +492,49 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
                   'Percentage and grade will appear when every subject is submitted.',
                 ),
               )
-            else ...[
-              // Wrap: on a narrow phone the percentage moves to its own line
-              SizedBox(
+            else
+              Container(
                 width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 16,
-                  runSpacing: 4,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: semantic.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: semantic.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Total: ${card.totalObtained} / ${card.totalMax}',
-                      style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                    // Wrap: on a narrow phone the percentage moves to its own line
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 16,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Total: ${card.totalObtained} / ${card.totalMax}',
+                            style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            'Percentage: ${card.percentage!.toStringAsFixed(1)}%',
+                            style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(height: 8),
                     Text(
-                      'Percentage: ${card.percentage!.toStringAsFixed(1)}%',
-                      style: tabular.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+                      'Grade: ${card.grade}',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: card.grade == 'F' ? semantic.danger : semantic.success,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Grade: ${card.grade}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: card.grade == 'F' ? semantic.danger : semantic.success,
-                ),
-              ),
-            ],
 
             const SizedBox(height: 16),
             // The saved Performance Review (+ Generate / Regenerate for the people allowed to)
@@ -542,6 +548,46 @@ class _ReportCardViewState extends State<ReportCardView> with WidgetsBindingObse
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _infoGrid(AppSemanticColors semantic, List<(String, String)> rows) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: semantic.surfaceSubtle,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: semantic.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    rows[i].$1,
+                    style: TextStyle(fontSize: 13, color: semantic.muted, fontWeight: FontWeight.w500),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 6,
+                  child: Text(
+                    rows[i].$2,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

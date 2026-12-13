@@ -1548,5 +1548,43 @@ void main() {
       expect(find.byKey(const Key('highlightedNotification_555')), findsNothing);
       expect(shownIds, [99]);
     });
+
+    testWidgets('TeacherDashboard groups same subject with different per-class max marks under one header',
+        (t) async {
+      fake.userOverride = const AppUser(
+          id: 7, fullName: 'Teacher Ahsan', loginId: 'ahsan@school.com', role: 'teacher');
+      fake.mine = const [
+        TeacherAssignment(
+          id: 1,
+          classId: 1,
+          className: 'Class 2 - A',
+          subjectName: 'English',
+          maxMarks: 50,
+          studentCount: 5,
+          enteredCount: 5,
+          submittedAt: null,
+          isClassPublished: false,
+        ),
+        TeacherAssignment(
+          id: 2,
+          classId: 2,
+          className: 'Class 10 - A',
+          subjectName: 'English',
+          maxMarks: 75,
+          studentCount: 5,
+          enteredCount: 3,
+          submittedAt: null,
+          isClassPublished: false,
+        ),
+      ];
+
+      await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const TeacherDashboard()));
+      await t.pumpAndSettle();
+
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('Out of 50 • 5/5 students marked'), findsOneWidget);
+      expect(find.text('Out of 75 • 3/5 students marked'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   });
 }

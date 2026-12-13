@@ -161,7 +161,20 @@ class _PerformanceReviewCardState extends State<PerformanceReviewCard> {
           ),
           const SizedBox(height: 10),
           if (review != null) ...[
-            Text(review.text, key: const Key('reviewText'), style: const TextStyle(height: 1.45)),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: semantic.accent, width: 3.5),
+                ),
+              ),
+              child: Text(
+                review.text,
+                key: const Key('reviewText'),
+                style: const TextStyle(height: 1.45, fontSize: 14.5),
+              ),
+            ),
             if (review.updatedAt != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

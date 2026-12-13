@@ -152,10 +152,13 @@ class _VpDashboardState extends State<VpDashboard> {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.class_outlined),
-        title: Row(
+        title: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-            const SizedBox(width: 8),
+            Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             StatusChip.classStatus(c.statusLabel),
           ],
         ),
