@@ -485,10 +485,19 @@ class _ResultDateCardState extends State<ResultDateCard> {
           style: TextStyle(fontSize: 13, color: semantic.muted),
         ),
         const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 4),
+          child: Text(
+            'Exam',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: semantic.muted,
+            ),
+          ),
+        ),
         InputDecorator(
           decoration: const InputDecoration(
-            labelText: 'Exam',
-            floatingLabelBehavior: FloatingLabelBehavior.always,
             border: OutlineInputBorder(),
             isDense: true,
             contentPadding: EdgeInsets.fromLTRB(12, 4, 8, 4),

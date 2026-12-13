@@ -232,6 +232,7 @@ class PickerField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final semantic = AppSemanticColors.of(context);
     // One accessible button ("Class Teacher of: Class 9 - C") that screen readers can also tap
     return Semantics(
       container: true, // its own node - do not merge into the surrounding card
@@ -240,24 +241,45 @@ class PickerField extends StatelessWidget {
       label: errorText == null ? '$label: $valueText' : '$label: $valueText. $errorText',
       onTap: onTap,
       excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: InputDecorator(
-          isEmpty: false,
-          decoration: InputDecoration(
-            labelText: label,
-            prefixIcon: Icon(icon),
-            suffixIcon: const Icon(Icons.search),
-            errorText: errorText,
-            enabled: onTap != null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 4),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: semantic.muted,
+              ),
+            ),
           ),
-          child: Text(
-            valueText,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: isEmpty ? AppSemanticColors.of(context).muted : null),
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: onTap,
+            child: InputDecorator(
+              isEmpty: false,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                prefixIcon: Icon(icon, size: 18),
+                prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                suffixIcon: const Icon(Icons.search, size: 18),
+                suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                errorText: errorText,
+                enabled: onTap != null,
+                filled: true,
+                fillColor: semantic.surfaceCard,
+              ),
+              child: Text(
+                valueText,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: isEmpty ? semantic.muted : null),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

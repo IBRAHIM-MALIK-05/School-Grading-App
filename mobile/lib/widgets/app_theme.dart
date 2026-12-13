@@ -252,6 +252,7 @@ ThemeData _buildTheme({
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: semantic.surfaceSubtle,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
       ),

@@ -394,30 +394,50 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
       errorText: _triedToSave && teacher == null ? 'Please pick a teacher' : null,
       onTap: () => _pickSubjectTeacher(s.id),
     );
-    final maxMarksField = TextFormField(
-      key: Key('classSubjectMaxMarks_${s.id}'),
-      controller: maxController,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: InputDecoration(
-        labelText: 'Max marks',
-        helperText: effectiveMax != s.maxMarks ? 'Default: ${s.maxMarks}' : null,
-        prefixIcon: const Icon(Icons.score_outlined),
-      ),
-      validator: (v) {
-        final n = int.tryParse(v?.trim() ?? '');
-        if (n == null || n < 1 || n > 1000) return 'Enter 1 to 1000';
-        return null;
-      },
-      onChanged: (v) {
-        final n = int.tryParse(v.trim());
-        if (n != null && n >= 1 && n <= 1000 && _subjectMaxMarks[s.id] != n) {
-          setState(() {
-            _subjectMaxMarks[s.id] = n;
-            _wasDirty = _hasUnsavedChanges;
-          });
-        }
-      },
+    final maxMarksField = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 4),
+          child: Text(
+            'Max marks',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: semantic.muted,
+            ),
+          ),
+        ),
+        TextFormField(
+          key: Key('classSubjectMaxMarks_${s.id}'),
+          controller: maxController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            helperText: effectiveMax != s.maxMarks ? 'Default: ${s.maxMarks}' : null,
+            prefixIcon: const Icon(Icons.score_outlined, size: 18),
+            prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            filled: true,
+            fillColor: semantic.surfaceCard,
+          ),
+          validator: (v) {
+            final n = int.tryParse(v?.trim() ?? '');
+            if (n == null || n < 1 || n > 1000) return 'Enter 1 to 1000';
+            return null;
+          },
+          onChanged: (v) {
+            final n = int.tryParse(v.trim());
+            if (n != null && n >= 1 && n <= 1000 && _subjectMaxMarks[s.id] != n) {
+              setState(() {
+                _subjectMaxMarks[s.id] = n;
+                _wasDirty = _hasUnsavedChanges;
+              });
+            }
+          },
+        ),
+      ],
     );
 
     return Container(
