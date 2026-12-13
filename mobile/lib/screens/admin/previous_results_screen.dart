@@ -226,139 +226,156 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const Key('previousResultsYearFilter'),
-                      child: DropdownButtonFormField<int?>(
-                        key: ValueKey('yr_$currentYearFilter'),
-                        initialValue: currentYearFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Year',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.calendar_today_outlined),
-                          filled: true,
-                          fillColor: semantic.surfaceCard,
-                        ),
-                        items: [
-                          const DropdownMenuItem<int?>(value: null, child: Text('All years')),
-                          for (final y in allowedYears)
-                            DropdownMenuItem<int?>(value: y, child: Text('$y')),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 460;
+                  InputDecoration filterDecoration(String label, IconData icon) => InputDecoration(
+                        labelText: label,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        prefixIcon: compact ? null : Icon(icon),
+                        filled: true,
+                        fillColor: semantic.surfaceCard,
+                      );
+
+                  return Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: const Key('previousResultsYearFilter'),
+                              child: DropdownButtonFormField<int?>(
+                                key: ValueKey('yr_$currentYearFilter'),
+                                initialValue: currentYearFilter,
+                                isExpanded: true,
+                                decoration: filterDecoration('Year', Icons.calendar_today_outlined),
+                                items: [
+                                  const DropdownMenuItem<int?>(
+                                    value: null,
+                                    child: Text('All years', overflow: TextOverflow.ellipsis),
+                                  ),
+                                  for (final y in allowedYears)
+                                    DropdownMenuItem<int?>(
+                                      value: y,
+                                      child: Text('$y', overflow: TextOverflow.ellipsis),
+                                    ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() {
+                                    _selectedYear = val;
+                                    if (val == now.year &&
+                                        _selectedMonth != null &&
+                                        _selectedMonth! > now.month) {
+                                      _selectedMonth = null;
+                                    }
+                                    _selectedExam = null;
+                                    _selectedClass = null;
+                                  });
+                                  _reload();
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: const Key('previousResultsMonthFilter'),
+                              child: DropdownButtonFormField<int?>(
+                                key: ValueKey('mo_${currentYearFilter}_$currentMonthFilter'),
+                                initialValue: currentMonthFilter,
+                                isExpanded: true,
+                                decoration: filterDecoration('Month', Icons.date_range_outlined),
+                                items: [
+                                  const DropdownMenuItem<int?>(
+                                    value: null,
+                                    child: Text('All months', overflow: TextOverflow.ellipsis),
+                                  ),
+                                  for (final m in allowedMonths)
+                                    DropdownMenuItem<int?>(
+                                      value: m,
+                                      child: Text(_monthFullNames[m], overflow: TextOverflow.ellipsis),
+                                    ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() {
+                                    _selectedMonth = val;
+                                    _selectedExam = null;
+                                    _selectedClass = null;
+                                  });
+                                  _reload();
+                                },
+                              ),
+                            ),
+                          ),
                         ],
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedYear = val;
-                            if (val == now.year &&
-                                _selectedMonth != null &&
-                                _selectedMonth! > now.month) {
-                              _selectedMonth = null;
-                            }
-                            _selectedExam = null;
-                            _selectedClass = null;
-                          });
-                          _reload();
-                        },
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const Key('previousResultsMonthFilter'),
-                      child: DropdownButtonFormField<int?>(
-                        key: ValueKey('mo_${currentYearFilter}_$currentMonthFilter'),
-                        initialValue: currentMonthFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Month',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.date_range_outlined),
-                          filled: true,
-                          fillColor: semantic.surfaceCard,
-                        ),
-                        items: [
-                          const DropdownMenuItem<int?>(value: null, child: Text('All months')),
-                          for (final m in allowedMonths)
-                            DropdownMenuItem<int?>(value: m, child: Text(_monthFullNames[m])),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: const Key('previousResultsExamFilter'),
+                              child: DropdownButtonFormField<String?>(
+                                key: ValueKey(
+                                    'ex_${currentYearFilter}_${currentMonthFilter}_$currentExamFilter'),
+                                initialValue: currentExamFilter,
+                                isExpanded: true,
+                                decoration: filterDecoration('Exam', Icons.assignment_outlined),
+                                items: [
+                                  const DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text('All exams', overflow: TextOverflow.ellipsis),
+                                  ),
+                                  for (final exam in data.exams)
+                                    DropdownMenuItem<String?>(
+                                      value: exam,
+                                      child: Text(exam, overflow: TextOverflow.ellipsis),
+                                    ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() {
+                                    _selectedExam = val;
+                                    _selectedClass = null;
+                                  });
+                                  _reload();
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: const Key('previousResultsClassFilter'),
+                              child: DropdownButtonFormField<String?>(
+                                key: ValueKey('cls_${currentExamFilter}_$currentClassFilter'),
+                                initialValue: currentClassFilter,
+                                isExpanded: true,
+                                decoration: filterDecoration('Class', Icons.class_outlined),
+                                items: [
+                                  const DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text('All classes', overflow: TextOverflow.ellipsis),
+                                  ),
+                                  for (final cls in data.classes)
+                                    DropdownMenuItem<String?>(
+                                      value: cls,
+                                      child: Text(cls, overflow: TextOverflow.ellipsis),
+                                    ),
+                                ],
+                                onChanged: (val) {
+                                  setState(() => _selectedClass = val);
+                                  _reload();
+                                },
+                              ),
+                            ),
+                          ),
                         ],
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedMonth = val;
-                            _selectedExam = null;
-                            _selectedClass = null;
-                          });
-                          _reload();
-                        },
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const Key('previousResultsExamFilter'),
-                      child: DropdownButtonFormField<String?>(
-                        key: ValueKey(
-                            'ex_${currentYearFilter}_${currentMonthFilter}_$currentExamFilter'),
-                        initialValue: currentExamFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Exam',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.assignment_outlined),
-                          filled: true,
-                          fillColor: semantic.surfaceCard,
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('All exams')),
-                          for (final exam in data.exams)
-                            DropdownMenuItem<String?>(value: exam, child: Text(exam)),
-                        ],
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedExam = val;
-                            _selectedClass = null;
-                          });
-                          _reload();
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: const Key('previousResultsClassFilter'),
-                      child: DropdownButtonFormField<String?>(
-                        key: ValueKey('cls_${currentExamFilter}_$currentClassFilter'),
-                        initialValue: currentClassFilter,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: 'Class',
-                          isDense: true,
-                          prefixIcon: const Icon(Icons.class_outlined),
-                          filled: true,
-                          fillColor: semantic.surfaceCard,
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('All classes')),
-                          for (final cls in data.classes)
-                            DropdownMenuItem<String?>(value: cls, child: Text(cls)),
-                        ],
-                        onChanged: (val) {
-                          setState(() => _selectedClass = val);
-                          _reload();
-                        },
-                      ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
             Expanded(
@@ -367,21 +384,27 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Showing ${filtered.length} saved result(s)',
-                          style: TextStyle(color: semantic.muted),
-                        ),
-                        if (hasActiveFilter)
-                          TextButton.icon(
-                            key: const Key('previousResultsClearFilters'),
-                            onPressed: _clearFilters,
-                            icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                            label: const Text('Clear filters'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Showing ${filtered.length} saved result(s)',
+                            style: TextStyle(color: semantic.muted),
                           ),
-                      ],
+                          if (hasActiveFilter)
+                            TextButton.icon(
+                              key: const Key('previousResultsClearFilters'),
+                              onPressed: _clearFilters,
+                              icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                              label: const Text('Clear filters'),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (filtered.isEmpty)

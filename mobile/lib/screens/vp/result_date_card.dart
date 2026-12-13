@@ -488,6 +488,7 @@ class _ResultDateCardState extends State<ResultDateCard> {
         InputDecorator(
           decoration: const InputDecoration(
             labelText: 'Exam',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
             border: OutlineInputBorder(),
             isDense: true,
             contentPadding: EdgeInsets.fromLTRB(12, 4, 8, 4),

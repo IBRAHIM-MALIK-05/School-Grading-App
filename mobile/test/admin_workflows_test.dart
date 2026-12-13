@@ -1401,5 +1401,23 @@ void main() {
     expect(find.text('Showing 2 saved result(s)'), findsOneWidget);
     expect(find.text('Saad'), findsOneWidget);
     expect(find.text('Zara'), findsOneWidget);
+
+    // Every filter dropdown floats its label above the border (never overlaps selected text inside box)
+    for (final k in const [
+      Key('previousResultsYearFilter'),
+      Key('previousResultsMonthFilter'),
+      Key('previousResultsExamFilter'),
+      Key('previousResultsClassFilter'),
+    ]) {
+      final decorator = t.widget<InputDecorator>(
+        find.descendant(of: find.byKey(k), matching: find.byType(InputDecorator)).first,
+      );
+      expect(decorator.decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+    }
+
+    // Also verify narrow mobile viewport (360 px) renders PreviousResultsTab without overflow errors
+    await setSize(t, 360, 780);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
   });
 }

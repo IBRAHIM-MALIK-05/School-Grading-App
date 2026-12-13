@@ -660,7 +660,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
-                  width: 104,
+                  width: 116,
                   child: TextFormField(
                     controller: _controllers[index],
                     focusNode: _focusNodes[index],
@@ -690,6 +690,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                     },
                     decoration: InputDecoration(
                       labelText: 'Marks',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       suffixText: '/$maxMarks',
                       isDense: true,
                     ),

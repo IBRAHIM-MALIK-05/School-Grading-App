@@ -765,7 +765,7 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
         leading: CircleAvatar(
           backgroundColor: _roleColor(user.role).withValues(alpha: 0.12),
           foregroundColor: _roleColor(user.role),
-          child: Text(user.fullName[0]),
+          child: Text(user.fullName.trim().isNotEmpty ? user.fullName.trim()[0].toUpperCase() : '?'),
         ),
         title: Text(user.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Column(

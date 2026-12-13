@@ -228,15 +228,20 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
           padding: const EdgeInsets.all(16),
           child: DropdownButtonFormField<int>(
             initialValue: _selectedClassId,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Class',
+              floatingLabelBehavior: FloatingLabelBehavior.always,
               prefixIcon: const Icon(Icons.class_outlined),
               filled: true,
               fillColor: semantic.surfaceCard,
             ),
             items: [
               for (final entry in _classOptions!.entries)
-                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                DropdownMenuItem(
+                  value: entry.key,
+                  child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                ),
             ],
             onChanged: (id) {
               if (id != null) setState(() => _selectClass(id));
