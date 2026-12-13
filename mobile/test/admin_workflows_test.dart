@@ -1283,7 +1283,8 @@ void main() {
     expect(t.takeException(), isNull);
     expect(find.byKey(const Key('archiveCurrentResultsButton')), findsNothing);
     expect(find.text('Archive current results'), findsNothing);
-    expect(find.text('Assessment 1'), findsWidgets);
+    expect(find.byKey(const Key('previousResultsExamFilter')), findsOneWidget);
+    expect(find.textContaining('Assessment 1'), findsWidgets);
     expect(find.text('Saad'), findsOneWidget);
     expect(find.text('Showing 1 saved result(s)'), findsOneWidget);
 
@@ -1376,6 +1377,24 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Saad'), findsOneWidget);
     expect(find.byKey(const Key('previousResultsClearFilters')), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('previousResultsClearFilters')));
+    await t.pumpAndSettle();
+    expect(find.text('Showing 2 saved result(s)'), findsOneWidget);
+    expect(find.text('Saad'), findsOneWidget);
+    expect(find.text('Zara'), findsOneWidget);
+
+    // Exam dropdown is explicitly visible beside Class and filters by exam name
+    await t.tap(find.byKey(const Key('previousResultsExamFilter')));
+    await t.pumpAndSettle();
+    expect(find.text('Assessment 1').hitTestable(), findsOneWidget);
+    expect(find.text('Mid Term').hitTestable(), findsOneWidget);
+
+    await t.tap(find.text('Mid Term').last);
+    await t.pumpAndSettle();
+    expect(find.text('Showing 1 saved result(s)'), findsOneWidget);
+    expect(find.text('Zara'), findsOneWidget);
+    expect(find.text('Saad'), findsNothing);
 
     await t.tap(find.byKey(const Key('previousResultsClearFilters')));
     await t.pumpAndSettle();

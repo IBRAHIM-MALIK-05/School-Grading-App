@@ -184,12 +184,15 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
         final currentMonthFilter =
             (_selectedMonth != null && allowedMonths.contains(_selectedMonth)) ? _selectedMonth : null;
 
+        final currentExamFilter =
+            (_selectedExam != null && data.exams.contains(_selectedExam)) ? _selectedExam : null;
+
         final currentClassFilter =
             (_selectedClass != null && data.classes.contains(_selectedClass)) ? _selectedClass : null;
 
         final hasActiveFilter = currentYearFilter != null ||
             currentMonthFilter != null ||
-            _selectedExam != null ||
+            currentExamFilter != null ||
             currentClassFilter != null ||
             _query.trim().isNotEmpty;
 
@@ -294,68 +297,70 @@ class _PreviousResultsTabState extends State<PreviousResultsTab>
                 ],
               ),
             ),
-            if (data.exams.isNotEmpty)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Row(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: const Text('All exams'),
-                        selected: _selectedExam == null,
-                        onSelected: (_) {
-                          setState(() => _selectedExam = null);
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: const Key('previousResultsExamFilter'),
+                      child: DropdownButtonFormField<String?>(
+                        key: ValueKey(
+                            'ex_${currentYearFilter}_${currentMonthFilter}_$currentExamFilter'),
+                        initialValue: currentExamFilter,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Exam',
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.assignment_outlined),
+                          filled: true,
+                          fillColor: semantic.surfaceCard,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(value: null, child: Text('All exams')),
+                          for (final exam in data.exams)
+                            DropdownMenuItem<String?>(value: exam, child: Text(exam)),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedExam = val;
+                            _selectedClass = null;
+                          });
                           _reload();
                         },
                       ),
                     ),
-                    for (final exam in data.exams)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(exam),
-                          selected: _selectedExam == exam,
-                          onSelected: (_) {
-                            setState(() {
-                              _selectedExam = exam;
-                              _selectedClass = null;
-                            });
-                            _reload();
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            if (data.classes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                child: KeyedSubtree(
-                  key: const Key('previousResultsClassFilter'),
-                  child: DropdownButtonFormField<String?>(
-                    key: ValueKey('cls_$currentClassFilter'),
-                    initialValue: currentClassFilter,
-                    decoration: InputDecoration(
-                      labelText: 'Class',
-                      isDense: true,
-                      prefixIcon: const Icon(Icons.class_outlined),
-                      filled: true,
-                      fillColor: semantic.surfaceCard,
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('All classes')),
-                      for (final cls in data.classes)
-                        DropdownMenuItem<String?>(value: cls, child: Text(cls)),
-                    ],
-                    onChanged: (val) {
-                      setState(() => _selectedClass = val);
-                      _reload();
-                    },
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KeyedSubtree(
+                      key: const Key('previousResultsClassFilter'),
+                      child: DropdownButtonFormField<String?>(
+                        key: ValueKey('cls_${currentExamFilter}_$currentClassFilter'),
+                        initialValue: currentClassFilter,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: 'Class',
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.class_outlined),
+                          filled: true,
+                          fillColor: semantic.surfaceCard,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(value: null, child: Text('All classes')),
+                          for (final cls in data.classes)
+                            DropdownMenuItem<String?>(value: cls, child: Text(cls)),
+                        ],
+                        onChanged: (val) {
+                          setState(() => _selectedClass = val);
+                          _reload();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
+            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _reload,
