@@ -295,7 +295,7 @@ class _SearchBoxState extends State<SearchBox> {
         widget.onChanged(v);
       },
       decoration: InputDecoration(
-        labelText: widget.hint,
+        hintText: widget.hint,
         prefixIcon: const Icon(Icons.search),
         isDense: true,
         filled: true,

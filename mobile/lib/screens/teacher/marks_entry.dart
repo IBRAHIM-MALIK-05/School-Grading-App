@@ -689,8 +689,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                       }
                     },
                     decoration: InputDecoration(
-                      labelText: 'Marks',
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      hintText: 'Marks',
                       suffixText: '/$maxMarks',
                       isDense: true,
                     ),

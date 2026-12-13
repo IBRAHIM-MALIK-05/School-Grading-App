@@ -1402,17 +1402,18 @@ void main() {
     expect(find.text('Saad'), findsOneWidget);
     expect(find.text('Zara'), findsOneWidget);
 
-    // Every filter dropdown floats its label above the border (never overlaps selected text inside box)
-    for (final k in const [
-      Key('previousResultsYearFilter'),
-      Key('previousResultsMonthFilter'),
-      Key('previousResultsExamFilter'),
-      Key('previousResultsClassFilter'),
+    // Every filter label renders explicitly above its dropdown box (no InputDecoration labelText inside the box)
+    for (final entry in const [
+      ('Year', Key('previousResultsYearFilter')),
+      ('Month', Key('previousResultsMonthFilter')),
+      ('Exam', Key('previousResultsExamFilter')),
+      ('Class', Key('previousResultsClassFilter')),
     ]) {
+      expect(find.text(entry.$1), findsOneWidget);
       final decorator = t.widget<InputDecorator>(
-        find.descendant(of: find.byKey(k), matching: find.byType(InputDecorator)).first,
+        find.descendant(of: find.byKey(entry.$2), matching: find.byType(InputDecorator)).first,
       );
-      expect(decorator.decoration.floatingLabelBehavior, FloatingLabelBehavior.always);
+      expect(decorator.decoration.labelText, isNull);
     }
 
     // Also verify narrow mobile viewport (360 px) renders PreviousResultsTab without overflow errors

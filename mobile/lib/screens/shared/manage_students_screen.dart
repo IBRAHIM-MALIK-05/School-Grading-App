@@ -226,26 +226,44 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: DropdownButtonFormField<int>(
-            initialValue: _selectedClassId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Class',
-              floatingLabelBehavior: FloatingLabelBehavior.always,
-              prefixIcon: const Icon(Icons.class_outlined),
-              filled: true,
-              fillColor: semantic.surfaceCard,
-            ),
-            items: [
-              for (final entry in _classOptions!.entries)
-                DropdownMenuItem(
-                  value: entry.key,
-                  child: Text(entry.value, overflow: TextOverflow.ellipsis),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 4),
+                child: Text(
+                  'Class',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: semantic.muted,
+                  ),
                 ),
+              ),
+              DropdownButtonFormField<int>(
+                initialValue: _selectedClassId,
+                isExpanded: true,
+                isDense: true,
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  prefixIcon: const Icon(Icons.class_outlined, size: 18),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  filled: true,
+                  fillColor: semantic.surfaceCard,
+                ),
+                items: [
+                  for (final entry in _classOptions!.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (id) {
+                  if (id != null) setState(() => _selectClass(id));
+                },
+              ),
             ],
-            onChanged: (id) {
-              if (id != null) setState(() => _selectClass(id));
-            },
           ),
         ),
         Expanded(
