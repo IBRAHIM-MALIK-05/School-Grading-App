@@ -69,6 +69,8 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
   // Set when the Principal / VP renamed the active exam while this screen was open
   // ("... changed the active exam from "Final Term" to "Pre-Board Exams" ...")
   String? _examNotice;
+  // Immediate inline message when a teacher tries to type marks above maxMarks
+  final Map<int, String> _limitNotices = {};
   bool get _hasUnsavedChanges => _unsaved;
   // Every change also switches the browser's "Leave site?" question (web only)
   set _hasUnsavedChanges(bool value) {
@@ -123,6 +125,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
       _savedMarks = {for (final r in data.rows) r.studentId: r.obtained};
       setState(() {
         _data = data;
+        _limitNotices.clear();
         _hasUnsavedChanges = false;
       });
     } catch (e) {
@@ -469,6 +472,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     }
     setState(() {
       _autovalidate = AutovalidateMode.disabled;
+      _limitNotices.clear();
       _hasUnsavedChanges = false;
     });
   }
@@ -611,65 +615,116 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     );
   }
 
+  void _onMaxMarksExceeded(int studentId, String attempted, int maxMarks) {
+    if (!mounted) return;
+    setState(() {
+      _limitNotices[studentId] = 'You entered $attempted — max marks are $maxMarks.';
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Cannot enter more than $maxMarks marks.'),
+          backgroundColor: AppColors.danger,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   Widget _studentRow(int index, int maxMarks, bool locked, AppSemanticColors semantic) {
     final row = _data!.rows[index];
     final isLast = index == _data!.rows.length - 1;
+    final limitNotice = _limitNotices[row.studentId];
 
     return Card(
       key: ValueKey(row.studentId), // the box stays with its student if the list changes
       child: Padding(
         padding: const EdgeInsets.all(12.0),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              backgroundColor: semantic.infoSurface,
-              foregroundColor: semantic.accent,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: FittedBox(fit: BoxFit.scaleDown, child: Text(row.rollNo)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(row.studentName,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 104,
-              child: TextFormField(
-                controller: _controllers[index],
-                focusNode: _focusNodes[index],
-                enabled: !locked,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  _MaxMarksInputFormatter(maxMarks),
-                ],
-                textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
-                onFieldSubmitted: (_) {
-                  // Jump to the next student's box
-                  if (!isLast) {
-                    FocusScope.of(context).requestFocus(_focusNodes[index + 1]);
-                  } else {
-                    FocusScope.of(context).unfocus();
-                  }
-                },
-                decoration: InputDecoration(
-                  labelText: 'Marks',
-                  suffixText: '/$maxMarks',
-                  isDense: true,
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: semantic.infoSurface,
+                  foregroundColor: semantic.accent,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(row.rollNo)),
+                  ),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null; // empty is fine while saving progress
-                  final number = int.tryParse(value);
-                  if (number == null || number < 0 || number > maxMarks) {
-                    return '0 - $maxMarks';
-                  }
-                  return null;
-                },
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(row.studentName,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 104,
+                  child: TextFormField(
+                    controller: _controllers[index],
+                    focusNode: _focusNodes[index],
+                    enabled: !locked,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      _MaxMarksInputFormatter(
+                        maxMarks,
+                        onExceeded: (attempted) =>
+                            _onMaxMarksExceeded(row.studentId, attempted, maxMarks),
+                      ),
+                    ],
+                    onChanged: (_) {
+                      if (_limitNotices.containsKey(row.studentId)) {
+                        setState(() => _limitNotices.remove(row.studentId));
+                      }
+                    },
+                    textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
+                    onFieldSubmitted: (_) {
+                      // Jump to the next student's box
+                      if (!isLast) {
+                        FocusScope.of(context).requestFocus(_focusNodes[index + 1]);
+                      } else {
+                        FocusScope.of(context).unfocus();
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Marks',
+                      suffixText: '/$maxMarks',
+                      isDense: true,
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) return null; // empty is fine while saving progress
+                      final number = int.tryParse(value);
+                      if (number == null || number < 0 || number > maxMarks) {
+                        return '0 - $maxMarks';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+              ],
             ),
+            if (limitNotice != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.info_outline, size: 15, color: semantic.danger),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      limitNotice,
+                      key: Key('limitNotice_${row.studentId}'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: semantic.danger,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -721,7 +776,8 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
 
 class _MaxMarksInputFormatter extends TextInputFormatter {
   final int maxMarks;
-  const _MaxMarksInputFormatter(this.maxMarks);
+  final void Function(String attempted)? onExceeded;
+  const _MaxMarksInputFormatter(this.maxMarks, {this.onExceeded});
 
   @override
   TextEditingValue formatEditUpdate(
@@ -731,6 +787,9 @@ class _MaxMarksInputFormatter extends TextInputFormatter {
     if (newValue.text.isEmpty) return newValue;
     final parsed = int.tryParse(newValue.text);
     if (parsed == null || parsed < 0 || parsed > maxMarks) {
+      if (parsed != null && parsed > maxMarks) {
+        onExceeded?.call(newValue.text);
+      }
       return oldValue;
     }
     return newValue;

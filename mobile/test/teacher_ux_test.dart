@@ -419,17 +419,22 @@ void main() {
       expect(find.text('Leave without saving?'), findsOneWidget);
     });
 
-    testWidgets('an invalid mark above maxMarks is blocked at input time and valid marks save', (t) async {
+    testWidgets('an invalid mark above maxMarks is blocked with a clear display message and valid marks save',
+        (t) async {
       fake.marks = thirtyStudents();
       await openMarks(t);
-      await t.enterText(box(0), '75'); // max is 60 -> blocked immediately by input formatter
+      await t.enterText(box(0), '75'); // max is 60 -> blocked with explicit feedback
       await t.pumpAndSettle();
       expect(boxText(t, 0), isEmpty);
+      expect(find.byKey(const Key('limitNotice_101')), findsOneWidget);
+      expect(find.text('You entered 75 — max marks are 60.'), findsOneWidget);
+      expect(find.text('Cannot enter more than 60 marks.'), findsOneWidget);
       expect(fake.saves, isEmpty);
 
-      // entering a valid mark <= 60 works and saves
+      // entering a valid mark <= 60 clears the limit notice and saves
       await t.enterText(box(0), '44');
       await t.pump();
+      expect(find.byKey(const Key('limitNotice_101')), findsNothing);
       expect(boxText(t, 0), '44');
       await t.tap(find.text('Save Progress'));
       await t.pumpAndSettle();
