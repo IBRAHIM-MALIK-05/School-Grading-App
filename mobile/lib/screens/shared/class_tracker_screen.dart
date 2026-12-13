@@ -6,7 +6,7 @@
 //  3. Students: grouped by "Waiting" and "Ready"
 //  4. Publish / Unpublish section (Class Teacher only)
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart';
 import '../../models/class_tracker.dart';

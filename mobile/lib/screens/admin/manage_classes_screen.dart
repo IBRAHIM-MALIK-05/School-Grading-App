@@ -7,7 +7,8 @@
 //  - "View Results" on each card: the class's submission status and every student's result card
 //    (view only; the Admin may also generate a Performance Review, but cannot print or publish)
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/school_class.dart';
 import '../../services/current_service.dart';
@@ -18,7 +19,8 @@ import '../shared/class_tracker_screen.dart';
 import 'class_editor_screen.dart';
 
 class ClassesTab extends StatefulWidget {
-  const ClassesTab({super.key});
+  final ValueListenable<int>? refreshTick;
+  const ClassesTab({super.key, this.refreshTick});
 
   @override
   State<ClassesTab> createState() => _ClassesTabState();
@@ -26,6 +28,8 @@ class ClassesTab extends StatefulWidget {
 
 class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMixin {
   late Future<SchoolOverview> _future;
+  final Set<int> _busyDeleteClassIds = <int>{};
+  final Set<int> _inFlightDeleteClassIds = <int>{};
   String _query = '';
 
   @override
@@ -34,7 +38,27 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
   @override
   void initState() {
     super.initState();
+    widget.refreshTick?.addListener(_onRefreshTick);
     _future = dataService.getOverview();
+  }
+
+  @override
+  void didUpdateWidget(covariant ClassesTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      oldWidget.refreshTick?.removeListener(_onRefreshTick);
+      widget.refreshTick?.addListener(_onRefreshTick);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshTick?.removeListener(_onRefreshTick);
+    super.dispose();
+  }
+
+  void _onRefreshTick() {
+    if (mounted) _reload();
   }
 
   Future<void> _reload() async {
@@ -63,24 +87,37 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
 
   // Soft delete: the class leaves every list, but its students + marks stay in the database.
   Future<void> _delete(SchoolClass c) async {
-    final ok = await confirmDialog(
-      context,
-      title: 'Delete ${c.name}?',
-      message: '${c.name} will be removed from the app, together with its subjects and '
-          '${c.studentCount} student(s). Their marks are kept in the database.\n\n'
-          'Its Class Teacher becomes free to lead another class.',
-      confirmText: 'Delete',
-      isDanger: true,
-    );
-    if (!ok || !mounted) return;
-
+    if (_busyDeleteClassIds.contains(c.id)) return;
+    setState(() => _busyDeleteClassIds.add(c.id));
     try {
+      final ok = await confirmDialog(
+        context,
+        title: 'Delete ${c.name}?',
+        message: '• ${c.name} will be soft deleted and hidden from active lists and pickers.\n'
+            '• Its ${c.studentCount} student(s) and all marks are retained in the database.\n'
+            '• Its Class Teacher becomes free to lead another class.',
+        confirmText: 'Delete',
+        isDanger: true,
+      );
+      if (!ok || !mounted) return;
+
+      setState(() => _inFlightDeleteClassIds.add(c.id));
       final message = await dataService.softDeleteClass(c.id);
       if (!mounted) return;
       showMessage(context, message);
       _reload();
     } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
+      if (mounted) {
+        showMessage(context, errorText(e), isError: true);
+        _reload();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyDeleteClassIds.remove(c.id);
+          _inFlightDeleteClassIds.remove(c.id);
+        });
+      }
     }
   }
 
@@ -204,7 +241,7 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                       ),
-                      child: Text('${s.subjectName} • ${s.teacherName ?? '-'}',
+                      child: Text('${s.subjectName} (${s.maxMarks}) • ${s.teacherName ?? '-'}',
                           style: const TextStyle(fontSize: 12)),
                     ),
                 ],
@@ -227,9 +264,15 @@ class _ClassesTabState extends State<ClassesTab> with AutomaticKeepAliveClientMi
                   label: Text('Edit', semanticsLabel: 'Edit ${c.name}'),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  icon: _inFlightDeleteClassIds.contains(c.id)
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.delete_outline, color: AppColors.danger),
                   tooltip: 'Delete ${c.name}',
-                  onPressed: () => _delete(c),
+                  onPressed: _busyDeleteClassIds.contains(c.id) ? null : () => _delete(c),
                 ),
               ],
             ),

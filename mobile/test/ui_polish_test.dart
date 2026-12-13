@@ -7,7 +7,7 @@
 //  - Quiet Performance Review source badge (no sparkle/promotional purple branding)
 //  - Full Dark Mode render pass + 320 px / 390 px / 1.35x text scale without overflows
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/main.dart';
 import 'package:school_grading_app/main_admin.dart';

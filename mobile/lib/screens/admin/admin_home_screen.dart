@@ -4,12 +4,14 @@
 //   Classes  - classes: search, New class, Edit (name, Class Teacher, subjects + teachers)
 //   Subjects - subjects: search, Add subject, Edit (rename / max marks), Delete if unused
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:material_ui/material_ui.dart';
 
 import '../../app_portal.dart';
 import '../../models/account.dart';
 import '../../models/app_notification.dart';
 import '../../models/app_user.dart';
+import '../../models/school_class.dart';
 import '../../services/current_service.dart';
 import '../../services/notification_center.dart';
 import '../../widgets/app_drawer.dart';
@@ -18,6 +20,7 @@ import '../../widgets/async_views.dart';
 import '../../widgets/search_picker.dart';
 import '../auth/change_password_screen.dart';
 import '../shared/manage_students_screen.dart';
+import 'class_editor_screen.dart';
 import 'create_account_screen.dart';
 import 'credentials_dialog.dart';
 import 'manage_classes_screen.dart';
@@ -30,9 +33,13 @@ class AdminHomeScreen extends StatefulWidget {
   State<AdminHomeScreen> createState() => _AdminHomeScreenState();
 }
 
-class _AdminHomeScreenState extends State<AdminHomeScreen> {
+class _AdminHomeScreenState extends State<AdminHomeScreen> with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
   final Set<int> _visited = {0};
+  final List<ValueNotifier<int>> _refreshTicks = List.generate(4, (_) => ValueNotifier<int>(0));
+  late final TabController _mobileTabs = TabController(length: 3, vsync: this)
+    ..addListener(_onMobileTabChanged);
+  int _lastMobileTab = 0;
 
   static const _sections = [
     (key: Key('adminNavUsers'), icon: Icons.people_alt_outlined, label: 'Users'),
@@ -41,11 +48,40 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     (key: Key('adminNavStudents'), icon: Icons.manage_accounts_outlined, label: 'Manage Students'),
   ];
 
+  @override
+  void dispose() {
+    _mobileTabs.removeListener(_onMobileTabChanged);
+    _mobileTabs.dispose();
+    for (final t in _refreshTicks) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onMobileTabChanged() {
+    if (_mobileTabs.indexIsChanging || _mobileTabs.index == _lastMobileTab) return;
+    _lastMobileTab = _mobileTabs.index;
+    _visited.add(_lastMobileTab);
+    _refreshTicks[_lastMobileTab].value++;
+  }
+
   void _selectSection(int index) {
+    final alreadyVisited = _visited.contains(index);
     setState(() {
       _selectedIndex = index;
       _visited.add(index);
     });
+    if (alreadyVisited) {
+      _refreshTicks[index].value++;
+    }
+  }
+
+  void _openClassesTab() {
+    if (MediaQuery.sizeOf(context).width >= 900) {
+      _selectSection(1);
+    } else {
+      _mobileTabs.animateTo(1);
+    }
   }
 
   void _logout() {
@@ -59,26 +95,29 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     if (MediaQuery.sizeOf(context).width >= 900) {
       return _desktopLayout(context);
     }
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Admin Panel'),
-          bottom: const TabBar(
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            indicatorColor: Colors.white,
-            tabs: [
-              Tab(icon: Icon(Icons.people_alt_outlined), text: 'Users'),
-              Tab(icon: Icon(Icons.class_outlined), text: 'Classes'),
-              Tab(icon: Icon(Icons.menu_book_outlined), text: 'Subjects'),
-            ],
-          ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Admin Panel'),
+        bottom: TabBar(
+          controller: _mobileTabs,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          tabs: const [
+            Tab(icon: Icon(Icons.people_alt_outlined), text: 'Users'),
+            Tab(icon: Icon(Icons.class_outlined), text: 'Classes'),
+            Tab(icon: Icon(Icons.menu_book_outlined), text: 'Subjects'),
+          ],
         ),
-        drawer: const AppDrawer(adminHomeTitle: 'Admin Panel'),
-        body: const TabBarView(
-          children: [UsersTab(), ClassesTab(), SubjectsTab()],
-        ),
+      ),
+      drawer: const AppDrawer(adminHomeTitle: 'Admin Panel'),
+      body: TabBarView(
+        controller: _mobileTabs,
+        children: [
+          UsersTab(refreshTick: _refreshTicks[0], onOpenClassesTab: _openClassesTab),
+          ClassesTab(refreshTick: _refreshTicks[1]),
+          SubjectsTab(refreshTick: _refreshTicks[2], onOpenClassesTab: _openClassesTab),
+        ],
       ),
     );
   }
@@ -212,16 +251,31 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         index: _selectedIndex,
                         children: [
                           _visited.contains(0)
-                              ? const ScaffoldMessenger(child: UsersTab())
+                              ? ScaffoldMessenger(
+                                  child: UsersTab(
+                                    refreshTick: _refreshTicks[0],
+                                    onOpenClassesTab: _openClassesTab,
+                                  ),
+                                )
                               : const SizedBox.shrink(),
                           _visited.contains(1)
-                              ? const ScaffoldMessenger(child: ClassesTab())
+                              ? ScaffoldMessenger(child: ClassesTab(refreshTick: _refreshTicks[1]))
                               : const SizedBox.shrink(),
                           _visited.contains(2)
-                              ? const ScaffoldMessenger(child: SubjectsTab())
+                              ? ScaffoldMessenger(
+                                  child: SubjectsTab(
+                                    refreshTick: _refreshTicks[2],
+                                    onOpenClassesTab: _openClassesTab,
+                                  ),
+                                )
                               : const SizedBox.shrink(),
                           _visited.contains(3)
-                              ? const ScaffoldMessenger(child: ManageStudentsScreen(embedded: true))
+                              ? ScaffoldMessenger(
+                                  child: ManageStudentsScreen(
+                                    embedded: true,
+                                    refreshTick: _refreshTicks[3],
+                                  ),
+                                )
                               : const SizedBox.shrink(),
                         ],
                       ),
@@ -239,7 +293,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
 // ---------------------------------------------------------------- Users tab
 class UsersTab extends StatefulWidget {
-  const UsersTab({super.key});
+  final ValueListenable<int>? refreshTick;
+  final VoidCallback? onOpenClassesTab;
+  const UsersTab({super.key, this.refreshTick, this.onOpenClassesTab});
 
   @override
   State<UsersTab> createState() => _UsersTabState();
@@ -249,6 +305,8 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   late Future<List<AppUser>> _usersFuture;
   late Future<List<PasswordResetRequestItem>> _requestsFuture;
   final Set<int> _busyRequestIds = <int>{};
+  final Set<int> _busyDeleteUserIds = <int>{};
+  final Set<int> _inFlightDeleteUserIds = <int>{};
   String _query = '';
   String _roleFilter = 'all'; // all / teacher / vp
 
@@ -261,8 +319,28 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
   @override
   void initState() {
     super.initState();
+    widget.refreshTick?.addListener(_onRefreshTick);
     _usersFuture = dataService.getUsers();
     _requestsFuture = dataService.getPasswordResetRequests();
+  }
+
+  @override
+  void didUpdateWidget(covariant UsersTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      oldWidget.refreshTick?.removeListener(_onRefreshTick);
+      widget.refreshTick?.addListener(_onRefreshTick);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshTick?.removeListener(_onRefreshTick);
+    super.dispose();
+  }
+
+  void _onRefreshTick() {
+    if (mounted) _reload();
   }
 
   Future<void> _reload() async {
@@ -369,26 +447,181 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
     }
   }
 
+  List<({int classId, String className, List<String> roles})> _blockingClasses(AppUser user) {
+    final map = <int, ({String name, List<String> roles})>{};
+    if (user.classTeacherOfClassId != null) {
+      map[user.classTeacherOfClassId!] = (
+        name: user.classTeacherOfClassName ?? 'Class #${user.classTeacherOfClassId}',
+        roles: ['Class Teacher'],
+      );
+    }
+    for (final d in user.teachingDuties) {
+      final entry = map.putIfAbsent(d.classId, () => (name: d.className, roles: <String>[]));
+      entry.roles.add(d.subjectName);
+    }
+    final list = [
+      for (final e in map.entries) (classId: e.key, className: e.value.name, roles: e.value.roles),
+    ];
+    list.sort((a, b) => a.className.compareTo(b.className));
+    return list;
+  }
+
+  Future<void> _reassignClassAndResumeDelete(AppUser user, int classId) async {
+    if (_busyDeleteUserIds.contains(user.id)) return;
+    setState(() => _busyDeleteUserIds.add(user.id));
+
+    AppUser? refreshedUser;
+    try {
+      SchoolClass? target;
+      try {
+        final overview = await dataService.getOverview();
+        target = overview.classes.where((c) => c.id == classId).firstOrNull;
+      } catch (e) {
+        if (mounted) showMessage(context, errorText(e), isError: true);
+        return;
+      }
+      if (!mounted) return;
+      if (target == null) {
+        showMessage(context, 'Class not found anymore. Refreshing list...', isError: true);
+        _reload();
+        return;
+      }
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => ClassEditorScreen(existing: target)),
+      );
+      if (saved != true || !mounted) return;
+
+      final freshFuture = dataService.getUsers();
+      setState(() {
+        _usersFuture = freshFuture;
+      });
+      final users = await freshFuture;
+      if (!mounted) return;
+      refreshedUser = users.where((u) => u.id == user.id).firstOrNull;
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyDeleteUserIds.remove(user.id));
+    }
+
+    if (refreshedUser != null && mounted) {
+      await _delete(refreshedUser);
+    }
+  }
+
   // Soft delete: the account is hidden and cannot log in, but stays in the database.
   Future<void> _delete(AppUser user) async {
-    final ok = await confirmDialog(
-      context,
-      title: 'Delete ${user.fullName}?',
-      message: '${user.fullName} (${user.loginId}) will be removed from the app and can no '
-          'longer log in. Marks they entered are kept.\n\n'
-          'A teacher who still leads a class or teaches subjects must hand them over first.',
-      confirmText: 'Delete',
-      isDanger: true,
-    );
-    if (!ok || !mounted) return;
+    if (_busyDeleteUserIds.contains(user.id)) return;
+    setState(() => _busyDeleteUserIds.add(user.id));
+
+    final blockers = _blockingClasses(user);
+    if (blockers.isNotEmpty) {
+      ({String type, int? classId})? action;
+      try {
+        action = await showDialog<({String type, int? classId})>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('Cannot delete ${user.fullName} yet'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${user.fullName} still has active duties in ${blockers.length} '
+                        '${blockers.length == 1 ? 'class' : 'classes'}:'),
+                    const SizedBox(height: 10),
+                    for (final b in blockers)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(b.className, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  Text(
+                                    b.roles.join(', '),
+                                    style: TextStyle(fontSize: 13, color: AppSemanticColors.of(context).muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.tonal(
+                              key: Key('reassignClass_${b.classId}'),
+                              onPressed: () => Navigator.pop(context, (type: 'reassign', classId: b.classId)),
+                              child: const Text('Reassign'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Reassign each duty to another teacher first. All entered marks and submitted status stay intact.',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+              if (widget.onOpenClassesTab != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(context, (type: 'classes', classId: null)),
+                  child: const Text('Go to Classes tab'),
+                ),
+            ],
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _busyDeleteUserIds.remove(user.id));
+      }
+      if (!mounted || action == null) return;
+      if (action.type == 'classes') {
+        widget.onOpenClassesTab?.call();
+      } else if (action.type == 'reassign' && action.classId != null) {
+        await _reassignClassAndResumeDelete(user, action.classId!);
+      }
+      return;
+    }
 
     try {
+      final ok = await confirmDialog(
+        context,
+        title: 'Soft delete ${user.fullName}?',
+        message: '• ${user.fullName} (${user.loginId}) will be soft deleted.\n'
+            '• Login will be disabled and they will disappear from active pickers.\n'
+            '• Historical marks they entered are retained in the database.',
+        confirmText: 'Delete',
+        isDanger: true,
+      );
+      if (!ok || !mounted) return;
+
+      setState(() => _inFlightDeleteUserIds.add(user.id));
       final message = await dataService.softDeleteUser(user.id);
       if (!mounted) return;
       showMessage(context, message);
       _reload();
     } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
+      if (mounted) {
+        showMessage(context, errorText(e), isError: true);
+        _reload();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyDeleteUserIds.remove(user.id);
+          _inFlightDeleteUserIds.remove(user.id);
+        });
+      }
     }
   }
 
@@ -399,7 +632,9 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
         u.fullName.toLowerCase().contains(q) ||
         u.loginId.toLowerCase().contains(q) ||
         u.roleLabel.toLowerCase().contains(q) ||
-        (u.classTeacherOfClassName?.toLowerCase().contains(q) ?? false);
+        (u.classTeacherOfClassName?.toLowerCase().contains(q) ?? false) ||
+        u.teachingDuties.any((d) =>
+            d.subjectName.toLowerCase().contains(q) || d.className.toLowerCase().contains(q));
   }
 
   Color _roleColor(String role) {
@@ -483,6 +718,41 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
     );
   }
 
+  Widget _dutySummaryPills(AppUser user) {
+    final semantic = AppSemanticColors.of(context);
+    final grouped = <String, List<String>>{};
+    for (final d in user.teachingDuties) {
+      grouped.putIfAbsent(d.subjectName, () => <String>[]).add(d.className);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final entry in grouped.entries)
+            Tooltip(
+              message: '${entry.key}: ${entry.value.join(', ')}',
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: semantic.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: semantic.border),
+                ),
+                child: Text(
+                  entry.value.length <= 2
+                      ? '${entry.key}: ${entry.value.join(', ')}'
+                      : '${entry.key}: ${entry.value.length} classes',
+                  style: TextStyle(fontSize: 12, color: semantic.muted),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _userCard(AppUser user, AppUser me) {
     return Card(
       child: ListTile(
@@ -500,12 +770,12 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                 // non-breaking spaces keep "Class 8 - B" together on one line
                 ? 'Class Teacher • ${user.classTeacherOfClassName?.replaceAll(' ', ' ')}'
                 : user.roleLabel),
+            if (user.teachingDuties.isNotEmpty) _dutySummaryPills(user),
             if (user.mustChangePassword)
               const Text('Must change password',
                   style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
           ],
         ),
-        isThreeLine: true,
         trailing: user.id == me.id || user.isAdmin
             ? const Text('You', style: TextStyle(color: AppColors.muted))
             : Row(
@@ -518,20 +788,49 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                     tooltip: 'Edit ${user.fullName}',
                     onPressed: () => _openForm(existing: user),
                   ),
-                  IconButton(
-                    visualDensity: _tight,
-                    padding: const EdgeInsets.all(4),
-                    icon: const Icon(Icons.lock_reset),
-                    tooltip: 'Reset password of ${user.fullName}',
-                    onPressed: () => _resetPassword(user),
-                  ),
-                  IconButton(
-                    visualDensity: _tight,
-                    padding: const EdgeInsets.all(4),
-                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                    tooltip: 'Delete ${user.fullName}',
-                    onPressed: () => _delete(user),
-                  ),
+                  if (_inFlightDeleteUserIds.contains(user.id))
+                    const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    PopupMenuButton<String>(
+                      key: Key('userMoreActions_${user.id}'),
+                      tooltip: 'More actions for ${user.fullName}',
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (value) {
+                        if (value == 'reset') {
+                          _resetPassword(user);
+                        } else if (value == 'delete') {
+                          _delete(user);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'reset',
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.lock_reset),
+                            title: Text('Reset password'),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          enabled: !_busyDeleteUserIds.contains(user.id),
+                          child: const ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.delete_outline, color: AppColors.danger),
+                            title: Text('Delete account', style: TextStyle(color: AppColors.danger)),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
       ),
@@ -575,9 +874,11 @@ class _UsersTabState extends State<UsersTab> with AutomaticKeepAliveClientMixin 
                           color: hasPending ? semantic.warning : semantic.accent,
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Password reset requests',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        const Flexible(
+                          child: Text(
+                            'Password reset requests',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ],
                     ),

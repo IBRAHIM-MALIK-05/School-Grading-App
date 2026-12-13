@@ -2,7 +2,7 @@
 // Shared single-portal login form used by StaffLoginScreen (main.dart) and
 // AdminLoginScreen (main_admin.dart). Contains NO switcher between portals.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app_portal.dart';
 import '../../services/current_service.dart';

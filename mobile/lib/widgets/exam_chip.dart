@@ -4,7 +4,7 @@
 // sends no name: then nothing is shown. A long custom name (up to 100 characters) wraps
 // onto more lines instead of being cut off, so it can always be read in full.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 

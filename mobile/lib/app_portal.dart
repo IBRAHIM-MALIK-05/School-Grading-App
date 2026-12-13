@@ -3,7 +3,7 @@
 // importing any role-specific dashboard screen, so the Staff and Admin entrypoints
 // never pull each other's code into compiled release bundles.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'models/app_user.dart';
 import 'screens/auth/change_password_screen.dart';

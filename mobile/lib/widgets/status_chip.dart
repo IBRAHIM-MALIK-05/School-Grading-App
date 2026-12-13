@@ -5,7 +5,7 @@
 // Every label has its own word AND icon, so it does not rely on colour alone,
 // and the words are short (max "Unsaved changes") so they fit on a 320 px wide phone.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/submission_state.dart';
 import 'app_theme.dart';

@@ -25,7 +25,7 @@ namespace SchoolGradingApi.Controllers
                 ClassName = DtoMapper.ClassName(a.SchoolClass!),
                 SubjectId = a.SubjectId,
                 SubjectName = a.Subject!.Name,
-                MaxMarks = a.Subject.MaxMarks,
+                MaxMarks = a.MaxMarks,
                 StudentCount = _db.Students.Count(s => s.ClassId == a.ClassId),
                 EnteredCount = CountEnteredMarks(a.ClassId, a.SubjectId),
                 SubmittedAt = a.SubmittedAt,
@@ -159,8 +159,8 @@ namespace SchoolGradingApi.Controllers
             {
                 if (!studentIds.Contains(entry.StudentId))
                     return Error(400, "Student " + entry.StudentId + " is not in " + DtoMapper.ClassName(schoolClass) + ".");
-                if (entry.Obtained != null && (entry.Obtained < 0 || entry.Obtained > subject.MaxMarks))
-                    return Error(400, "Marks must be between 0 and " + subject.MaxMarks + ".");
+                if (entry.Obtained != null && (entry.Obtained < 0 || entry.Obtained > assignment.MaxMarks))
+                    return Error(400, "Marks must be between 0 and " + assignment.MaxMarks + ".");
             }
 
             // A final submit must say which exam the teacher reviewed. An app that does not send

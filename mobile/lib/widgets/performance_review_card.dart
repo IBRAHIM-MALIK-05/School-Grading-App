@@ -12,7 +12,7 @@
 //    (onInputsChanged): the outdated review and its badge disappear and the new marks show. If that
 //    reload fails, the old review is still hidden here (the server said it is no longer valid).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_notification.dart' show formatDay;
 import '../models/report_card.dart';

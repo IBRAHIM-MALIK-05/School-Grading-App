@@ -4,7 +4,7 @@
 // in person, via a copied message, or by pasting into an email draft.
 // Security: never place the temporary password in a URL, log, or database field.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 

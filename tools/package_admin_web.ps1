@@ -65,6 +65,8 @@ if (Test-Path $packageDir) {
 New-Item -ItemType Directory -Force -Path $packageWebDir | Out-Null
 
 Copy-Item -Path (Join-Path $webBuildDir '*') -Destination $packageWebDir -Recurse -Force
+# Flutter 3.50+ emits flutter.js.map even in --release; strip source maps from the distributable package.
+Get-ChildItem -Path $packageWebDir -Recurse -File -Filter '*.map' | Remove-Item -Force
 
 # Install distinct School Grading Admin icon assets (shortcut .ico, browser favicons, PWA icons).
 $packageShortcutIco = Join-Path $packageDir 'SchoolGradingAdmin.ico'

@@ -82,7 +82,7 @@ namespace SchoolGradingApi.Controllers
                         AssignmentId = a.Id,
                         TeacherId = a.TeacherId,
                         SubjectName = a.Subject!.Name,
-                        MaxMarks = a.Subject.MaxMarks,
+                        MaxMarks = a.MaxMarks,
                         TeacherName = a.Teacher?.FullName ?? "-",
                         EnteredCount = students.Count(s => marked.Contains((s.Id, a.SubjectId))),
                         StudentCount = studentCount,
@@ -265,13 +265,23 @@ namespace SchoolGradingApi.Controllers
             }
 
             var subjectTeachers = (dto.SubjectTeachers ?? new List<SubjectTeacherDto>())
-                .Where(st => st.TeacherId != null).ToList();
+                .Where(st => st == null || st.TeacherId != null).ToList();
             var subjectProblem = CheckSubjectTeachers(subjectTeachers);
             if (subjectProblem != null) return subjectProblem;
 
+            var subjectIds = subjectTeachers.Select(st => st.SubjectId).Distinct().ToList();
+            var defaultMaxBySubject = _db.Subjects
+                .Where(s => subjectIds.Contains(s.Id))
+                .ToDictionary(s => s.Id, s => s.MaxMarks);
+
             foreach (var st in subjectTeachers)
             {
-                schoolClass.Assignments.Add(new TeachingAssignment { SubjectId = st.SubjectId, TeacherId = st.TeacherId!.Value });
+                schoolClass.Assignments.Add(new TeachingAssignment
+                {
+                    SubjectId = st.SubjectId,
+                    TeacherId = st.TeacherId!.Value,
+                    MaxMarks = st.MaxMarks ?? defaultMaxBySubject[st.SubjectId]
+                });
             }
 
             _db.Classes.Add(schoolClass);
@@ -363,10 +373,15 @@ namespace SchoolGradingApi.Controllers
             var subjectProblem = CheckSubjectTeachers(changes);
             if (subjectProblem != null) return subjectProblem;
 
+            var subjectIds = changes.Select(st => st.SubjectId).Distinct().ToList();
+            var subjectsById = _db.Subjects
+                .Where(s => subjectIds.Contains(s.Id))
+                .ToDictionary(s => s.Id, s => new { s.Name, s.MaxMarks });
+
             foreach (var change in changes)
             {
                 var existing = schoolClass.Assignments.FirstOrDefault(a => a.SubjectId == change.SubjectId);
-                var subjectName = _db.Subjects.Where(s => s.Id == change.SubjectId).Select(s => s.Name).First();
+                var subjectInfo = subjectsById[change.SubjectId];
 
                 if (change.TeacherId == null)
                 {
@@ -374,7 +389,7 @@ namespace SchoolGradingApi.Controllers
                     if (isPublished)
                         return Error(409, "Results of " + className + " are published. Unpublish first to remove a subject.");
                     if (CountEnteredMarks(schoolClass.Id, change.SubjectId) > 0)
-                        return Error(409, subjectName + " already has marks in " + className + ", so it cannot be removed.");
+                        return Error(409, subjectInfo.Name + " already has marks in " + className + ", so it cannot be removed.");
                     ClearReviewsOnce(schoolClass.Id, ref reviewsCleared);
                     _db.TeachingAssignments.Remove(existing);
                 }
@@ -385,12 +400,33 @@ namespace SchoolGradingApi.Controllers
                     ClearReviewsOnce(schoolClass.Id, ref reviewsCleared);
                     _db.TeachingAssignments.Add(new TeachingAssignment
                     {
-                        ClassId = schoolClass.Id, SubjectId = change.SubjectId, TeacherId = change.TeacherId.Value
+                        ClassId = schoolClass.Id,
+                        SubjectId = change.SubjectId,
+                        TeacherId = change.TeacherId.Value,
+                        MaxMarks = change.MaxMarks ?? subjectInfo.MaxMarks
                     });
                 }
                 else
                 {
                     existing.TeacherId = change.TeacherId.Value;   // marks + submitted status are kept
+                    if (change.MaxMarks != null && change.MaxMarks.Value != existing.MaxMarks)
+                    {
+                        if (isPublished)
+                            return Error(409, "Results of " + className + " are published. Unpublish first to change maximum marks.");
+                        if (existing.SubmittedAt != null)
+                            return Error(409, subjectInfo.Name + " marks in " + className + " are already submitted. Reopen marks before changing maximum marks.");
+
+                        var highest = _db.Marks
+                            .Where(m => m.SubjectId == existing.SubjectId && m.Student!.ClassId == schoolClass.Id)
+                            .Select(m => (int?)m.Obtained)
+                            .Max();
+                        if (highest != null && change.MaxMarks.Value < highest)
+                            return Error(409, "A student in " + className + " already has " + highest + " marks in " + subjectInfo.Name +
+                                              ", so the maximum cannot be lower than " + highest + ".");
+
+                        ClearReviewsOnce(schoolClass.Id, ref reviewsCleared);
+                        existing.MaxMarks = change.MaxMarks.Value;
+                    }
                 }
             }
             return null;
@@ -544,11 +580,16 @@ namespace SchoolGradingApi.Controllers
             return null;
         }
 
-        // Every subject must exist (once), every teacher must be a teacher account
+        // Every subject must exist (once), every teacher must be a teacher account, and any override maxMarks must be 1..1000
         private IActionResult? CheckSubjectTeachers(List<SubjectTeacherDto> subjectTeachers)
         {
+            if (subjectTeachers.Any(st => st == null || st.SubjectId <= 0))
+                return Error(400, "Each subject assignment must specify a valid subject.");
             if (subjectTeachers.Select(st => st.SubjectId).Distinct().Count() != subjectTeachers.Count)
                 return Error(400, "Each subject can be listed only once.");
+            if (subjectTeachers.Any(st => st.TeacherId != null && st.MaxMarks != null &&
+                                          (st.MaxMarks < 1 || st.MaxMarks > SaveSubjectDto.HighestMaxMarks)))
+                return Error(400, "Maximum marks must be between 1 and " + SaveSubjectDto.HighestMaxMarks + ".");
 
             var subjectIds = subjectTeachers.Select(st => st.SubjectId).ToList();
             if (_db.Subjects.Count(s => subjectIds.Contains(s.Id)) != subjectIds.Count)

@@ -2,7 +2,7 @@
 // Principal / VP: school-wide overview with real counts
 // and the status of every class.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/school_class.dart';
 import '../../services/current_service.dart';

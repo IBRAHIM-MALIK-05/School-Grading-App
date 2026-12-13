@@ -1,7 +1,7 @@
 // lib/widgets/privacy_policy_dialog.dart
 // In-app Privacy Policy summary and link for Staff users (login screen & drawer).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 

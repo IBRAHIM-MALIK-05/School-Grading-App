@@ -2,7 +2,7 @@
 // Dedicated Admin Dashboard entrypoint (school PC).
 // Built without Teacher or Vice Principal dashboards.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_portal.dart';
 import 'models/app_user.dart';

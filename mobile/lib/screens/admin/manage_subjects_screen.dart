@@ -5,7 +5,8 @@
 //  - "Edit": rename or change the maximum marks
 //  - "Delete": only for a subject that is not taught in any class (otherwise 409)
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/school_class.dart';
 import '../../services/current_service.dart';
@@ -14,7 +15,9 @@ import '../../widgets/async_views.dart';
 import '../../widgets/search_picker.dart';
 
 class SubjectsTab extends StatefulWidget {
-  const SubjectsTab({super.key});
+  final ValueListenable<int>? refreshTick;
+  final VoidCallback? onOpenClassesTab;
+  const SubjectsTab({super.key, this.refreshTick, this.onOpenClassesTab});
 
   @override
   State<SubjectsTab> createState() => _SubjectsTabState();
@@ -22,6 +25,8 @@ class SubjectsTab extends StatefulWidget {
 
 class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClientMixin {
   late Future<List<SubjectInfo>> _future;
+  final Set<int> _busyDeleteSubjectIds = <int>{};
+  final Set<int> _inFlightDeleteSubjectIds = <int>{};
   String _query = '';
 
   @override
@@ -30,14 +35,36 @@ class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClient
   @override
   void initState() {
     super.initState();
+    widget.refreshTick?.addListener(_onRefreshTick);
     _future = dataService.getSubjects();
+  }
+
+  @override
+  void didUpdateWidget(covariant SubjectsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      oldWidget.refreshTick?.removeListener(_onRefreshTick);
+      widget.refreshTick?.addListener(_onRefreshTick);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshTick?.removeListener(_onRefreshTick);
+    super.dispose();
+  }
+
+  void _onRefreshTick() {
+    if (mounted) _reload();
   }
 
   Future<void> _reload() async {
     setState(() {
       _future = dataService.getSubjects();
     });
-    await _future;
+    try {
+      await _future;
+    } catch (_) {}
   }
 
   Future<void> _openDialog({SubjectInfo? existing}) async {
@@ -51,21 +78,37 @@ class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClient
   }
 
   Future<void> _delete(SubjectInfo s) async {
-    final ok = await confirmDialog(
-      context,
-      title: 'Delete ${s.name}?',
-      message: '${s.name} is not taught in any class, so it can be deleted.',
-      confirmText: 'Delete',
-      isDanger: true,
-    );
-    if (!ok) return;
+    if (!s.canDelete || _busyDeleteSubjectIds.contains(s.id)) return;
+    setState(() => _busyDeleteSubjectIds.add(s.id));
+
     try {
+      final ok = await confirmDialog(
+        context,
+        title: 'Permanently delete ${s.name}?',
+        message: '• ${s.name} will be permanently deleted (cannot be undone).\n'
+            '• Allowed only because it is unused in all classes and has no marks.',
+        confirmText: 'Delete',
+        isDanger: true,
+      );
+      if (!ok || !mounted) return;
+
+      setState(() => _inFlightDeleteSubjectIds.add(s.id));
       final message = await dataService.deleteSubject(s.id);
       if (!mounted) return;
       showMessage(context, message);
       _reload();
     } catch (e) {
-      if (mounted) showMessage(context, errorText(e), isError: true);
+      if (mounted) {
+        showMessage(context, errorText(e), isError: true);
+        _reload();
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyDeleteSubjectIds.remove(s.id);
+          _inFlightDeleteSubjectIds.remove(s.id);
+        });
+      }
     }
   }
 
@@ -119,32 +162,88 @@ class _SubjectsTabState extends State<SubjectsTab> with AutomaticKeepAliveClient
   }
 
   Widget _subjectCard(SubjectInfo s) {
+    final semantic = AppSemanticColors.of(context);
+    final status = s.classCount > 0
+        ? (s.classCount == 1 ? 'Taught in 1 active class' : 'Taught in ${s.classCount} active classes')
+        : (s.deleteBlocker != null ? 'Protected (history retained)' : 'Unused');
+    final blockerText = s.canDelete
+        ? null
+        : (s.deleteBlocker ??
+            '${s.name} is taught in ${s.classCount} class(es). Remove it from those classes first.');
+
     return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-          foregroundColor: AppColors.primary,
-          child: const Icon(Icons.menu_book_outlined, size: 20),
-        ),
-        title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text('Out of ${s.maxMarks}  •  '
-            '${s.classCount == 0 ? 'Not assigned to a class' : s.classCount == 1 ? 'Taught in 1 class' : 'Taught in ${s.classCount} classes'}'),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit ${s.name}',
-              onPressed: () => _openDialog(existing: s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+              foregroundColor: AppColors.primary,
+              child: const Icon(Icons.menu_book_outlined, size: 20),
             ),
-            if (s.classCount == 0) // only unused subjects can be deleted
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
-                tooltip: 'Delete ${s.name}',
-                onPressed: () => _delete(s),
+            title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text('Default max: ${s.maxMarks}  •  $status'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: 'Edit ${s.name}',
+                  onPressed: () => _openDialog(existing: s),
+                ),
+                if (s.canDelete)
+                  IconButton(
+                    icon: _inFlightDeleteSubjectIds.contains(s.id)
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.delete_outline, color: AppColors.danger),
+                    tooltip: 'Delete ${s.name}',
+                    onPressed: _busyDeleteSubjectIds.contains(s.id) ? null : () => _delete(s),
+                  ),
+              ],
+            ),
+          ),
+          if (blockerText != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(Icons.lock_outline, size: 15, color: semantic.muted),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          blockerText,
+                          style: TextStyle(fontSize: 12, color: semantic.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (s.classCount > 0 && widget.onOpenClassesTab != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: widget.onOpenClassesTab,
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: const Text('Open Classes tab'),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -217,7 +316,7 @@ class _SubjectDialogState extends State<_SubjectDialog> {
             TextFormField(
               controller: _maxController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Maximum marks', hintText: '100'),
+              decoration: const InputDecoration(labelText: 'Default maximum marks', hintText: '100'),
               validator: (v) {
                 final n = int.tryParse(v?.trim() ?? '');
                 if (n == null || n < 1 || n > 1000) return 'A number from 1 to 1000';

@@ -73,7 +73,7 @@ namespace SchoolGradingApi.helpers
                 {
                     SubjectId = a.SubjectId,
                     Name = a.Subject!.Name,
-                    MaxMarks = a.Subject.MaxMarks,
+                    MaxMarks = a.MaxMarks,
                     IsSubmitted = a.SubmittedAt != null
                 })
                 .ToList();

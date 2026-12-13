@@ -17,9 +17,49 @@ namespace SchoolGradingApi.Controllers
             _ai = ai;
         }
 
+        // 10b) PUT /api/students/{id}  -> edit an existing student's name and roll number in place
+        //      Only the Class Teacher of the student's class, or the Admin.
+        //      Preserves Student.Id, marks, removal history, and subject relationships.
+        [HttpPut("{id}")]
+        public IActionResult Edit(int id, AddStudentDto dto)
+        {
+            var me = GetCurrentUser();
+            if (me == null) return NotLoggedIn();
+            if (me.MustChangePassword) return MustChangePasswordFirst();
+
+            var student = _db.Students.Include(s => s.SchoolClass).FirstOrDefault(s => s.Id == id);
+            if (student == null) return Error(404, "Student not found.");
+
+            var schoolClass = student.SchoolClass!;
+            if (!CanManageStudents(me, schoolClass)) return OnlyClassTeacherOrAdmin(schoolClass);
+
+            var fullName = (dto.FullName ?? "").Trim();
+            var rollNo = (dto.RollNo ?? "").Trim();
+            if (fullName == "" || rollNo == "") return Error(400, "Name and roll number are required.");
+            if (fullName.Length > AddStudentDto.MaxNameLength)
+                return Error(400, "Name can be at most " + AddStudentDto.MaxNameLength + " characters.");
+            if (rollNo.Length > AddStudentDto.MaxRollNoLength)
+                return Error(400, "Roll number can be at most " + AddStudentDto.MaxRollNoLength + " characters.");
+            if (int.TryParse(rollNo, out int number))
+            {
+                if (number < 0) return Error(400, "Roll number cannot be negative.");
+                rollNo = number.ToString("00");   // 7 -> "07"
+            }
+
+            if (schoolClass.ResultsPublishedAt != null)
+                return Error(409, "Results of " + DtoMapper.ClassName(schoolClass) + " are published. Unpublish first.");
+            if (_db.Students.Any(s => s.ClassId == student.ClassId && s.RollNo == rollNo && s.Id != student.Id))
+                return Error(409, "Roll number " + rollNo + " already exists in " + DtoMapper.ClassName(schoolClass) + ".");
+
+            student.FullName = fullName;
+            student.RollNo = rollNo;
+            if (!TrySaveChanges()) return SavedAtTheSameTime();
+
+            return Ok(DtoMapper.ToStudentDto(student));
+        }
+
         // 11) DELETE /api/students/{id}  -> delete a student (and ALL their marks)
         //     Only the Class Teacher of the student's class, or the Admin.
-        //     (There is deliberately NO "edit student" endpoint: a wrong entry is deleted and added again.)
         [HttpDelete("{id}")]
         public IActionResult Delete(int id)
         {
@@ -87,7 +127,7 @@ namespace SchoolGradingApi.Controllers
                 .Select(a => new ReportLineDto
                 {
                     SubjectName = a.Subject!.Name,
-                    MaxMarks = a.Subject.MaxMarks,
+                    MaxMarks = a.MaxMarks,
                     Obtained = student.Marks.FirstOrDefault(m => m.SubjectId == a.SubjectId)?.Obtained,
                     IsSubmitted = a.SubmittedAt != null
                 })

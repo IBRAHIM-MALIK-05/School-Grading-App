@@ -7,7 +7,7 @@
 //  - Direct navigation, forced password change, ordinary password change, and
 //    logout always return to the same entrypoint's own login screen
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/main.dart';
 import 'package:school_grading_app/main_admin.dart';
@@ -21,6 +21,8 @@ import 'package:school_grading_app/models/school_class.dart';
 import 'package:school_grading_app/models/student.dart';
 import 'package:school_grading_app/screens/admin/class_editor_screen.dart';
 import 'package:school_grading_app/screens/admin/create_account_screen.dart';
+import 'package:school_grading_app/screens/auth/portal_login_form.dart';
+import 'package:school_grading_app/widgets/app_theme.dart';
 import 'package:school_grading_app/services/app_exception.dart';
 import 'package:school_grading_app/services/current_service.dart';
 import 'package:school_grading_app/services/data_service.dart';
@@ -76,6 +78,7 @@ class _FakePortalService implements DataService {
   bool bypassServerPortalCheck = false;
   String? lastPortalSent;
   int logoutCount = 0;
+  EditUserRequest? lastUserEdit;
 
   @override
   AppUser? get currentUser => _user;
@@ -157,7 +160,14 @@ class _FakePortalService implements DataService {
   @override
   Future<List<SubjectInfo>> getSubjects() async => const [
         SubjectInfo(id: 2, name: 'Mathematics', maxMarks: 100, classCount: 1),
+        SubjectInfo(id: 3, name: 'Physics', maxMarks: 60, classCount: 0),
       ];
+
+  @override
+  Future<AppUser> updateUser(int userId, EditUserRequest request) async {
+    lastUserEdit = request;
+    return _teacherUser;
+  }
 
   @override
   Future<ClassStudents> getClassStudents(int classId) async => const ClassStudents(
@@ -405,6 +415,21 @@ void main() {
   });
 
   group('Admin Dashboard (main_admin.dart)', () {
+    testWidgets('uses neutral primary navy branding without red danger accent', (t) async {
+      await setSize(t, 1366, 768);
+      await t.pumpWidget(const AdminApp());
+      await t.pumpAndSettle();
+
+      final form = t.widget<PortalLoginForm>(find.byType(PortalLoginForm));
+      expect(form.accentColor, AppColors.primary);
+      expect(form.accentColor, isNot(AppColors.danger));
+
+      final button = t.widget<ElevatedButton>(find.byKey(const Key('loginSubmitButton')));
+      final bg = button.style?.backgroundColor?.resolve({});
+      expect(bg, AppColors.primary);
+      expect(bg, isNot(AppColors.danger));
+    });
+
     for (final size in const [Size(1024, 768), Size(1366, 768), Size(390, 844)]) {
       testWidgets('renders Admin login cleanly at ${size.width.toInt()}x${size.height.toInt()}', (t) async {
         await setSize(t, size.width, size.height);
@@ -584,9 +609,70 @@ void main() {
       expect(find.byType(ClassEditorScreen), findsNothing);
     });
 
+    testWidgets(
+      'Admin can add a teaching subject to an account without a contact email',
+      (t) async {
+        await setSize(t, 1024, 768);
+        await t.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: FilledButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CreateAccountScreen(existing: _teacherUser),
+                    ),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('Open'));
+        await t.pumpAndSettle();
+
+        expect(find.text('Optional'), findsOneWidget);
+        await t.tap(find.text('Search and pick a subject'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Physics'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Cancel'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Save changes'));
+        await t.pumpAndSettle();
+        expect(fake.lastUserEdit, isNull);
+        expect(
+          find.text('Select at least one class for Physics before saving.'),
+          findsNWidgets(2),
+        );
+        await t.ensureVisible(
+          find.textContaining('2. Pick classes for Physics'),
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.textContaining('2. Pick classes for Physics'));
+        await t.pumpAndSettle();
+        await t.tap(find.widgetWithText(CheckboxListTile, 'Class 9 - A'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Done (1 selected)'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Save changes'));
+        await t.pumpAndSettle();
+
+        expect(fake.lastUserEdit?.contactEmail, isEmpty);
+        expect(
+          fake.lastUserEdit?.assignments,
+          contains(const SubjectClassPair(3, 3)),
+        );
+        expect(find.byType(CreateAccountScreen), findsNothing);
+      },
+    );
+
     testWidgets('Create account remains tappable when Users tab shows an error SnackBar', (t) async {
       await setSize(t, 1024, 768);
-      fake.deleteErrorMessage = 'Teacher Maryam is the Class Teacher of Class 9 - A.';
+      fake.deleteErrorMessage = 'Server refused delete for test.';
       await t.pumpWidget(const AdminApp());
       await t.pumpAndSettle();
 
@@ -594,12 +680,14 @@ void main() {
       await t.tap(find.byKey(const Key('loginSubmitButton')));
       await t.pumpAndSettle();
 
-      await t.tap(find.byTooltip('Delete Teacher Maryam'));
+      await t.tap(find.byTooltip('More actions for Vice Principal'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete account'));
       await t.pumpAndSettle();
       await t.tap(find.text('Delete'));
       await t.pumpAndSettle();
 
-      expect(find.text('Teacher Maryam is the Class Teacher of Class 9 - A.'), findsOneWidget);
+      expect(find.text('Server refused delete for test.'), findsOneWidget);
       await t.tap(find.text('Create account'));
       await t.pumpAndSettle();
       expect(find.byType(CreateAccountScreen), findsOneWidget);

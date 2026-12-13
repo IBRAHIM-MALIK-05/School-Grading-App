@@ -20,5 +20,8 @@ namespace SchoolGradingApi.entities
 
         // null = not submitted yet. Set when the teacher presses "Submit".
         public DateTime? SubmittedAt { get; set; }
+
+        // Class-specific effective maximum marks for this subject in this class.
+        public int MaxMarks { get; set; }
     }
 }

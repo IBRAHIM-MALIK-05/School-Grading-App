@@ -1,7 +1,7 @@
 // lib/services/theme_controller.dart
 // Persists the Staff app's Light / Dark / System theme preference.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeController extends ValueNotifier<ThemeMode> {

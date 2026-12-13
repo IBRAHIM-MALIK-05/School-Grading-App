@@ -10,7 +10,7 @@
 // test) or is cut off, and View Results, Edit and Delete can each still be tapped and do their job.
 // Run:  flutter test test/admin_results_test.dart
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/models/app_user.dart';

@@ -5,7 +5,7 @@
 //                       is pending). Without a Result Date it still shows the active exam.
 // Both redraw by themselves whenever notificationCenter gets new data (every 30 seconds).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/app_notification.dart';
 import '../screens/teacher/notifications_screen.dart';

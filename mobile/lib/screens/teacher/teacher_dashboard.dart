@@ -4,7 +4,7 @@
 // Also the Notification Bell (checked every 30 s) and the Result Date banner.
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart';
 import '../../models/assignment.dart';

@@ -2,7 +2,7 @@
 // Small reusable widgets for the 3 states of loading data:
 // loading (spinner), error (message + Retry), and empty.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../services/app_exception.dart';
 import 'app_theme.dart';

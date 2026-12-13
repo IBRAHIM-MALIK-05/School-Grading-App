@@ -4,7 +4,7 @@
 //  - "Confirm & Final Submit"  -> returns true  (the marks screen then submits)
 // "Confirm" is disabled while any student has no marks.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/assignment.dart';
 import '../../widgets/app_theme.dart';

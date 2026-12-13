@@ -115,6 +115,8 @@ namespace SchoolGradingApi.Controllers
         // and a subject is not ADDED to a class whose results are already published.
         protected IActionResult? CheckSubjectClassPairs(List<SubjectClassDto> pairs)
         {
+            if (pairs.Any(p => p == null || p.SubjectId <= 0 || p.ClassId <= 0))
+                return Error(400, "Each teaching assignment must include a valid subject and class.");
             if (pairs.Select(p => (p.SubjectId, p.ClassId)).Distinct().Count() != pairs.Count)
                 return Error(400, "The same subject + class was picked twice.");
 
@@ -153,6 +155,11 @@ namespace SchoolGradingApi.Controllers
         //  - nobody teaches it there yet      -> the subject is added to that class
         protected void GiveSubjectClasses(int teacherId, List<SubjectClassDto> pairs)
         {
+            var neededSubjectIds = pairs.Select(p => p.SubjectId).Distinct().ToList();
+            var defaultMaxBySubject = _db.Subjects
+                .Where(s => neededSubjectIds.Contains(s.Id))
+                .ToDictionary(s => s.Id, s => s.MaxMarks);
+
             foreach (var p in pairs)
             {
                 var existing = _db.TeachingAssignments.FirstOrDefault(a => a.ClassId == p.ClassId && a.SubjectId == p.SubjectId);
@@ -164,7 +171,10 @@ namespace SchoolGradingApi.Controllers
                 {
                     _db.TeachingAssignments.Add(new TeachingAssignment
                     {
-                        ClassId = p.ClassId, SubjectId = p.SubjectId, TeacherId = teacherId
+                        ClassId = p.ClassId,
+                        SubjectId = p.SubjectId,
+                        TeacherId = teacherId,
+                        MaxMarks = defaultMaxBySubject[p.SubjectId]
                     });
                 }
             }
@@ -177,7 +187,8 @@ namespace SchoolGradingApi.Controllers
                 return Error(400, "Full name is required.");
             if (fullName.Length > 100)
                 return Error(400, "Full name can be at most 100 characters.");
-            if (email.Length > 150 || !System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            if (email.Length > 150 || (email.Length > 0 &&
+                !System.Text.RegularExpressions.Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$")))
                 return Error(400, "Please enter a valid email address.");
             return null;
         }

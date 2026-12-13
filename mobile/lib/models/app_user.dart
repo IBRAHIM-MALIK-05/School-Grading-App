@@ -1,6 +1,28 @@
 // lib/models/app_user.dart
 // A person who can log in: Admin, Teacher or Principal/VP.
 
+// One active teaching duty (subject in a class) returned for teachers in GET /api/users.
+class TeacherDuty {
+  final int classId;
+  final String className;
+  final int subjectId;
+  final String subjectName;
+
+  const TeacherDuty({
+    required this.classId,
+    required this.className,
+    required this.subjectId,
+    required this.subjectName,
+  });
+
+  factory TeacherDuty.fromJson(Map<String, dynamic> json) => TeacherDuty(
+        classId: json['classId'],
+        className: json['className'],
+        subjectId: json['subjectId'],
+        subjectName: json['subjectName'],
+      );
+}
+
 class AppUser {
   final int id;
   final String fullName;
@@ -13,6 +35,9 @@ class AppUser {
   final int? classTeacherOfClassId;
   final String? classTeacherOfClassName;
 
+  // Active subject + class duties (populated in Admin GET /api/users)
+  final List<TeacherDuty> teachingDuties;
+
   const AppUser({
     required this.id,
     required this.fullName,
@@ -22,6 +47,7 @@ class AppUser {
     this.mustChangePassword = false,
     this.classTeacherOfClassId,
     this.classTeacherOfClassName,
+    this.teachingDuties = const [],
   });
 
   // Builds a user from the API's JSON (UserDto)
@@ -34,6 +60,10 @@ class AppUser {
         mustChangePassword: json['mustChangePassword'] ?? false,
         classTeacherOfClassId: json['classTeacherOfClassId'],
         classTeacherOfClassName: json['classTeacherOfClassName'],
+        teachingDuties: (json['teachingDuties'] as List?)
+                ?.map((e) => TeacherDuty.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
       );
 
   bool get isAdmin => role == 'admin';

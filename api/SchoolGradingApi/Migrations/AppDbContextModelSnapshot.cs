@@ -1218,6 +1218,9 @@ namespace SchoolGradingApi.Migrations
                     b.Property<int>("ClassId")
                         .HasColumnType("int");
 
+                    b.Property<int>("MaxMarks")
+                        .HasColumnType("int");
+
                     b.Property<int>("SubjectId")
                         .HasColumnType("int");
 
@@ -1243,6 +1246,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 1,
                             ClassId = 1,
+                            MaxMarks = 100,
                             SubjectId = 1,
                             TeacherId = 4
                         },
@@ -1250,6 +1254,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 2,
                             ClassId = 1,
+                            MaxMarks = 100,
                             SubjectId = 2,
                             TeacherId = 5
                         },
@@ -1257,6 +1262,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 3,
                             ClassId = 1,
+                            MaxMarks = 60,
                             SubjectId = 3,
                             TeacherId = 6
                         },
@@ -1264,6 +1270,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 4,
                             ClassId = 1,
+                            MaxMarks = 60,
                             SubjectId = 4,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 3
@@ -1272,6 +1279,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 5,
                             ClassId = 1,
+                            MaxMarks = 60,
                             SubjectId = 5,
                             TeacherId = 3
                         },
@@ -1279,6 +1287,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 6,
                             ClassId = 2,
+                            MaxMarks = 100,
                             SubjectId = 1,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 4
@@ -1287,6 +1296,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 7,
                             ClassId = 2,
+                            MaxMarks = 100,
                             SubjectId = 2,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 5
@@ -1295,6 +1305,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 8,
                             ClassId = 2,
+                            MaxMarks = 60,
                             SubjectId = 3,
                             TeacherId = 6
                         },
@@ -1302,6 +1313,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 9,
                             ClassId = 2,
+                            MaxMarks = 60,
                             SubjectId = 4,
                             TeacherId = 3
                         },
@@ -1309,6 +1321,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 10,
                             ClassId = 2,
+                            MaxMarks = 60,
                             SubjectId = 5,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 3
@@ -1317,6 +1330,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 11,
                             ClassId = 3,
+                            MaxMarks = 100,
                             SubjectId = 1,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 4
@@ -1325,6 +1339,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 12,
                             ClassId = 3,
+                            MaxMarks = 100,
                             SubjectId = 2,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 5
@@ -1333,6 +1348,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 13,
                             ClassId = 3,
+                            MaxMarks = 60,
                             SubjectId = 3,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 6
@@ -1341,6 +1357,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 14,
                             ClassId = 3,
+                            MaxMarks = 60,
                             SubjectId = 4,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 3
@@ -1349,6 +1366,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 15,
                             ClassId = 3,
+                            MaxMarks = 60,
                             SubjectId = 5,
                             SubmittedAt = new DateTime(2026, 11, 20, 10, 30, 0, 0, DateTimeKind.Unspecified),
                             TeacherId = 3
@@ -1357,6 +1375,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 16,
                             ClassId = 4,
+                            MaxMarks = 100,
                             SubjectId = 1,
                             TeacherId = 4
                         },
@@ -1364,6 +1383,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 17,
                             ClassId = 4,
+                            MaxMarks = 100,
                             SubjectId = 2,
                             TeacherId = 5
                         },
@@ -1371,6 +1391,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 18,
                             ClassId = 4,
+                            MaxMarks = 60,
                             SubjectId = 3,
                             TeacherId = 6
                         },
@@ -1378,6 +1399,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 19,
                             ClassId = 4,
+                            MaxMarks = 60,
                             SubjectId = 4,
                             TeacherId = 3
                         },
@@ -1385,6 +1407,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 20,
                             ClassId = 4,
+                            MaxMarks = 60,
                             SubjectId = 5,
                             TeacherId = 3
                         },
@@ -1392,6 +1415,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 21,
                             ClassId = 5,
+                            MaxMarks = 100,
                             SubjectId = 1,
                             TeacherId = 4
                         },
@@ -1399,6 +1423,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 22,
                             ClassId = 5,
+                            MaxMarks = 100,
                             SubjectId = 2,
                             TeacherId = 5
                         },
@@ -1406,6 +1431,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 23,
                             ClassId = 5,
+                            MaxMarks = 60,
                             SubjectId = 3,
                             TeacherId = 6
                         },
@@ -1413,6 +1439,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 24,
                             ClassId = 5,
+                            MaxMarks = 60,
                             SubjectId = 4,
                             TeacherId = 3
                         },
@@ -1420,6 +1447,7 @@ namespace SchoolGradingApi.Migrations
                         {
                             Id = 25,
                             ClassId = 5,
+                            MaxMarks = 60,
                             SubjectId = 5,
                             TeacherId = 3
                         });

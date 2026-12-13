@@ -5,7 +5,7 @@
 //   VP      : School Overview
 // Everyone : Change Password, Logout
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_portal.dart';
 import '../screens/auth/change_password_screen.dart';

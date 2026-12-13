@@ -225,6 +225,13 @@ class ApiDataService implements DataService {
   }
 
   @override
+  Future<Student> updateStudent(int studentId, String fullName, String rollNo) async {
+    final data = await _request('PUT', '/students/$studentId',
+        body: {'fullName': fullName, 'rollNo': rollNo});
+    return Student.fromJson(data);
+  }
+
+  @override
   Future<List<SubjectInfo>> getSubjects() async {
     final data = await _request('GET', '/subjects');
     return listFromJson(data, SubjectInfo.fromJson);

@@ -203,6 +203,10 @@ namespace SchoolGradingApi.database
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<TeachingAssignment>()
+                .Property(e => e.MaxMarks)
+                .IsRequired();
+
+            modelBuilder.Entity<TeachingAssignment>()
                 .HasIndex(e => new { e.ClassId, e.SubjectId })
                 .IsUnique();                      // one teacher per subject per class
 

@@ -8,7 +8,7 @@
 // Returns true when something was saved, so the list can reload.
 
 import 'package:flutter/foundation.dart' show mapEquals;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_user.dart';
 import '../../models/school_class.dart';
@@ -39,11 +39,14 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
   int? _classTeacherId;
   // The subjects taught in this class -> their teacher (null = not picked yet)
   final Map<int, int?> _subjectTeacher = {};
+  final Map<int, int> _subjectMaxMarks = {};
+  final Map<int, TextEditingController> _maxMarksControllers = {};
 
   late final String _initialGrade = widget.existing?.gradeName ?? '';
   late final String _initialSection = widget.existing?.section ?? '';
   int? _initialClassTeacherId;
   final Map<int, int?> _initialSubjectTeacher = {};
+  final Map<int, int> _initialSubjectMaxMarks = {};
   bool _wasDirty = false;
 
   bool get _isNew => widget.existing == null;
@@ -52,7 +55,8 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
       _gradeController.text != _initialGrade ||
       _sectionController.text != _initialSection ||
       _classTeacherId != _initialClassTeacherId ||
-      !mapEquals(_subjectTeacher, _initialSubjectTeacher);
+      !mapEquals(_subjectTeacher, _initialSubjectTeacher) ||
+      !mapEquals(_subjectMaxMarks, _initialSubjectMaxMarks);
 
   void _onTextChanged() {
     final dirty = _hasUnsavedChanges;
@@ -69,10 +73,12 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
       _classTeacherId = c.classTeacherId;
       for (final s in c.subjects) {
         _subjectTeacher[s.subjectId] = s.teacherId;
+        _subjectMaxMarks[s.subjectId] = s.maxMarks;
       }
     }
     _initialClassTeacherId = _classTeacherId;
     _initialSubjectTeacher.addAll(_subjectTeacher);
+    _initialSubjectMaxMarks.addAll(_subjectMaxMarks);
     _gradeController.addListener(_onTextChanged);
     _sectionController.addListener(_onTextChanged);
     _load();
@@ -84,7 +90,17 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
     _sectionController.removeListener(_onTextChanged);
     _gradeController.dispose();
     _sectionController.dispose();
+    for (final c in _maxMarksControllers.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  TextEditingController _maxMarksControllerFor(int subjectId, int initialValue) {
+    return _maxMarksControllers.putIfAbsent(
+      subjectId,
+      () => TextEditingController(text: '$initialValue'),
+    );
   }
 
   Future<void> _load() async {
@@ -146,6 +162,10 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
     setState(() {
       for (final id in picked) {
         _subjectTeacher[id] = null; // teacher picked next
+        final defaultMax = _subject(id)!.maxMarks;
+        _subjectMaxMarks[id] = defaultMax;
+        _maxMarksControllers.remove(id)?.dispose();
+        _maxMarksControllers[id] = TextEditingController(text: '$defaultMax');
       }
     });
   }
@@ -187,6 +207,10 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
       subjectTeachers: _isNew
           ? Map.of(_subjectTeacher)
           : {for (final s in _subjects!) s.id: _subjectTeacher[s.id]},
+      subjectMaxMarks: {
+        for (final entry in _subjectMaxMarks.entries)
+          if (_subjectTeacher.containsKey(entry.key)) entry.key: entry.value,
+      },
     );
 
     setState(() => _isSaving = true);
@@ -362,9 +386,11 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
     );
   }
 
-  // One subject: name, its teacher (searchable picker) and a remove button
+  // One subject: name, class-specific max marks, its teacher (searchable picker) and a remove button
   Widget _subjectRow(SubjectInfo s) {
     final teacher = _teacher(_subjectTeacher[s.id]);
+    final effectiveMax = _subjectMaxMarks[s.id] ?? s.maxMarks;
+    final maxController = _maxMarksControllerFor(s.id, effectiveMax);
     final semantic = AppSemanticColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -380,25 +406,59 @@ class _ClassEditorScreenState extends State<ClassEditorScreen> {
           Row(
             children: [
               Expanded(
-                child: Text('${s.name}  (out of ${s.maxMarks})',
+                child: Text('${s.name}  (out of $effectiveMax)',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
               IconButton(
                 icon: const Icon(Icons.close),
                 tooltip: 'Remove ${s.name}',
-                onPressed: () => setState(() => _subjectTeacher.remove(s.id)),
+                onPressed: () => setState(() {
+                  _subjectTeacher.remove(s.id);
+                  _subjectMaxMarks.remove(s.id);
+                  _maxMarksControllers.remove(s.id)?.dispose();
+                }),
               ),
             ],
           ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: PickerField(
-              label: 'Teacher for ${s.name}',
-              valueText: teacher?.fullName ?? 'Pick a teacher',
-              isEmpty: teacher == null,
-              icon: Icons.person_outline,
-              errorText: _triedToSave && teacher == null ? 'Please pick a teacher' : null,
-              onTap: () => _pickSubjectTeacher(s.id),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PickerField(
+                  label: 'Teacher for ${s.name}',
+                  valueText: teacher?.fullName ?? 'Pick a teacher',
+                  isEmpty: teacher == null,
+                  icon: Icons.person_outline,
+                  errorText: _triedToSave && teacher == null ? 'Please pick a teacher' : null,
+                  onTap: () => _pickSubjectTeacher(s.id),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  key: Key('classSubjectMaxMarks_${s.id}'),
+                  controller: maxController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Max marks for ${s.name}',
+                    helperText: 'Catalog default: ${s.maxMarks}',
+                    prefixIcon: const Icon(Icons.score_outlined),
+                  ),
+                  validator: (v) {
+                    final n = int.tryParse(v?.trim() ?? '');
+                    if (n == null || n < 1 || n > 1000) return 'Enter a number from 1 to 1000';
+                    return null;
+                  },
+                  onChanged: (v) {
+                    final n = int.tryParse(v.trim());
+                    if (n != null && n >= 1 && n <= 1000 && _subjectMaxMarks[s.id] != n) {
+                      setState(() {
+                        _subjectMaxMarks[s.id] = n;
+                        _wasDirty = _hasUnsavedChanges;
+                      });
+                    }
+                  },
+                ),
+              ],
             ),
           ),
         ],

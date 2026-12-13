@@ -11,7 +11,7 @@
 // opens a calendar; "Clear" removes the date. Teachers get automatic reminders 7 days
 // before, daily from 6 to 3 days, and URGENT from 2 days.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart';
 import '../../services/app_exception.dart';

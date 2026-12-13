@@ -81,6 +81,9 @@ namespace SchoolGradingApi.Dtos
     {
         public int SubjectId { get; set; }
         public int? TeacherId { get; set; }
+        // Optional class-specific maximum marks (1..1000).
+        // New assignment with null = Subject.MaxMarks default; existing assignment with null = keep current value.
+        public int? MaxMarks { get; set; }
     }
 
     // POST /api/classes  (Admin creates a class)
@@ -110,7 +113,9 @@ namespace SchoolGradingApi.Dtos
         public int Id { get; set; }
         public string Name { get; set; } = "";
         public int MaxMarks { get; set; }
-        public int ClassCount { get; set; }   // in how many classes it is taught
+        public int ClassCount { get; set; }   // in how many active classes it is taught
+        // Null when the subject can be deleted; otherwise the exact reason DELETE /api/subjects/{id} refuses it.
+        public string? DeleteBlocker { get; set; }
     }
 
     // POST /api/subjects and PUT /api/subjects/{id}

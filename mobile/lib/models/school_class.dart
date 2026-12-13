@@ -114,28 +114,49 @@ class SubjectInfo {
   final int id;
   final String name;
   final int maxMarks;
-  final int classCount; // in how many classes it is taught
+  final int classCount; // in how many active classes it is taught
+  final String? deleteBlocker; // null = deletable; otherwise exact reason DELETE refuses it
 
-  const SubjectInfo(
-      {required this.id, required this.name, required this.maxMarks, this.classCount = 0});
+  const SubjectInfo({
+    required this.id,
+    required this.name,
+    required this.maxMarks,
+    this.classCount = 0,
+    this.deleteBlocker,
+  });
+
+  bool get canDelete => deleteBlocker == null && classCount == 0;
 
   factory SubjectInfo.fromJson(Map<String, dynamic> json) => SubjectInfo(
         id: json['id'],
         name: json['name'],
         maxMarks: json['maxMarks'],
         classCount: json['classCount'] ?? 0,
+        deleteBlocker: json['deleteBlocker'] as String?,
       );
 }
 
 // What the Admin sends to create a class or change its teachers.
 // subjectTeachers: subjectId -> teacherId (null = subject not taught in this class).
+// subjectMaxMarks: optional subjectId -> class-specific max marks.
 class ClassTeachersRequest {
   final int? classTeacherId;
   final Map<int, int?> subjectTeachers;
+  final Map<int, int?> subjectMaxMarks;
 
-  const ClassTeachersRequest({this.classTeacherId, required this.subjectTeachers});
+  const ClassTeachersRequest({
+    this.classTeacherId,
+    required this.subjectTeachers,
+    this.subjectMaxMarks = const {},
+  });
 
   List<Map<String, dynamic>> get subjectTeachersJson => [
-        for (final e in subjectTeachers.entries) {'subjectId': e.key, 'teacherId': e.value}
+        for (final e in subjectTeachers.entries)
+          {
+            'subjectId': e.key,
+            'teacherId': e.value,
+            if (e.value != null && subjectMaxMarks[e.key] != null)
+              'maxMarks': subjectMaxMarks[e.key],
+          }
       ];
 }

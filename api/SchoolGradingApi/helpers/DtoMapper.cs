@@ -12,7 +12,7 @@ namespace SchoolGradingApi.helpers
             return c.GradeName + " - " + c.Section;   // "Class 8 - B"
         }
 
-        public static UserDto ToUserDto(AppUser user, SchoolClass? classTeacherOf)
+        public static UserDto ToUserDto(AppUser user, SchoolClass? classTeacherOf, List<TeacherDutyDto>? teachingDuties = null)
         {
             return new UserDto
             {
@@ -23,7 +23,8 @@ namespace SchoolGradingApi.helpers
                 ContactEmail = user.ContactEmail,
                 MustChangePassword = user.MustChangePassword,
                 ClassTeacherOfClassId = classTeacherOf?.Id,
-                ClassTeacherOfClassName = classTeacherOf == null ? null : ClassName(classTeacherOf)
+                ClassTeacherOfClassName = classTeacherOf == null ? null : ClassName(classTeacherOf),
+                TeachingDuties = teachingDuties ?? new List<TeacherDutyDto>()
             };
         }
 
@@ -51,7 +52,7 @@ namespace SchoolGradingApi.helpers
                         AssignmentId = a.Id,
                         SubjectId = a.SubjectId,
                         SubjectName = a.Subject!.Name,
-                        MaxMarks = a.Subject.MaxMarks,
+                        MaxMarks = a.MaxMarks,
                         TeacherId = a.TeacherId,
                         TeacherName = a.Teacher?.FullName,
                         IsSubmitted = a.SubmittedAt != null

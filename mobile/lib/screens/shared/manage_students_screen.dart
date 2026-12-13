@@ -10,7 +10,8 @@
 //  - Adding a student makes that class's subjects "not submitted" again,
 //    because the new student has no marks yet.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/student.dart';
 import '../../services/current_service.dart';
@@ -19,7 +20,8 @@ import '../../widgets/async_views.dart';
 
 class ManageStudentsScreen extends StatefulWidget {
   final bool embedded;
-  const ManageStudentsScreen({super.key, this.embedded = false});
+  final ValueListenable<int>? refreshTick;
+  const ManageStudentsScreen({super.key, this.embedded = false, this.refreshTick});
 
   @override
   State<ManageStudentsScreen> createState() => _ManageStudentsScreenState();
@@ -37,7 +39,27 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.refreshTick?.addListener(_onRefreshTick);
     _loadClassOptions();
+  }
+
+  @override
+  void didUpdateWidget(covariant ManageStudentsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTick != widget.refreshTick) {
+      oldWidget.refreshTick?.removeListener(_onRefreshTick);
+      widget.refreshTick?.addListener(_onRefreshTick);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshTick?.removeListener(_onRefreshTick);
+    super.dispose();
+  }
+
+  void _onRefreshTick() {
+    if (mounted) _loadClassOptions();
   }
 
   // Which classes can this user manage?
@@ -62,7 +84,16 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
       if (!mounted) return; // screen closed while loading
       setState(() {
         _classOptions = {for (final id in sortedIds) id: options[id]!};
-        if (sortedIds.isNotEmpty) _selectClass(sortedIds.first);
+        if (sortedIds.isEmpty) {
+          _selectedClassId = null;
+          _studentsFuture = null;
+        } else {
+          final targetId =
+              (_selectedClassId != null && options.containsKey(_selectedClassId))
+                  ? _selectedClassId!
+                  : sortedIds.first;
+          _selectClass(targetId);
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -78,13 +109,15 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
   Future<void> _reloadStudents() async {
     if (_selectedClassId == null) return;
     setState(() => _selectClass(_selectedClassId!));
-    await _studentsFuture;
+    try {
+      await _studentsFuture;
+    } catch (_) {}
   }
 
   Future<void> _addStudent(ClassStudents data) async {
     final result = await showDialog<(String, String)>(
       context: context,
-      builder: (_) => _AddStudentDialog(className: data.className),
+      builder: (_) => _StudentFormDialog(className: data.className),
     );
     if (result == null) return;
 
@@ -102,14 +135,34 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
     }
   }
 
+  Future<void> _editStudent(Student student, String className) async {
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _StudentFormDialog(className: className, existing: student),
+    );
+    if (result == null) return;
+
+    setState(() => _isWorking = true);
+    try {
+      final updated = await dataService.updateStudent(student.id, result.$1, result.$2);
+      if (!mounted) return;
+      showMessage(context, '${updated.fullName} updated (roll ${updated.rollNo}).');
+      _reloadStudents();
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _isWorking = false);
+    }
+  }
+
   Future<void> _deleteStudent(Student student, String className) async {
+    final actor = dataService.currentUser?.isAdmin == true ? 'Admin' : 'Class Teacher';
     final ok = await confirmDialog(
       context,
-      title: 'Delete ${student.fullName}?',
-      message: 'Deleting ${student.fullName} (roll ${student.rollNo}) removes this student '
-          'and their marks from ALL subjects in $className.\n\n'
-          'Every subject teacher of $className will see a notice that the student was '
-          'removed by the Class Teacher. This cannot be undone.',
+      title: 'Permanently delete ${student.fullName}?',
+      message: '• ${student.fullName} (roll ${student.rollNo}) will be permanently deleted from $className.\n'
+          '• ALL of their marks across every subject are permanently removed (NOT retained).\n'
+          '• Subject teachers of $className will see a notice: removed by the $actor. This cannot be undone.',
       confirmText: 'Delete from all subjects',
       isDanger: true,
     );
@@ -220,8 +273,11 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
               child: ListTile(
                 leading: Icon(Icons.lock, color: semantic.success),
                 title: const Text('Results published — class is locked'),
-                subtitle: const Text(
-                    'Unpublish results before adding or deleting students.'),
+                subtitle: Text(
+                  dataService.currentUser?.isAdmin == true
+                      ? 'The Class Teacher must unpublish results before adding or deleting students.'
+                      : 'Unpublish results before adding or deleting students.',
+                ),
               ),
             ),
           Text('${data.students.length} students in ${data.className}',
@@ -235,13 +291,29 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
                 leading: CircleAvatar(child: Text(student.rollNo)),
                 title: Text(student.fullName),
                 subtitle: Text('Roll No. ${student.rollNo}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  color: semantic.danger,
-                  tooltip: 'Delete student',
-                  onPressed: (data.isPublished || _isWorking)
-                      ? null
-                      : () => _deleteStudent(student, data.className),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: data.isPublished
+                          ? 'Locked while results are published'
+                          : 'Edit student',
+                      onPressed: (data.isPublished || _isWorking)
+                          ? null
+                          : () => _editStudent(student, data.className),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      color: semantic.danger,
+                      tooltip: data.isPublished
+                          ? 'Locked while results are published'
+                          : 'Delete student',
+                      onPressed: (data.isPublished || _isWorking)
+                          ? null
+                          : () => _deleteStudent(student, data.className),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -252,18 +324,21 @@ class _ManageStudentsScreenState extends State<ManageStudentsScreen> {
 }
 
 // Popup with 2 fields: name + roll number. Returns (name, rollNo).
-class _AddStudentDialog extends StatefulWidget {
+class _StudentFormDialog extends StatefulWidget {
   final String className;
-  const _AddStudentDialog({required this.className});
+  final Student? existing;
+  const _StudentFormDialog({required this.className, this.existing});
 
   @override
-  State<_AddStudentDialog> createState() => _AddStudentDialogState();
+  State<_StudentFormDialog> createState() => _StudentFormDialogState();
 }
 
-class _AddStudentDialogState extends State<_AddStudentDialog> {
+class _StudentFormDialogState extends State<_StudentFormDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _rollController = TextEditingController();
+  late final _nameController = TextEditingController(text: widget.existing?.fullName ?? '');
+  late final _rollController = TextEditingController(text: widget.existing?.rollNo ?? '');
+
+  bool get _isEdit => widget.existing != null;
 
   @override
   void dispose() {
@@ -275,7 +350,9 @@ class _AddStudentDialogState extends State<_AddStudentDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Add student to ${widget.className}'),
+      title: Text(_isEdit
+          ? 'Edit ${widget.existing!.fullName}'
+          : 'Add student to ${widget.className}'),
       content: Form(
         key: _formKey,
         child: Column(
@@ -298,11 +375,13 @@ class _AddStudentDialogState extends State<_AddStudentDialog> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Roll number is required' : null,
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Adding a student reopens all subjects for mark entry.',
-              style: TextStyle(fontSize: 12, color: AppSemanticColors.of(context).muted),
-            ),
+            if (!_isEdit) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Adding a student reopens all subjects for mark entry.',
+                style: TextStyle(fontSize: 12, color: AppSemanticColors.of(context).muted),
+              ),
+            ],
           ],
         ),
       ),
@@ -317,7 +396,7 @@ class _AddStudentDialogState extends State<_AddStudentDialog> {
             Navigator.pop(
                 context, (_nameController.text.trim(), _rollController.text.trim()));
           },
-          child: const Text('Add'),
+          child: Text(_isEdit ? 'Save changes' : 'Add'),
         ),
       ],
     );

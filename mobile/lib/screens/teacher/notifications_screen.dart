@@ -4,7 +4,7 @@
 // Mark all read, navigation, and read receipts working without header clutter.
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart';
 import '../../models/assignment.dart';

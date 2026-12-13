@@ -4,7 +4,7 @@
 //                    user MUST set a new password before using the app.
 //  forced = false -> opened from the side menu, can go back.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app_portal.dart';
 import '../../services/current_service.dart';

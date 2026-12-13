@@ -80,6 +80,7 @@ namespace SchoolGradingApi.database
             // ---------------- teaching assignments: 5 classes x 5 subjects ----------------
             // English = Ahsan(4), Maths = Maryam(5), Physics = Usman(6), Chemistry + Biology = Sania(3)
             int[] teacherOfSubject = { 0, 4, 5, 6, 3, 3 };   // index = subject id
+            int[] maxMarksOfSubject = { 0, 100, 100, 60, 60, 60 };
             var assignments = new List<TeachingAssignment>();
             for (int classId = 1; classId <= 5; classId++)
             {
@@ -90,7 +91,8 @@ namespace SchoolGradingApi.database
                         Id = (classId - 1) * 5 + subjectId,
                         ClassId = classId,
                         SubjectId = subjectId,
-                        TeacherId = teacherOfSubject[subjectId]
+                        TeacherId = teacherOfSubject[subjectId],
+                        MaxMarks = maxMarksOfSubject[subjectId]
                     });
                 }
             }

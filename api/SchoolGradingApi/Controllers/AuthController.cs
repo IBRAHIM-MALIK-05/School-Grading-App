@@ -96,8 +96,8 @@ namespace SchoolGradingApi.Controllers
             if (me.Role != "admin") return Error(403, "Only the Admin can create accounts.");
 
             // ----- check the input -----
-            var fullName = dto.FullName.Trim();
-            var email = dto.ContactEmail.Trim();
+            var fullName = (dto.FullName ?? "").Trim();
+            var email = (dto.ContactEmail ?? "").Trim();
             var pairs = dto.Assignments ?? new List<SubjectClassDto>();
             var nameProblem = CheckNameAndEmail(fullName, email);
             if (nameProblem != null) return nameProblem;

@@ -24,10 +24,34 @@ namespace SchoolGradingApi.Controllers
             if (me.Role != "admin") return Error(403, "Only the Admin can see all users.");
 
             var classes = _db.Classes.ToList();
+            var classById = classes.ToDictionary(c => c.Id);
+            var activeClassIds = classById.Keys.ToHashSet();
+            var dutiesByTeacher = _db.TeachingAssignments
+                .Include(a => a.Subject)
+                .Where(a => activeClassIds.Contains(a.ClassId))
+                .ToList()
+                .GroupBy(a => a.TeacherId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g
+                        .Select(a => new TeacherDutyDto
+                        {
+                            ClassId = a.ClassId,
+                            ClassName = DtoMapper.ClassName(classById[a.ClassId]),
+                            SubjectId = a.SubjectId,
+                            SubjectName = a.Subject!.Name
+                        })
+                        .OrderBy(d => d.SubjectName)
+                        .ThenBy(d => d.ClassName)
+                        .ToList());
+
             var users = _db.Users
                 .OrderBy(u => u.Id)
                 .ToList()
-                .Select(u => DtoMapper.ToUserDto(u, classes.FirstOrDefault(c => c.ClassTeacherId == u.Id)))
+                .Select(u => DtoMapper.ToUserDto(
+                    u,
+                    classes.FirstOrDefault(c => c.ClassTeacherId == u.Id),
+                    dutiesByTeacher.GetValueOrDefault(u.Id)))
                 .ToList();
 
             return Ok(users);

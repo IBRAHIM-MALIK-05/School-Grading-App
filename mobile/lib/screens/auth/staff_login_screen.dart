@@ -1,7 +1,7 @@
 // lib/screens/auth/staff_login_screen.dart
 // Staff entrypoint login (main.dart): Teachers and Principal / Vice Principal only.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app_portal.dart';
 import '../../widgets/app_theme.dart';

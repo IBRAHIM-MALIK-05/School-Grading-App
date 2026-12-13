@@ -57,6 +57,7 @@ abstract class DataService {
 
   // ---------- Students ----------
   Future<Student> addStudent(int classId, String fullName, String rollNo); // POST /api/classes/{id}/students
+  Future<Student> updateStudent(int studentId, String fullName, String rollNo); // PUT /api/students/{id}
   // Returns the server's message, e.g. "Ali was deleted from Class 8 - B by the Class Teacher ..."
   Future<String> deleteStudent(int studentId); // DELETE /api/students/{id}
   Future<ReportCard> getReportCard(int studentId); // GET /api/students/{id}/report-card

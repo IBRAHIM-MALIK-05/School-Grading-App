@@ -22,7 +22,7 @@
 // if one was deleted, a notice at the top explains why the name disappeared.
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/assignment.dart';

@@ -1,7 +1,7 @@
 // lib/widgets/app_theme.dart
 // Light & dark themes and semantic surface/text colors in one place.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppColors {
   static const primary = Color(0xFF142D4E); // navy (brand primary)

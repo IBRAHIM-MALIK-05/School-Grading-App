@@ -6,7 +6,7 @@
 //  - SearchBox             : the search bar at the top of the Admin lists
 // The list filters while you type, so 30+ subjects or classes are never a problem.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 
@@ -50,7 +50,7 @@ Future<PickerItem<T>?> showSearchPicker<T>(
       title: title,
       items: items,
       searchHint: searchHint,
-      initial: {?selected},
+      initial: {if (selected != null || null is T) selected as T},
       multi: false,
     ),
   );
@@ -113,9 +113,20 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(widget.title,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              padding: const EdgeInsets.fromLTRB(20, 0, 8, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(widget.title,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Cancel',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -141,11 +152,24 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: FilledButton.icon(
-                    onPressed: () => Navigator.pop(context, _ticked),
-                    icon: const Icon(Icons.check),
-                    label: Text('Done (${_ticked.length} selected)'),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                  child: Row(
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => Navigator.pop(context, _ticked),
+                          icon: const Icon(Icons.check),
+                          label: Text('Done (${_ticked.length} selected)'),
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -19,6 +19,15 @@ namespace SchoolGradingApi.Dtos
         public UserDto User { get; set; } = new UserDto();
     }
 
+    // One active subject + class duty shown in the Admin Users list
+    public class TeacherDutyDto
+    {
+        public int ClassId { get; set; }
+        public string ClassName { get; set; } = "";
+        public int SubjectId { get; set; }
+        public string SubjectName { get; set; } = "";
+    }
+
     // A user as the app sees it (never contains the password hash)
     public class UserDto
     {
@@ -30,6 +39,7 @@ namespace SchoolGradingApi.Dtos
         public bool MustChangePassword { get; set; }
         public int? ClassTeacherOfClassId { get; set; }
         public string? ClassTeacherOfClassName { get; set; }
+        public List<TeacherDutyDto> TeachingDuties { get; set; } = new List<TeacherDutyDto>();
     }
 
     // POST /api/auth/change-password

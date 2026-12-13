@@ -2,7 +2,7 @@
 // Verifies the Staff forgot-password request flow and Admin verification-gated
 // reset/reject dashboard UI, including zero Gmail promises or drafts.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_grading_app/main.dart';
 import 'package:school_grading_app/main_admin.dart';
@@ -326,8 +326,12 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('adminSidebarLogo')), findsOneWidget);
 
-      await t.tap(find.byTooltip('Reset password of Teacher Maryam'));
+      await t.tap(find.byTooltip('More actions for Teacher Maryam'));
       await t.pumpAndSettle();
+      expect(fake.manualResetCalls, isEmpty);
+      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'Reset password'));
+      await t.pumpAndSettle();
+      expect(fake.manualResetCalls, isEmpty);
 
       FilledButton confirmBtn() =>
           t.widget<FilledButton>(find.byKey(const Key('confirmVerifiedReset')));

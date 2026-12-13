@@ -13,7 +13,7 @@
 // the card stays on screen; if the reload fails the card stays and a line says it may be outdated.
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/app_notification.dart' show formatDay;
 import '../../models/report_card.dart';
